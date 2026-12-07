@@ -20,8 +20,8 @@ describe('map', () => {
     expect(new Set(list.map((t) => t.id)).size).toBe(list.length);
     for (const t of list) { if (t.soon) expect(t.to).toBe(''); else expect(t.to.startsWith('/')).toBe(true); }
   });
-  test('the first level is the nine places, each with a glyph the glyph set has', () => {
-    expect(RAIL_MAP.map((p) => p.title)).toEqual(['Command Center', 'Agents', 'Browser', 'Sites', 'Streams', 'Record', 'System', 'Setup', 'Library']);
+  test('the first level is the ten places, each with a glyph the glyph set has', () => {
+    expect(RAIL_MAP.map((p) => p.title)).toEqual(['Command Center', 'Agents', 'Browser', 'Sites', 'Streams', 'Dashboard', 'Record', 'System', 'Setup', 'Library']);
     const glyphs = readFileSync(new URL('./ui/glyphs.tsx', import.meta.url), 'utf8');
     for (const p of RAIL_MAP) expect(glyphs).toMatch(new RegExp(`\\b${p.glyph}:`));
   });
@@ -64,7 +64,7 @@ describe('visibleTabs', () => {
   test('a public build keeps no page that does not ship; the station build keeps the streams', () => {
     expect(visibleTabs(RAIL_MAP, { dev: false, station: false }).map((p) => p.id)).toEqual(['command', 'setup', 'library']);
     expect(visibleTabs(RAIL_MAP, { dev: false, station: true }).map((p) => p.id)).toEqual(['command', 'streams', 'setup', 'library']);
-    expect(visibleTabs(RAIL_MAP, FULL).map((p) => p.id)).toHaveLength(9);
+    expect(visibleTabs(RAIL_MAP, FULL).map((p) => p.id)).toHaveLength(10);
   });
   test('tabs below are filtered the same way', () => {
     const cmd = visibleTabs(RAIL_MAP, { dev: false, station: false })[0];
