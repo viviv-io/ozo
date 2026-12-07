@@ -10,6 +10,7 @@
 # log under ~/Library/Logs/ozo-station (5 MB, five kept). KeepAlive brings it back after any exit.
 set -e
 app=${0:A:h:h}
+self=${0:A}   # inside a function zsh sets $0 to the function's name, so keep the script's path here
 label=io.viviv.ozo.station-standby
 plist=~/Library/LaunchAgents/$label.plist
 logs=~/Library/Logs/ozo-station
@@ -21,7 +22,7 @@ body() { cat <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>$label</string>
-  <key>ProgramArguments</key><array><string>/bin/zsh</string><string>${0:A}</string><string>run</string></array>
+  <key>ProgramArguments</key><array><string>/bin/zsh</string><string>$self</string><string>run</string></array>
   <key>WorkingDirectory</key><string>$app</string>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
@@ -52,7 +53,7 @@ run() {
   local state=$logs/.crashes count=0 last=0 now=$(date +%s)
   [[ -f $state ]] && read count last < $state
   # a crash within 10 minutes of the last start counts; a longer run resets the back-off
-  if (( now - last < 600 )); then (( count++ )); else count=0; fi
+  if (( now - last < 600 )); then count=$(( count + 1 )); else count=0; fi   # not (( count++ )): it is "false" at 0, and set -e would exit
   print "$count $now" > $state
   if (( count > 0 )); then local wait=$(( 5 * 2 ** (count - 1) )); (( wait > 300 )) && wait=300; print "standby: quick restart #$count, waiting ${wait} s" | rotlog; sleep $wait; fi
   print "standby: starting (build $(git rev-parse --short=10 HEAD))" | rotlog
