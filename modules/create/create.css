@@ -48,7 +48,7 @@
 .cr-sec.sel { box-shadow: 0 0 0 2px var(--ink-dim); }
 .cr-sec.now { background: color-mix(in srgb, var(--sec) 32%, transparent); }
 .cr-sec.over { outline: 2px dashed var(--ink); }
-.cr-sec:active { cursor: grabbing; }
+.cr-sec:active { cursor: grabbing; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .cr-sec-top { display: flex; align-items: center; gap: 4px; }
 .cr-sec-top b { flex: 1; font-size: 13.5px; }
 .cr-dots { display: flex; gap: 5px; margin-top: 8px; }

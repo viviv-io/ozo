@@ -6,7 +6,7 @@
   position: relative; display: block; width: 100%; line-height: 0; cursor: grab; touch-action: none;
   user-select: none; -webkit-user-select: none; border-radius: 10px; outline: none;
 }
-.live-mark:active { cursor: grabbing; }
+.live-mark:active { cursor: grabbing; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .live-mark:focus-visible { box-shadow: 0 0 0 2px #0b0b10, 0 0 0 4px color-mix(in oklab, #a99bff 70%, transparent); }
 .live-mark .lm-svg { display: block; transform: scale(calc(1 + var(--lm-hit) * .025)); transform-origin: 50% 55%; }
 .live-mark svg { display: block; width: 100%; height: auto; overflow: visible; }

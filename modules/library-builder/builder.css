@@ -12,7 +12,7 @@
 .bilib-msg[data-error] { color: var(--error, #ff8f8f); }
 .bilib-tools { gap: var(--space-2, 8px) var(--space-3, 12px); }
 .bilib-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 60vh; overflow: auto; }
-.bilib-item { display: grid; grid-template-columns: auto auto minmax(160px, 1.2fr) minmax(160px, 1.4fr) 1.4fr; align-items: center; gap: var(--space-3, 12px); padding: 4px var(--space-2, 8px); border-radius: var(--radius-field, 10px); cursor: grab; }
+.bilib-item { display: grid; grid-template-columns: auto auto minmax(160px, 1.2fr) minmax(160px, 1.4fr) 1.4fr; align-items: center; gap: var(--space-3, 12px); padding: 4px var(--space-2, 8px); border-radius: var(--radius-field, 10px); cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .bilib-item:hover, .bilib-item[data-selected] { background: var(--surface-hover, rgba(255,255,255,.04)); }
 .bilib-item .check-row { margin: 0; }
 .bilib-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
