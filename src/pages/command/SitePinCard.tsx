@@ -4,7 +4,8 @@
 // everyone logged out), and where and when the hash last went. Same as `bun tools/site-pin.ts`.
 import { useEffect, useRef, useState } from 'react';
 import { Badge, ConfirmDialog, CopyButton, GlassCard, PillButton } from 'maia-ui';
-import { get } from '../../api';
+import { get, toast } from '../../api';
+import { intents } from '../../../modules/fetef/stationRun';
 import './site-pin.css';
 
 interface Push { project: string; env: string; ok: boolean; at: string; note?: string }
@@ -26,18 +27,42 @@ export default function SitePinCard() {
   const [busy, setBusy] = useState<'' | 'reveal' | 'reset' | 'push'>('');
   const [confirm, setConfirm] = useState(false);
   const hide = useRef(0);
+  const [copyAsked, setCopyAsked] = useState(false);
   const load = () => get<Overview>('/api/site-pin').then(setO).catch((e) => setErr(String(e.message ?? e)));
   useEffect(() => { void load(); return () => clearTimeout(hide.current); }, []);
-
-  const reveal = async () => {
-    if (pin) { setPin(null); return; }
+  // fetef's Site PIN actions (modules/fetef/stationRun.ts). They do what the buttons do: Show reads the Keychain,
+  // Copy copies, Reset only opens the confirm below. Nothing runs on its own.
+  const ask = useRef<() => void>(() => {});
+  ask.current = () => {
+    const a = intents.takePin();
+    if (a === 'reset') setConfirm(true);
+    else if (a === 'show') void reveal(true);
+    else if (a === 'copy') void copyPin();
+  };
+  useEffect(() => { ask.current(); return intents.subscribe(() => ask.current()); }, []);
+  // Copy from fetef: reads the Keychain and copies without showing the PIN. If the page may not touch the clipboard
+  // without a tap, the PIN is shown with a "Tap to copy" button instead, and hides again after 30 s as usual.
+  const copyPin = async () => {
     setBusy('reveal'); setErr('');
     try {
       const r = await send<{ pin: string }>('/api/site-pin/reveal');
-      setPin(r.pin);
+      try { await navigator.clipboard.writeText(r.pin); toast('Site PIN copied'); }
+      catch { setCopyAsked(true); setPin(r.pin); clearTimeout(hide.current); hide.current = window.setTimeout(() => { setPin(null); setCopyAsked(false); }, 30_000); }
+    } catch (e) { setErr(String((e as Error).message)); }
+    setBusy('');
+  };
+
+  const reveal = async (force = false): Promise<string | null> => {
+    if (pin && !force) { setPin(null); return null; }
+    setBusy('reveal'); setErr('');
+    let got: string | null = null;
+    try {
+      const r = await send<{ pin: string }>('/api/site-pin/reveal');
+      got = r.pin; setPin(r.pin);
       clearTimeout(hide.current); hide.current = window.setTimeout(() => setPin(null), 30_000);
     } catch (e) { setErr(String((e as Error).message)); }
     setBusy('');
+    return got;
   };
   const act = async (what: 'reset' | 'push') => {
     setConfirm(false); setBusy(what); setErr(''); setPin(null);
@@ -58,8 +83,8 @@ export default function SitePinCard() {
         </div>
         <div className="sp-row">
           <span className="sp-pin" aria-live="polite" aria-label={pin ? `PIN ${pin.split('').join(' ')}` : 'PIN hidden'}>{pin ?? (o?.hasPin ? '••••' : '----')}</span>
-          <PillButton size="sm" onClick={reveal} disabled={!o?.hasPin || busy !== ''} pressed={!!pin}>{busy === 'reveal' ? 'Reading…' : pin ? 'Hide' : 'Reveal'}</PillButton>
-          {pin && <CopyButton text={pin} label="Copy" ariaLabel="Copy the site PIN" />}
+          <PillButton size="sm" onClick={() => void reveal()} disabled={!o?.hasPin || busy !== ''} pressed={!!pin}>{busy === 'reveal' ? 'Reading…' : pin ? 'Hide' : 'Reveal'}</PillButton>
+          {pin && <CopyButton text={pin} label={copyAsked ? 'Tap to copy' : 'Copy'} ariaLabel="Copy the site PIN" />}
           <PillButton size="sm" danger onClick={() => setConfirm(true)} disabled={busy !== ''}>{busy === 'reset' ? 'Resetting…' : 'Reset'}</PillButton>
         </div>
       </div>
