@@ -46,3 +46,10 @@
 .folof-pop { display: grid; gap: 10px; min-width: 240px; }
 .folof-pop-stage { position: relative; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; background: #05030d; }
 .folof-pop-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* the shell panel: the director's log above a maia-ui CommandLine, phosphor on near-black like the CRT window */
+.folof-shell { display: flex; flex-direction: column; gap: 8px; min-width: 300px; }
+.folof-shell-log {
+  margin: 0; min-height: 9em; max-height: 14em; overflow: auto; padding: 8px 10px; border-radius: 8px;
+  background: rgba(2, 6, 5, 0.92); color: #7fd9b0; font: 12px/1.45 "SF Mono", ui-monospace, Menlo, monospace; white-space: pre-wrap;
+}

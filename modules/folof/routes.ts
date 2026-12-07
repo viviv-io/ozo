@@ -3,10 +3,13 @@
 // opened, so other surfaces stop pointing at it. Only from this Mac (the server is local).
 import { resolve } from 'node:path';
 import { body, fail, json, type Ctx } from '../../server/http';
+import { controlRoutes } from './control';
 
 const FILE = resolve(import.meta.dir, '../../experimental.json');
 
-export async function routes({ req, p, m }: Ctx): Promise<Response | null> {
+export async function routes(c: Ctx): Promise<Response | null> {
+  const ctl = await controlRoutes(c); if (ctl) return ctl;
+  const { req, p, m } = c;
   if (p === '/api/experimental' && m === 'GET') return json(await Bun.file(FILE).json());
   if (p === '/api/experimental/seen' && m === 'POST') {
     const { id } = await body(req);

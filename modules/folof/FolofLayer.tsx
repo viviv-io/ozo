@@ -6,7 +6,7 @@ import { useExperimental } from 'maia-ui';
 import { busSource } from './feed';
 import { followMotionBus } from './events';
 import { FolofPlayer } from './player';
-import { DEFAULT_PRESET, presetById, presetGraph } from './presets';
+import { DEFAULT_PRESET, directorFor, presetById, presetGraph } from './presets';
 
 export interface FolofLayerProps { preset?: string; strength?: number; className?: string; label?: string }
 
@@ -18,7 +18,7 @@ export function FolofLayer({ preset = DEFAULT_PRESET, strength, className, label
     if (!on || !ref.current) return;
     let gone = false, offMotion: (() => void) | null = null;
     try {
-      const p = new FolofPlayer(ref.current, { graph: presetGraph(preset) ?? presetGraph(DEFAULT_PRESET)!, strength: strength ?? presetById(preset)?.strength ?? 0.6 });
+      const p = new FolofPlayer(ref.current, { graph: presetGraph(preset) ?? presetGraph(DEFAULT_PRESET)!, strength: strength ?? presetById(preset)?.strength ?? 0.6, director: directorFor(preset) });
       player.current = p; p.start();
       void busSource().then(async (src) => {
         if (gone) { src?.dispose?.(); return; }

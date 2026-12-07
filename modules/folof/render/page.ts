@@ -5,7 +5,7 @@
 import { postEvent, clearEvents, type FolofEvent } from '../events';
 import { SignalFeed, framesSource } from '../feed';
 import { nodeDef } from '../nodes';
-import { presetGraph } from '../presets';
+import { directorFor, presetGraph } from '../presets';
 import { FolofRunner } from '../runner';
 
 interface Job {
@@ -31,6 +31,7 @@ async function run() {
   const graph = presetGraph(job.preset);
   if (!graph) throw new Error(`no preset ${job.preset}`);
   runner.setGraph(graph);
+  const director = directorFor(job.preset);
   clearEvents();
   let t = 0;
   const feed = new SignalFeed(framesSource(job.analysis.frames, job.analysis.fps, () => t));
@@ -43,6 +44,7 @@ async function run() {
     while (ei < events.length && events[ei]!.at <= t + 1e-6) postEvent(events[ei++]!);
     const sig = feed.step(t, dt);
     if (sig.section !== lastSection) { if (lastSection >= 0) sectionChange(runner, graph, t, 4 * 60 / (sig.bpm ?? 120)); lastSection = sig.section; }
+    director?.step(t, graph, (snap, sec, now) => runner.morphTo(snap, sec, now), false);
     runner.render({ t, dt, frame: n, loop: job.loopFrames ? n / job.loopFrames : undefined /* not wrapped: the tail frames continue past 1, so they follow on from the last loop frame */, strength: job.strength }, sig);
     const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('toBlob failed'))), 'image/png'));
     const r = await fetch(`${server}/frame?n=${n}`, { method: 'POST', body: blob });

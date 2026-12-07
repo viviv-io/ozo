@@ -6,6 +6,7 @@ import { addNode, connect, disconnect, type Graph } from './graph';
 import { modReader, visualPorts, type VisualPatchable, type VideoFeed } from './ports';
 import { FolofRunner, type RunnerOptions } from './runner';
 import type { SignalFrame } from './signals';
+import type { Director } from './director';
 
 export interface PlayerOptions extends RunnerOptions, FeedOptions {
   graph: Graph;
@@ -18,6 +19,8 @@ export interface PlayerOptions extends RunnerOptions, FeedOptions {
   onFrame?: (sig: SignalFrame) => void;
   /** Step the render size down when frames run slow, and back up when there is room (default on). */
   autoQuality?: boolean;
+  /** A terminal director that types commands and steers the graph (presets with `director`). */
+  director?: Director | null;
 }
 
 /** Automatic quality: a slow-frame watcher that steps the runner's render scale down (to a floor) and back up.
@@ -69,7 +72,10 @@ export class FolofPlayer {
     this.fit();
   }
 
-  setGraph(g: Graph): void { this.runner.setGraph(g); this.held = false; }
+  /** Switch graphs; `meld` seconds dissolve from the old picture (0 cuts). */
+  setGraph(g: Graph, meld = 0): void { this.runner.setGraph(g, meld); this.held = false; }
+  setDirector(d: Director | null): void { this.opts.director = d; }
+  get director(): Director | null { return this.opts.director ?? null; }
   /** The picture's own time (seconds; slowed under Reduce Motion). Morphs run on it. */
   get time(): number { return this.t; }
   /** The render scale now (after any automatic step-down), as a fraction of the base. */
@@ -103,6 +109,8 @@ export class FolofPlayer {
     this.fit();
     const clock = this.opts.clock ? this.opts.clock() : now / 1000;
     const sig = this.feed.step(clock, dt);
+    const g = this.runner.getGraph();
+    if (this.opts.director && g) this.opts.director.step(this.t, g, (snap, sec, now) => this.runner.morphTo(snap, sec, now), s.reduceMotion);
     this.runner.render({ t: this.t, dt, frame: this.frameNo++, strength: this.strength * (s.reduceMotion ? 0.5 : 1), reduce: s.reduceMotion }, sig);
     this.held = s.calm;
     this.opts.onFrame?.(sig);
