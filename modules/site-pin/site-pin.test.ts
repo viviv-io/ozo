@@ -121,7 +121,13 @@ const api = {
   reset: async () => ({ at: 'now', action: 'reset' as const, pushes: [] }),
   push: async () => ({ at: 'now', action: 'push' as const, pushes: [] }),
 };
-const routes = makeRoutes(api);
+const guestCalls: { code: string; hours: number }[] = [];
+const fullApi = {
+  ...api,
+  guest: async (code: string, hours: number) => { guestCalls.push({ code, hours }); if (!/^\d{4}$/.test(code)) throw new Error('a guest code is four digits'); return { at: 'now', action: 'guest' as const, pushes: [], guestExpires: '2026-12-08T00:00:00.000Z' }; },
+  endGuest: async () => ({ at: 'now', action: 'guest' as const, pushes: [], guestExpires: '2026-12-07T00:00:00.000Z' }),
+};
+const routes = makeRoutes(fullApi, async () => ({ 'ozo-site': [{ environment: 'production', created: '2999-01-01T00:00:00Z', stage: 'deploy', status: 'success' }] }));
 const ctx = (path: string, o: { method?: string; host?: string; ip?: string; headers?: Record<string, string> } = {}): Ctx => {
   const url = new URL(`http://${o.host ?? '127.0.0.1:47137'}${path}`);
   const req = new Request(url, { method: o.method ?? 'GET', headers: o.headers });
@@ -243,4 +249,65 @@ test('overview: a guest code counts only while its window is open, and the overv
   expect(JSON.stringify(open)).not.toContain('5150');
   writeFileSync(path, JSON.stringify({ at: null, action: 'guest', pushes: [], guestExpires: new Date(Date.now() - 1000).toISOString() }));
   expect((await overview(run, path)).guest).toEqual({ has: false, expires: null });
+});
+
+const post = (path: string, body: unknown, o: { ip?: string; headers?: Record<string, string>; host?: string } = {}) => {
+  const url = new URL(`http://${o.host ?? '127.0.0.1:47137'}${path}`);
+  const req = new Request(url, { method: 'POST', headers: { 'X-Site-Pin': '1', ...(o.headers ?? {}) }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  return { req, url, p: url.pathname, q: url.searchParams, m: 'POST', ip: 'ip' in o ? o.ip : '127.0.0.1' } as Ctx;
+};
+
+test('routes: Set Guest Code takes the code in the body only, behind the same guard, and never echoes it', async () => {
+  guestCalls.length = 0;
+  const r = await routes(post('/api/site-pin/guest', { code: '4242', hours: 4 }));
+  expect(r!.status).toBe(200);
+  expect(await r!.text()).not.toContain('4242');
+  expect(guestCalls).toEqual([{ code: '4242', hours: 4 }]);
+  // not from a URL: a query string carries nothing
+  guestCalls.length = 0;
+  const q = await routes(post('/api/site-pin/guest?code=4242&hours=4', {}));
+  expect(q!.status).toBe(500);
+  expect(guestCalls[0]!.code).toBe('');
+  // the guard
+  expect((await routes(post('/api/site-pin/guest', { code: '4242', hours: 4 }, { ip: '10.0.0.2' })))!.status).toBe(403);
+  expect((await routes(post('/api/site-pin/guest', { code: '4242', hours: 4 }, { host: 'evil.example' })))!.status).toBe(403);
+  expect((await routes(post('/api/site-pin/guest', { code: '4242', hours: 4 }, { headers: { 'X-Site-Pin': '' } })))!.status).toBe(403);
+  expect((await routes(ctx('/api/site-pin/guest')))!.status).toBe(405);
+  // junk and too large
+  expect((await routes(post('/api/site-pin/guest', 'not json')))!.status).toBe(400);
+  expect((await routes(post('/api/site-pin/guest', 'x'.repeat(500))))!.status).toBe(413);
+  // a bad code's error never contains the code
+  const bad = await routes(post('/api/site-pin/guest', { code: '12', hours: 4 }));
+  expect(bad!.status).toBe(500);
+  expect(await bad!.text()).not.toContain('"12"');
+});
+
+test('routes: End Now goes through the same guard', async () => {
+  expect((await routes(post('/api/site-pin/guest-end', {})))!.status).toBe(200);
+  expect((await routes(post('/api/site-pin/guest-end', {}, { ip: '10.0.0.2' })))!.status).toBe(403);
+  expect((await routes(post('/api/site-pin/guest-end', {}, { headers: { 'X-Site-Pin': '' } })))!.status).toBe(403);
+});
+
+test('routes: status reads deployments, is GET only, and is loopback only', async () => {
+  const r = await routes(ctx('/api/site-pin/status'));
+  expect(r!.status).toBe(200);
+  const j = await r!.json() as { sites: { project: string; env: string }[] };
+  expect(j.sites).toHaveLength(PROJECTS.length * 2);
+  expect((await routes(post('/api/site-pin/status', {})))!.status).toBe(405);
+  expect((await routes(ctx('/api/site-pin/status', { ip: '10.0.0.2' })))!.status).toBe(403);
+});
+
+test('endGuest: GUEST_EXPIRES moves to a minute ago on every project, the Keychain code goes, and no code is in argv or the state', async () => {
+  const { endGuest } = await import('./index');
+  const f = fake();
+  f.keychain.set(GUEST_SERVICE, '5150');
+  const pushedBy = new Map<string, string>();
+  const run: Exec = async (cmd, o) => { if (cmd.includes('delete-generic-password')) { f.keychain.delete(cmd[cmd.indexOf('-s') + 1]!); return { code: 0, out: '', err: '' }; } if (cmd.some((c) => c.startsWith('wrangler'))) pushedBy.set(`${cmd[cmd.indexOf('put') + 1]}/${cmd[cmd.indexOf('--project-name') + 1]}/${cmd[cmd.indexOf('--env') + 1]}`, o?.stdin ?? ''); return f.run(cmd, o); };
+  const path = join(mkdtempSync(join(tmpdir(), 'pin-')), 'state.json');
+  const t = new Date('2026-12-07T12:00:00Z');
+  const s = await endGuest(run, path, PROJECTS, () => t);
+  expect(s.guestExpires).toBe('2026-12-07T11:59:00.000Z');
+  expect(f.keychain.has(GUEST_SERVICE)).toBe(false);
+  for (const p of PROJECTS) for (const e of ENVS) expect(pushedBy.get(`GUEST_EXPIRES/${p}/${e}`)).toBe('2026-12-07T11:59:00.000Z');
+  expect(readFileSync(path, 'utf8')).not.toContain('5150');
 });

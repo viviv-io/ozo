@@ -52,5 +52,44 @@ export function useSitePin() {
     catch (e) { setErr(String((e as Error).message)); }
     setBusy('');
   };
-  return { o, err, shown, busy, reveal, act, hide };
+  return { o, err, shown, busy, reveal, act, hide, setErr, load };
+}
+
+export type LiveState = 'failed' | 'waiting' | 'deploying' | 'live' | 'unknown';
+export interface SiteLive { project: string; env: string; state: LiveState; pushedAt: string | null; deployedAt: string | null; note: string }
+
+export const sendEnd = () => sendPin<SiteState>('/api/site-pin/guest-end');
+
+/** Sends the guest code in the request body (never a URL), then forgets it. */
+export const sendGuest = async (code: string, hours: number): Promise<SiteState> => {
+  const r = await fetch('/api/site-pin/guest', { method: 'POST', headers: { 'X-Site-Pin': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ code, hours }), cache: 'no-store' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error ?? `${r.status}`);
+  return j as SiteState;
+};
+
+/** "in 3 h 20 min", "in 12 min", "in under a minute", or "ended" once the time has passed. */
+export const countdown = (iso: string | null | undefined, now: number): string => {
+  const t = Date.parse(iso ?? '');
+  if (!Number.isFinite(t)) return '';
+  const left = t - now;
+  if (left <= 0) return 'ended';
+  const min = Math.ceil(left / 60_000);
+  if (min < 1) return 'in under a minute';
+  const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
+  return 'in ' + (d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min`);
+};
+
+/** What each site says about the guest code: measured from Cloudflare deployments, refreshed while a push is waiting. */
+export function useGuestLive(active: boolean) {
+  const [sites, setSites] = useState<SiteLive[]>([]);
+  const [err, setErr] = useState('');
+  const load = useCallback(() => get<{ sites: SiteLive[] }>('/api/site-pin/status').then((r) => { setSites(r.sites); setErr(''); }).catch((e) => setErr(String(e.message ?? e))), []);
+  useEffect(() => {
+    if (!active) return;
+    void load();
+    const t = window.setInterval(() => { if (!document.hidden) void load(); }, 20_000);
+    return () => clearInterval(t);
+  }, [active, load]);
+  return { sites, err, reload: load };
 }

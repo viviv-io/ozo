@@ -122,6 +122,15 @@ export async function guest(pin: string, hours: number, run: Exec = exec, path =
   return writeState({ at: now().toISOString(), action: 'guest', pushes, guestExpires: expires }, path);
 }
 
+/** End the guest window now: GUEST_EXPIRES moved to a minute ago on every project (the gate stops the code, and ends guest sessions,
+ *  as soon as that reaches it), and the code is dropped from the Keychain. */
+export async function endGuest(run: Exec = exec, path = statePath(), projects: readonly string[] = PROJECTS, now = () => new Date()): Promise<State> {
+  const ended = new Date(now().getTime() - 60_000).toISOString();
+  const pushes = await pushHash(ended, projects, run, now, 'GUEST_EXPIRES');
+  await run(['security', 'delete-generic-password', '-s', GUEST_SERVICE, '-a', ACCOUNT]);
+  return writeState({ at: now().toISOString(), action: 'guest', pushes, guestExpires: ended }, path);
+}
+
 // Owner sign-in (gate/owner.ts): random secrets made here, kept in the Keychain (security -i, stdin) and pushed to the
 // Pages projects through stdin. Never printed. The owner key is shared by all three sites (it signs the owner token
 // one site hands the others), so it is made once and reused; the enrol code is new each time and lasts minutes.

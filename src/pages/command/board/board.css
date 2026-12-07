@@ -45,3 +45,15 @@
 .cb-pin-label { min-width: 74px; }
 .cb-pin { min-width: 5ch; padding: 3px 10px; border-radius: 9px; border: 1px solid var(--hairline); font: 600 15px/1.2 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .3em; text-align: center; }
 .cb-pin-note { flex-basis: 100%; }
+.cb-guest { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; margin-top: 4px; border-top: 1px solid var(--hairline); }
+.cb-sub { margin: 0; font: 600 12px/1.2 var(--font-ui, inherit); letter-spacing: .04em; text-transform: none; color: var(--fg-dim, inherit); }
+.cb-sitelive { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.cb-sitelive li { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.cb-sitelive li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-sitelive .cb-live-state { margin-left: auto; font-weight: 600; }
+.cb-sitelive li[data-state="live"] .cb-live-state { color: var(--ok, #3fb27f); }
+.cb-sitelive li[data-state="failed"] .cb-live-state { color: var(--err, #e5484d); }
+/* Pins holds the Set Guest Code form and per-site status, so it is two columns wide and not height-capped. */
+.cb-pins { grid-column: span 2; max-height: none; }
+@media (max-width: 640px) { .cb-pins { grid-column: 1 / -1; } }
+.cb-guest .segmented { flex-wrap: wrap; }
