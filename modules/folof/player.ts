@@ -98,6 +98,12 @@ export class FolofPlayer {
     if (!this.running) return;
     this.raf = requestAnimationFrame(this.loop);
     if (typeof document !== 'undefined' && document.hidden) { this.last = 0; return; }
+    this.tick(now);
+  };
+
+  /** Draw one frame at `now` (ms, a rAF time). start() calls it every frame; a host with its own frame loop (the
+   *  broadcast station, which draws folof into its output canvas in the same task) calls it instead of start(). */
+  tick(now: number): void {
     const s = comfortState();
     const minGap = s.performance ? 1000 / PERFORMANCE_FPS : 0;
     if (this.last && now - this.last < minGap) return;
@@ -114,7 +120,7 @@ export class FolofPlayer {
     this.runner.render({ t: this.t, dt, frame: this.frameNo++, strength: this.strength * (s.reduceMotion ? 0.5 : 1), reduce: s.reduceMotion }, sig);
     this.held = s.calm;
     this.opts.onFrame?.(sig);
-  };
+  }
 
   dispose(): void { this.stop(); this.offComfort(); this.feed.source?.dispose?.(); this.runner.dispose(); }
 }

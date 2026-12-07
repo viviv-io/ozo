@@ -23,6 +23,11 @@ bun station-virtual/run.ts scan                 # every look on air, headless: d
   - optionally `hide`, the overlay pieces this stream leaves out, a comma list (`nowPlaying`, `badge`, `viewers`, `poll`,
     `steering`, `bursts`; `modules/broadcast/overlayPick.ts`). The Streams page sets it with one switch per piece; the
     page gets it as `?hide=` and a running stream changes at once. The maker credit and a look's credit always show;
+  - optionally `folof`, a folof preset id (`voxel-shell`) as the stream's picture, steered through folof's control channel
+    (`"folofControl": false` keeps it deaf). The Streams page sets it with its folof picker, live, with a fade;
+  - optionally `drift`, folof's drift in one line, in the overlay's terms: `"voxel-shell:3,voxel-ecto-bloom:2 hold=90 meld=4"`.
+    The looks evolve on their own, and a drift alone starts folof on its first look. The Streams card's folof drift field
+    changes it live;
   - optionally `url`, an RTMP(S) base address without the key;
   - optionally `radio`, an fm station slug (`ozo-live`): the stream's audio also goes out as HLS radio (see `modules/broadcast/README.md`, Radio).
 - **Browser:** Chrome, Chromium, Brave or Edge, whichever is installed first; `"browser"` in the config overrides it. Each stream gets a throwaway profile, which is deleted when the run ends.
