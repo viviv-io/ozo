@@ -10,6 +10,17 @@ Public name **fetef** (says "fetch"); code name fetef. Drawn with maia-ui's `Sea
   the HUD's header button, the right-click menu's "Search fetef for …", or the phone Helpers menu (Search everything). From code: `openFetef(q?, scope?)` in `store.ts`.
 - **Full page:** `#/command/fetef` (dev build), plus a card on the Command center.
 
+## Inside starfield
+
+starfield (`command.html`, the Mac, iPhone and iPad apps) never mounted ozo's shell, so ⌘K had nothing listening. It now
+mounts `StationSearch` (`StationSearch.tsx`): ⌘K or ⌘⇧Space (Ctrl off the Mac, also on an iPad with a hardware keyboard),
+and a Search button in the top rail for touch. The overlay loads on first use. It runs `Fetef` with `profile="station"`, whose
+index is `starfield.ts`: **Places** (every Command center page), **Actions** (Site PIN: show / copy, Reset site PIN, Cloudflare
+health, Deploys waiting, Design queue, Docs, and gated ones), **Passes** (designs waiting), **Jobs** (baton, waiting on you).
+Safety: no result holds a secret (the PIN is read only when its action runs, on the Site PIN card at `#/command/pin`, and
+Copy does not show it). Deploy, approve, rollback, DNS and delete entries only open their page; the Reset opens the card's
+confirm. The runner (`stationRun.ts`) has no network call. Tests: `starfield.test.ts`.
+
 ## What it finds
 
 | Scope | Prefix / word | From |
