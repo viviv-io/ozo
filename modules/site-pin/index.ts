@@ -19,7 +19,9 @@ export interface Run { code: number; out: string; err: string }
 export type Exec = (cmd: string[], o?: { stdin?: string; env?: Record<string, string | undefined>; cwd?: string }) => Promise<Run>;
 export interface Push { project: string; env: string; ok: boolean; at: string; secret?: string; note?: string }
 export interface State { at: string | null; action: 'reset' | 'push' | 'guest' | 'owner-key' | 'enroll' | 'totp' | 'join' | null; pushes: Push[]; guestExpires?: string }
-export interface Overview { hasPin: boolean; length: number; service: string; projects: readonly string[]; state: State }
+/** The guest code, if one is kept and its window has not ended (the code itself is only ever returned by Reveal). */
+export interface Guest { has: boolean; expires: string | null }
+export interface Overview { hasPin: boolean; length: number; service: string; projects: readonly string[]; state: State; guest: Guest }
 
 export const exec: Exec = async (cmd, o = {}) => {
   const p = Bun.spawn(cmd, { stdin: o.stdin === undefined ? 'ignore' : new TextEncoder().encode(o.stdin), stdout: 'pipe', stderr: 'pipe', env: o.env ?? process.env, cwd: o.cwd });
@@ -83,7 +85,10 @@ function writeState(s: State, path = statePath()) {
 
 export async function overview(run: Exec = exec, path = statePath()): Promise<Overview> {
   const pin = await readPin(run);
-  return { hasPin: pin !== null, length: pin?.length ?? 0, service: SERVICE, projects: PROJECTS, state: readState(path) };
+  const state = readState(path);
+  const g = await readPin(run, GUEST_SERVICE);
+  const live = g !== null && !!state.guestExpires && Date.parse(state.guestExpires) > Date.now();
+  return { hasPin: pin !== null, length: pin?.length ?? 0, service: SERVICE, projects: PROJECTS, state, guest: { has: live, expires: live ? state.guestExpires! : null } };
 }
 
 /** A new PIN: the old one kept as SERVICE-previous, the new one saved, then its hash pushed to every project. */
