@@ -85,6 +85,8 @@ export interface ControllerDeps {
   theme?: () => ThemeId;
   /** A viewer's `!more <genre>`: a vote for the genre blend (blend.ts). Answers whether it counted. */
   genreVote?: (user: string, words: string) => 'counted' | 'off' | 'not-in-blend';
+  /** An owner command was taken (the autopilot hands control back). */
+  onOwner?: (kind: string) => void;
 }
 const OWNER_EVENTS = 24, NAME_MS = 600_000;
 
@@ -340,6 +342,7 @@ export class ChatController {
     if (now - (this.ownerLast.get(key) ?? -Infinity) < cd) { this.ownerNote(`!${c.kind} waits ${Math.ceil((cd - (now - this.ownerLast.get(key)!)) / 1000)} s`, false, m.platform); return; }
     if (!this.ownerBucket.take(now)) { this.ownerNote(`!${c.kind}: too many owner commands this minute`, false, m.platform); return; }
     this.ownerLast.set(key, now);
+    this.d.onOwner?.(c.kind);
     const looks = this.d.looks();
     switch (c.kind) {
       case 'spotlight': { const n = this.chatting(c.name); if (!n) { this.ownerNote(`spotlight: nobody called ${c.name} is chatting now (or they opted out)`, false, m.platform); return; } c.name = n; break; }

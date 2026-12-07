@@ -27,6 +27,8 @@ import { applyMonitor, MONITOR_KEY, monitorDefault } from './monitor';
 import { buildSpace, correlation, type Space } from './space';
 import { registerTap } from '../../../modules/bus/taps';
 import { blendStep, densityAt, Evolver, fmDensityBias, genreName, morphScale, pickNext, resolveGenre, type BlendView } from '../../../modules/broadcast/blend';
+import { rideBack, rideHold, rideStart, type PilotNow } from '../../../modules/broadcast/autopilot';
+import type { DriftSettings } from '../../../modules/folof/drift';
 import { fmGenre } from '../../../modules/broadcast/fmGenres';
 import { postEvent } from '../../../modules/folof/events';
 import type { FmRadio } from '../../../modules/ozo-fm/engine';
@@ -81,6 +83,12 @@ export class BroadcastEngine {
   /** The genre blend (modules/broadcast/blend.ts): read from the station once a second; the evolver moves the genre
    *  through it on its own (through the owner's genre path: on a bar line, crossfaded). */
   blend: BlendView | null = null;
+  /** The stream's autopilot while it steers (modules/broadcast/autopilot.ts), else null: it rides folof's drift on the
+   *  music's energy and lets a pinned look go; the blend it plays comes with the blend itself. */
+  pilot: PilotNow | null = null;
+  private pilotDrift: DriftSettings | null = null; private pilotRideAt = 0;
+  /** The music's energy, 0..1, smoothed over several seconds (the meter's level). */
+  private energy = 0;
   readonly evolver = new Evolver();
   private blendSeenGenre: string | null = null; private blendReportAt = 0;
   private tape: AudioWorkletNode | null = null;
@@ -269,8 +277,9 @@ export class BroadcastEngine {
       const l = await getJson<{ looks: LookRow[] }>('/api/broadcast/looks');
       this.looks = l.looks; this.onAirIds = new Set(l.looks.filter((x) => x.onAir).map((x) => x.id));
       if (this.seq && !this.seq.current && this.onAirIds.size) this.seq.start(this.stage!.bus.features);
-      // a virtual stream's pinned look, held (the rotation would move on after a while)
-      const pin = this.virtual?.look; if (pin && !this.virtual?.scan && this.seq && this.onAirIds.has(pin) && this.seq.current !== pin) this.seq.go(pin, 'virtual', this.stage!.bus.features);
+      // a virtual stream's pinned look, held (the rotation would move on after a while), except while the autopilot
+      // steers: then the looks meld on by themselves, and the pin melds back in when you take over
+      const pin = this.virtual?.look; if (pin && !this.pilot?.scenes && !this.virtual?.scan && this.seq && this.onAirIds.has(pin) && this.seq.current !== pin) this.seq.go(pin, 'virtual', this.stage!.bus.features);
       if (this.virtual?.scan && !this.scanning) this.startScan();
       // a look that went off air (the owner's toggle, or monetising) leaves the screen now
       if (this.seq?.current && !this.onAirIds.has(this.seq.current) && this.onAirIds.size) this.seq.next('off air', this.stage!.bus.features);
@@ -371,13 +380,33 @@ export class BroadcastEngine {
     setTimeout(() => { d.dispose(); this.decks = this.decks.filter((x) => x !== d); }, secs * 1000 + 300);
   }
   private async pollBlend() {
-    let b: BlendView;
-    try { b = await getJson<BlendView>('/api/broadcast/blend'); } catch { return; /* keeps the last; off without one */ }
+    let b: BlendView & { autopilot?: PilotNow | null };
+    try { b = await getJson<BlendView & { autopilot?: PilotNow | null }>('/api/broadcast/blend?play=1'); } catch { return; /* keeps the last; off without one */ }
     const was = this.blend?.settings; this.blend = b;
+    this.steerPilot(b.autopilot ?? null);
     // the engine changed (Generate ⇄ fm genres) while the blend is on: crossfade into the other at once
     const want = b.settings.on && b.settings.engine === 'fm', had = Boolean(was?.on && was.engine === 'fm');
     const cur = this.decks.filter((d) => !d.ending).at(-1);
     if (was && want !== had && cur?.gen && Boolean(cur.fm) !== want) { this.event('blend', want ? 'genre blend: fm genres' : 'genre blend: Generate'); this.endDeck(cur); void this.playNext(); }
+  }
+  /** The autopilot's hands on folof: takes the drift (following the music's sections) when it starts steering, rides
+   *  its hold on the music's energy every 10 s (longer when quiet, shorter when busy), puts it back as it was when you
+   *  take over. Everything here melds; nothing cuts. */
+  private steerPilot(p: PilotNow | null) {
+    const was = this.pilot; this.pilot = p;
+    if (!was !== !p) this.event('autopilot', p ? 'autopilot: steering' : 'autopilot: you steer');
+    const f = this.folof && !this.folof.gone ? this.folof : null;
+    if (p?.folof && f) {
+      if (!this.pilotDrift) {
+        this.pilotDrift = { ...f.driftSettings, looks: f.driftSettings.looks.map((l) => ({ ...l })) };
+        f.ask({ drift: rideStart(this.pilotDrift, (f.constructor as typeof StationFolof).loved()) }); this.pilotRideAt = 0;
+      }
+      const now = performance.now();
+      if (now - this.pilotRideAt > 10_000) { this.pilotRideAt = now; f.ask({ drift: { hold: rideHold(this.energy) } }); }
+    } else if (this.pilotDrift) {
+      f?.ask({ drift: rideBack(this.pilotDrift) });
+      this.pilotDrift = null;
+    }
   }
   /** A Generate slot played by ozo fm's engine: at the blend's genre (else a pick from it), no travel of its own, into
    *  this deck's fade. The blend moves it with fm's genre meld. */
@@ -569,6 +598,7 @@ export class BroadcastEngine {
     for (let i = 0; i < this.bufL.length; i++) { const a = Math.abs(this.bufL[i]), b = Math.abs(this.bufR[i]); pk = Math.max(pk, a, b); sq += this.bufL[i] * this.bufL[i] + this.bufR[i] * this.bufR[i]; }
     const m = this.meter, rms = db(Math.sqrt(sq / (2 * this.bufL.length)));
     m.peak = Math.max(db(pk), m.peak - 0.5); m.rms = rms;
+    this.energy += (Math.max(0, Math.min(1, (rms + 48) / 42)) - this.energy) * 0.003;
     if (pk >= 0.989) m.clipAt = now;
     if (rms > -50) m.silentSince = 0; else if (!m.silentSince) m.silentSince = now;
     if (this.frames % 6 === 0) { const c = correlation(this.bufL, this.bufR); m.corr = c === null ? m.corr : m.corr === null ? c : m.corr * 0.7 + c * 0.3; }

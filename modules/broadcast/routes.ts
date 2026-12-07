@@ -19,6 +19,8 @@ import { uploadPlan } from './radio';
 import { chatRoutes, makeController } from './chat/routes';
 import type { ChatController } from './chat/controller';
 import { BlendStore } from './blend';
+import { steeredBlend } from './autopilot';
+import { pilot, pilotRoutes } from './pilot';
 
 const DATA = join(APP, 'data', 'broadcast');
 const G = globalThis as unknown as { __ozoStation?: Station; __ozoFeed?: Feed | null; __ozoChat?: ChatController; __ozoBlend?: BlendStore; __ozoStationTimer?: ReturnType<typeof setInterval>; __ozoRemote?: Server<undefined>[] };
@@ -28,7 +30,7 @@ const onAirLooks = () => (feed ? lookRows(feed.cat).filter((r) => r.onAir).map((
 const BLEND_FILE = join(DATA, 'blend.json');
 const readJson = (f: string): unknown => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 export const blend = (G.__ozoBlend ??= new BlendStore(readJson(BLEND_FILE), (s) => { try { mkdirSync(DATA, { recursive: true }); writeFileSync(BLEND_FILE, JSON.stringify(s, null, 2) + '\n'); } catch (e) { station.log.add('warn', `blend: could not save (${(e as Error).message})`); } }));
-export const chat = (G.__ozoChat ??= makeController({ genreVote: (u, g) => blend.vote(u, g), looks: onAirLooks, songs: () => (feed?.onAir() ?? []).map((t) => ({ id: t.id, title: t.title })), dataDir: DATA, ownerMods: () => readConfig().chat.ownerMods, theme: () => feed?.cat.settings.overlay.theme ?? 'D' }));
+export const chat = (G.__ozoChat ??= makeController({ genreVote: (u, g) => blend.vote(u, g), looks: onAirLooks, songs: () => (feed?.onAir() ?? []).map((t) => ({ id: t.id, title: t.title })), dataDir: DATA, ownerMods: () => readConfig().chat.ownerMods, onOwner: (kind) => pilot.touch(`chat !${kind}`), theme: () => feed?.cat.settings.overlay.theme ?? 'D' }));
 export const station = (G.__ozoStation ??= new Station({ dataDir: DATA, config: () => readConfig(), feed, secret: (s) => readSecret(s), ffmpeg: () => tool('ffmpeg'), chat }));
 
 let lastScan = 0;
@@ -59,6 +61,9 @@ export async function routes({ req, p, q, m, url }: Ctx): Promise<Response | nul
     station.frame = { t: Date.now(), jpeg: b };
     return json({ ok: true });
   }
+  // the autopilot answers loopback pages on other ports too (the starfield folof dashboard)
+  const ap = await pilotRoutes({ req, p, m });
+  if (ap) return ap;
   // no cross-site writes: a POST must be JSON (so a browser asks first) from a loopback page
   if (m !== 'GET') {
     const o = req.headers.get('origin');
@@ -82,6 +87,7 @@ export async function routes({ req, p, q, m, url }: Ctx): Promise<Response | nul
   if (p === '/api/broadcast/monitor' && m === 'POST') { const b = await body(req); station.setMonitor(b.on === true); return json(station.screen()); }
   if (p === '/api/broadcast/card' && m === 'POST') {
     const b = await body(req);
+    pilot.touch('card');
     try { station.setCard((b.card as ScreenCard | null) ?? null); return json(station.screen()); } catch (e) { return fail(e, 400); }
   }
   if (p === '/api/broadcast/looks' && m === 'GET') return json(looks());
@@ -96,10 +102,11 @@ export async function routes({ req, p, q, m, url }: Ctx): Promise<Response | nul
   }
   if (p === '/api/broadcast/credits') return json({ since: station.credits.since, text: station.credits.text(), file: 'data/broadcast/credits.md' });
   if (p === '/api/broadcast/frame' && m === 'GET') return station.frame ? new Response(station.frame.jpeg as unknown as BodyInit, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store', 'X-Frame-Time': String(station.frame.t) } }) : fail('no frame yet', 404);
-  // the genre blend: every page reads it once a second; the dashboard changes it
-  if (p === '/api/broadcast/blend' && m === 'GET') return json(blend.view());
-  if (p === '/api/broadcast/blend' && m === 'POST') { const v = blend.set(await body(req)); station.log.add('info', `genre blend: ${v.settings.on ? 'evolving' : 'off'} · ${Object.keys(v.settings.weights).join(', ') || 'no genres'} · ${v.settings.minBars}-${v.settings.maxBars} bars`); return json(v); }
-  if (p === '/api/broadcast/blend/next' && m === 'POST') return json(blend.next());
+  // the genre blend: every page reads it once a second (?play=1: as the autopilot plays it, while it steers); the dashboard
+  // changes it, and that is a touch
+  if (p === '/api/broadcast/blend' && m === 'GET') { if (!q.get('play')) return json(blend.view()); const st = pilot.steering(); return json({ ...steeredBlend(blend.view(), pilot.settings, st.who), autopilot: st.who === 'autopilot' ? { folof: pilot.settings.folof, scenes: pilot.settings.scenes } : null }); }
+  if (p === '/api/broadcast/blend' && m === 'POST') { pilot.touch('blend'); const v = blend.set(await body(req)); station.log.add('info', `genre blend: ${v.settings.on ? 'evolving' : 'off'} · ${Object.keys(v.settings.weights).join(', ') || 'no genres'} · ${v.settings.minBars}-${v.settings.maxBars} bars`); return json(v); }
+  if (p === '/api/broadcast/blend/next' && m === 'POST') { pilot.touch('blend'); return json(blend.next()); }
   if (p === '/api/broadcast/blend/now' && m === 'POST') {
     const b = await body(req), str = (x: unknown) => (typeof x === 'string' ? x.slice(0, 40) : null), n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
     const by = b.by === 'blend' || b.by === 'owner' ? b.by : 'start';

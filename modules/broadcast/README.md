@@ -99,6 +99,39 @@ The station catalog lives in `Broadcast/catalog.json` at the project root. That 
 
 A stream can show a folof preset (the Chrome voxel garden, the Hacker shell) instead of Holo, or over it, and be steered on air: `?folof=<preset>` on `#/broadcast`, `"folof"` on a virtual stream, or the folof picker on the Streams page. Every change fades or melds, never cuts. A drift (`"drift"` on the stream, or the overlay's `&drift=…` options) lets the looks evolve on their own. A line sent to `POST /api/folof/command` (from a chat session, the starfield dashboard or the folof page's shell) changes it on the next frame. Details: `modules/folof/README.md`, On the broadcast station.
 
+## Genre blend
+
+The station drifts through a weighted set of genres on its own (`blend.ts`): Generate's on-air genres or ozo fm's
+genre map (`fmGenres.ts`), each held for a number of bars between a minimum and a maximum, with density and morph
+drifting too. Viewers lean it with `!more <genre>` (only genres in the blend count). The Station dashboard and the
+Streams page have the panel (`src/pages/command/blend/BlendPanel.tsx`); every page reads `/api/broadcast/blend` once a
+second, so a change applies within a second, with no restart. Each move posts a folof `section` event, so a drift that
+follows the music moves on with it. Saved in `data/broadcast/blend.json`.
+
+## Autopilot
+
+When nothing has steered the stream for a while (2 minutes by default, 0.5 to 60), the autopilot steers it
+(`autopilot.ts`, the server's one in `pilot.ts`), smoothly, and any manual touch hands control straight back:
+- **Genre blend:** it plays the blend even when the blend is off (on Generate then, so no engine crossfade), within the
+  blend's genres, holding each genre half as long again. Pages read it as `/api/broadcast/blend?play=1`; the panel
+  still shows your own settings.
+- **folof:** it turns folof's drift on with "follow the music" (the set the stream had, else the loved looks), and
+  rides its hold on the music's energy every 10 seconds: 120 s when quiet, 45 s when busy. Drift already had "follow"
+  (it moves on at each section event); the autopilot adds the energy ride and turning it on. Your drift comes back as
+  it was when you take over.
+- **Scenes:** a stream's pinned Holo look is let go, so the looks meld on by themselves (32 bars or 75 s, 4-bar melds),
+  and the pin melds back in when you take over.
+- **Overlays** stay as you set them: they switch on and off at once, and the autopilot never cuts.
+
+A touch is any folof line not from the autopilot (the starfield dashboard, a shell, a chat session's steer), a blend or
+card change on the dashboard, a Streams page `set` or owner line, an owner chat command, or
+`POST /api/broadcast/autopilot/touch {from}` from anything else. The station has no MIDI steering yet; a controller
+would send that touch. Changing the autopilot's own settings is not a touch, except turning it off while it steers.
+`GET /api/broadcast/autopilot` says who steers and since when (loopback pages on other ports may read it, for the
+starfield folof dashboard); `POST` changes the settings, saved in `data/broadcast/autopilot.json`. The card
+(`src/pages/command/autopilot/AutopilotCard.tsx`) sits on the Station dashboard, the Streams page and the folof
+dashboard: "Autopilot on, steering since 12:04" or "You're steering", an off switch and "Auto after N min".
+
 ## Looks
 
 Every Holo look carries a licence class:

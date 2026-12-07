@@ -13,6 +13,7 @@ import { toast } from '../../../api';
 import { useRoute } from '../../../router';
 import { Page } from '../../../ui/bits';
 import { cleanServer, DEFAULT_SERVER, DENSITY, densityLine, DRIFT_SLIDERS, driftFollow, driftNumber, driftOn, driftSet, driftWeight, formatLine, lastPreset, mergeLog, parseEvent, presetCards, probe, QUICK, sendLine, SERVER_KEY, serverBase, withWeight, type ControlLine, type DriftLook, type DriftNumber, type PresetCard, type Reach } from './model';
+import AutopilotCard from '../autopilot/AutopilotCard';
 import './folof.css';
 
 const REACH_BADGE: Record<Reach, { tone: 'live' | 'warn' | 'error' | 'neutral'; text: string }> = {
@@ -94,6 +95,8 @@ export default function Folof() {
           <p><b>ozo isn't answering</b>{base ? <> at <code>{base}</code></> : null}. Start it with <code>bun run dev</code> (or check <code>?server=</code>). This page checks again every 10 seconds.</p>
         </GlassCard>
       )}
+
+      <AutopilotCard base={base} />
 
       <div className="ff-grid">
         <GlassCard variant="panel" className="ff-panel ff-shell">
