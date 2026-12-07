@@ -53,7 +53,7 @@ The page renders at 60 fps. In test runs the video is copied (H.264 from the pag
 
 ## Radio stations and standby
 
-- `bun station-virtual/radio.ts void-token [--seconds N] [--list] [--live]`: a songs-only station (no browser), your cleared songs only, AAC 128k HLS into `data/broadcast/radio/void-token/`; `--live` also uploads to R2 behind the go-live phrase.
+- `bun station-virtual/radio.ts void-token [--seconds N] [--list] [--live]`: a songs-only station (no browser), your cleared songs only, AAC 128k fMP4 HLS (`index.m3u8`, `init.mp4`, `seg-<n>.m4s`, as fm's player reads them) into `data/broadcast/radio/void-token/`; `--live` also uploads to R2 behind the go-live phrase.
 - `tools/station-standby.sh print|install|uninstall`: the always-on login item. It runs ozo's server in station mode (no window) and the stream manager, idle, with crash back-off and logs rotated under `~/Library/Logs/ozo-station`. It never goes live.
 
 ## The stream manager and the Streams page

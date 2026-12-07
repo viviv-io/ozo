@@ -141,14 +141,18 @@ The stream mix plays to its own output device, BlackHole 2ch by default (for a s
 
 ## Radio (fm's broadcast stations)
 
-The station's audio goes out as HLS: AAC at 128 kb/s in 6-second segments, a rolling playlist (`live.m3u8`), segment numbers taken from the clock so a restart never reuses a name.
+The station's audio goes out as HLS in the shape fm's `/live/<station>` player reads (`modules/ozo-fm/live.ts`, `hlsAudio.ts`): AAC at 128 kb/s in 6-second fMP4 segments (`seg-<n>.m4s`) behind one init segment (`init.mp4`, `#EXT-X-MAP`), and a rolling playlist (`index.m3u8`, the last 10 segments). Segment numbers are taken from the clock, so a restart never reuses a name. Safari plays it natively; other browsers through fm's own MSE player, which needs the fMP4 segments.
 
 - **ozo live:** a virtual stream with `"radio": "ozo-live"` (station-virtual) tees its audio into `data/broadcast/radio/ozo-live/` while the video goes to Twitch.
 - **Songs-only stations:** `bun station-virtual/radio.ts <station>` plays only the feed's cleared songs (the rights gate above), each at its playback gain, through one encoder into `data/broadcast/radio/<station>/`. `--list` shows what is on air for it.
-- **R2 upload** (`radio.ts`): new segments first, then the playlist, and the playlist only once every segment it names is up. Segments are cached for a day (immutable), the playlist for 1 s. Objects go to `<bucket>/<prefix>/<station>/`.
+- **R2 upload** (`radio.ts`): the init segment when it changed, new segments, then the playlist, and the playlist only once its init and every segment it names are up. Segments are cached for a day (immutable); the playlist and the init (rewritten under the same name when the encoder restarts) for 1 s. Objects go to `<bucket>/<prefix>/<station>/`.
   - Off unless station.json has `"radio": { "r2": { "enabled": true, "bucket": "<bucket>", "prefix": "live" } }` and the Keychain holds `ozo-r2-credentials` (the old `ava-r2-credentials` is still read) (JSON `{accountId, accessKeyId, secretAccessKey}`: an R2 token with write access to that one bucket).
   - Only in live mode, after the owner types `live <build hash>`. Test runs never upload.
   - Old segments: a bucket lifecycle rule deletes anything under the prefix after a day (`lifecycleRule()`). The one-bucket token can't set it, so the owner applies it once in Cloudflare.
+
+## Loudness
+
+The page's audio goes through ffmpeg's `loudnorm` in its live single-pass mode on every path (the Twitch or YouTube FLV, the tee, and the radio HLS): aimed at -15 so it lands near -14 LUFS, true-peak guard at -3 dBTP so the AAC encoder's overshoot stays under -1 dBTP. It looks 3 s ahead and moves the gain slowly, so it doesn't pump; timestamps are kept, so the video stays in sync. It is there because the page's sources differ: Generate plays near -20 LUFS, the feed's songs near -14 at their playback gain. Songs-only stations (`station-virtual/radio.ts`) skip it: each song is already at its gain with a limiter. `LOUDNESS` and `loudnessFilter()` in `ffmpeg.ts`; `hls.test.ts` runs ffmpeg on -22 and -15 dB noise and checks the result.
 
 ## Files
 
