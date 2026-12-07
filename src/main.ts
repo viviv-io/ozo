@@ -2,6 +2,7 @@
 // shell.tsx exports only components, so React Refresh swaps it (and anything that bubbles up into it: the event bus, the
 // router, shared helpers) in place. The audio bus and a Generate session live on globalThis, so they keep playing.
 import '../modules/legacy/storage'; // old codename names still work (retired 6 Dec 2026)
+import '../modules/transport/install'; // wraps AudioContext and media elements for the global transport: before anything makes one
 import 'maia-ui/styles.css';
 import './app.css';
 import { StrictMode, createElement } from 'react';

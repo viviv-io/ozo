@@ -20,6 +20,9 @@ export interface OzoActions {
   foldCapture?(): void;
   /** punup, the mess tool (modules/mess). */
   togglePunup?(): void;
+  /** The global transport (modules/transport): the key toggles Stop all / Start, a quick second press is Panic. */
+  pressTransport?(): void;
+  panicTransport?(): void;
 }
 
 /** Which scopes are live on a route: global, the page, plus engine or tracker where those keys apply. */
@@ -41,6 +44,8 @@ export const PREFS_KEYS = ['Mod+,', 'Mod+Alt+,'] as const;
 /** Floating panels: H shows or hides every one, Shift+H is a clean view (no panels, no peek button). */
 export const DOCK_KEYS = ['h'] as const;
 export const CLEAN_KEYS = ['Shift+h'] as const;
+/** The global transport: ⌘. (the Mac "stop" chord) toggles Stop all / Start; twice quickly is Panic. No Jam, engine or tracker key uses a Mod chord with a period. */
+export const TRANSPORT_KEYS = ['Mod+.'] as const;
 
 export function ozoCommands(a: OzoActions): CommandDef[] {
   const ext = (d: Omit<CommandDef, 'external'>): CommandDef => ({ ...d, external: true });
@@ -49,6 +54,8 @@ export function ozoCommands(a: OzoActions): CommandDef[] {
     // Run by the registry.
     { id: 'hud.toggle', label: 'Performance HUD', description: 'Show or hide the mini performance overlay: audio load, dropouts, frame rate, memory, voices, loudness', scope: 'global', group: 'View', keys: HUD_KEYS, keywords: ['cpu', 'performance', 'fps', 'xruns', 'dropouts', 'meter', 'stats', 'overlay'], run: a.toggleHud },
     { id: 'hud.collapse', label: 'Performance HUD: strip or panel', description: 'Fold the HUD to one line, or open it again', scope: 'global', group: 'View', keywords: ['hud', 'compact'], run: a.collapseHud },
+    ...(a.pressTransport ? [{ id: 'transport.toggle', label: 'Stop all / Start', description: 'Fade out and pause every sound in ozo and remember what was playing; press again to start exactly that. Twice quickly is Panic. Local only: the Nova stream output is separate', scope: 'global' as Scope, group: 'Audio', keys: TRANSPORT_KEYS, keywords: ['stop', 'start', 'play', 'pause', 'mute', 'silence', 'master', 'everything', 'all', 'transport', 'resume'], run: a.pressTransport }] : []),
+    ...(a.panicTransport ? [{ id: 'transport.panic', label: 'Panic: hard stop', description: 'Cut every sound at once, release every voice, stop the radio; nothing is remembered', scope: 'global' as Scope, group: 'Audio', keywords: ['panic', 'all notes off', 'kill', 'stuck', 'hung', 'silence', 'reset voices', 'stop everything'], run: a.panicTransport }] : []),
     ...(a.toggleDocks ? [{ id: 'dock.all', label: 'Hide or show all pops', description: 'Hide or show every pop at once (capture, lopol, shaders, punup…); where they sit is kept', scope: 'global' as Scope, group: 'View', keys: DOCK_KEYS, keywords: ['pops', 'panels', 'dock', 'hide', 'show', 'floating', 'tools'], run: a.toggleDocks }] : []),
     ...(a.cleanView ? [{ id: 'dock.clean', label: 'Clean view', description: 'Hide every pop and the Pops button; press again to bring them back', scope: 'global' as Scope, group: 'View', keys: CLEAN_KEYS, keywords: ['clean', 'focus', 'hide', 'panels', 'zen'], run: a.cleanView }] : []),
     ...(a.toggleCapture ? [{ id: 'capture.dock', label: 'Open the capture pop', description: 'Open or close the capture pop: the look-back buffer, its waveform and meter, MIDI and the Capture button, on any page', scope: 'global' as Scope, group: 'Capture', keywords: ['capture', 'look-back', 'buffer', 'record', 'waveform', 'float', 'dock'], run: a.toggleCapture }] : []),

@@ -1,6 +1,7 @@
 // The shell's helpers in one place, so shell.tsx only mounts them: the shortcut registry (ozo's commands, the one key
 // listener, scopes per route), the performance HUD and the cheat-sheet dock, plus their rail chips (how a phone opens
 // them), and fetef (the power-user search overlay). Components only (shell.tsx's hot-update rule).
+import { transport } from '../../modules/transport/browser';
 import { Fragment, useEffect, useSyncExternalStore } from 'react';
 import { Dropdown, PillButton, chordParts } from 'maia-ui';
 import { get } from '../api';
@@ -49,6 +50,8 @@ export function Helpers() {
     toggleCapture: () => ozoDock().toggle(CAPTURE_DOCK_ID),
     foldCapture: () => ozoDock().fold(CAPTURE_DOCK_ID),
     togglePunup: () => ozoDock().toggle(PUNUP_ID),
+    pressTransport: () => { void transport().press(); },
+    panicTransport: () => { void transport().panic(); },
   })), [reg]);
   // lopol, the loop station pop: Option+L opens it; its own Option keys work while it is open (modules/lopol/keys.ts)
   useEffect(() => reg.register(lopolCommands({
