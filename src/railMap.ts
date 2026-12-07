@@ -51,6 +51,7 @@ export const RAIL_MAP: readonly RailTab[] = [
     { id: 'virtual', title: 'Virtual Streams', to: '/command/streams', only: 'station' },
     { id: 'broadcast', title: 'Broadcast', to: '/command/broadcast', only: 'station' },
   ] },
+  { id: 'dashboard', only: 'dev', title: 'Dashboard', to: '/command/dashboard', glyph: 'panel' },
   { id: 'record', only: 'dev', title: 'Record', to: '/command/timeline', glyph: 'capture', tabs: [
     { id: 'voice-queue', title: 'Voice Queue', to: '', soon: 'The voice queue and what is left for triage' },
     { id: 'timeline', title: 'Timeline', to: '/command/timeline', only: 'dev' },
