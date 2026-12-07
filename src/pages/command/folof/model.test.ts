@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { PRESETS } from '../../../../modules/folof/presets';
-import { asLines, classifyRecent, formatLine, lastPreset, lineProblem, mergeLog, parseEvent, presetCards, probe, QUICK, sendLine, serverBase, type ControlLine } from './model';
+import { parseCommand } from '../../../../modules/folof/commands';
+import { asLines, classifyRecent, cleanServer, DEFAULT_SERVER, densityLine, DRIFT_SLIDERS, driftFollow, driftNumber, driftOn, driftSet, driftWeight, withWeight, formatLine, lastPreset, lineProblem, mergeLog, parseEvent, presetCards, probe, QUICK, sendLine, serverBase, type ControlLine } from './model';
 
 const L = (id: number, line: string, from = 'chat'): ControlLine => ({ id, at: Date.UTC(2026, 11, 7, 12, 0, id), line, from });
 
@@ -46,12 +47,16 @@ describe('folof dashboard: lines and the server', () => {
     expect(lineProblem('palette rose\nexit')).not.toBe(null);
     expect(lineProblem('sudo rave 12')).toBe(null);
   });
-  test('server= takes loopback origins only', () => {
-    expect(serverBase('')).toBe('');
-    expect(serverBase('server=http://127.0.0.1:47199/')).toBe('http://127.0.0.1:47199');
-    expect(serverBase('server=http://localhost:5900')).toBe('http://localhost:5900');
-    expect(serverBase('server=https://evil.example')).toBe('');
-    expect(serverBase('server=http://127.0.0.1.evil.example:80')).toBe('');
+  test('the server: a setting, loopback only, server= wins for one visit', () => {
+    expect(serverBase('')).toBe(DEFAULT_SERVER);
+    expect(DEFAULT_SERVER).toBe('http://127.0.0.1:47137');
+    expect(serverBase('', 'http://127.0.0.1:47150/')).toBe('http://127.0.0.1:47150');
+    expect(serverBase('', '')).toBe(''); // this page's own server
+    expect(serverBase('', 'https://evil.example')).toBe(DEFAULT_SERVER);
+    expect(serverBase('server=http://localhost:5900', 'http://127.0.0.1:47150')).toBe('http://localhost:5900');
+    expect(serverBase('server=https://evil.example', 'http://127.0.0.1:47150')).toBe('http://127.0.0.1:47150');
+    expect(cleanServer('http://127.0.0.1.evil.example:80')).toBe(null);
+    expect(cleanServer(' http://[::1]:47137/ ')).toBe('http://[::1]:47137');
   });
   test('the route is live, missing, or ozo is down', () => {
     expect(classifyRecent(200, 'application/json', { lines: [] })).toBe('live');
@@ -71,6 +76,14 @@ describe('folof dashboard: lines and the server', () => {
   test('probe: not there yet', async () => {
     expect((await probe('', fake(404, { error: 'not found' }).f)).reach).toBe('missing');
     expect((await probe('', (async () => { throw new TypeError('fetch failed'); }) as unknown as typeof fetch)).reach).toBe('down');
+  });
+  test('probe: an old ozo with no folof route (no CORS answer) is missing, not down', async () => {
+    const modes: (RequestMode | undefined)[] = [];
+    const oldOzo = (async (_u: string, init?: RequestInit) => { modes.push(init?.mode); if (init?.mode !== 'no-cors') throw new TypeError('Failed to fetch'); return new Response(null, { status: 200 }); }) as unknown as typeof fetch;
+    expect((await probe('http://127.0.0.1:47137', oldOzo)).reach).toBe('missing');
+    expect(modes).toEqual([undefined, 'no-cors']);
+    const nothing = (async () => { throw new TypeError('Failed to fetch'); }) as unknown as typeof fetch;
+    expect((await probe('http://127.0.0.1:47137', nothing)).reach).toBe('down');
   });
   test('send posts {line, from: starfield}', async () => {
     const { f, calls } = fake(200, { ok: true, listening: 2, sent: L(7, 'sudo rave 12', 'starfield') });
@@ -108,5 +121,40 @@ describe('folof dashboard: the log', () => {
   });
   test('a row has time, who and the line', () => {
     expect(formatLine(L(5, 'sudo rave', 'starfield'))).toMatch(/^\d\d:\d\d:\d\d  starfield  sudo rave$/);
+  });
+});
+
+describe('folof dashboard: drift', () => {
+  const ok = (line: string | null) => { expect(line).not.toBe(null); const p = parseCommand(line!); expect(p.ok).toBe(true); return p; };
+  test('on, off and follow', () => {
+    expect(ok(driftOn(true)).drift).toEqual({ on: true });
+    expect(ok(driftOn(false)).drift).toEqual({ on: false });
+    expect(ok(driftFollow(false)).drift).toEqual({ follow: false });
+  });
+  test('every slider sends a line drift reads back as the same number', () => {
+    for (const d of DRIFT_SLIDERS) for (const v of [d.min, d.max, (d.min + d.max) / 2]) expect(ok(driftNumber(d.key, v)).drift).toEqual({ [d.key]: Number(v.toFixed(3)) });
+    expect(driftNumber('vary', 0.1 + 0.2)).toBe('drift vary 0.3');
+  });
+  test('density is clamped to 0.05..1', () => {
+    expect(ok(densityLine(0.4)).set).toEqual({ density: 0.4 });
+    expect(densityLine(0)).toBe('density 0.05');
+    expect(densityLine(3)).toBe('density 1');
+  });
+  test('weights: add, drop, and the whole set', () => {
+    expect(ok(driftWeight('prism-drift', 2)).drift).toEqual({ weights: { 'prism-drift': 2 } });
+    expect(ok(driftWeight('prism-drift', 0)).drift).toEqual({ weights: { 'prism-drift': 0 } });
+    expect(driftWeight('bad id;rm', 1)).toBe(null);
+    expect(ok(driftSet([{ id: 'voxel-shell', weight: 3 }, { id: 'prism-drift', weight: 1 }, { id: 'gone', weight: 0 }])).drift).toEqual({ weights: { 'voxel-shell': 3, 'prism-drift': 1 }, replace: true, on: true });
+    expect(driftSet([])).toBe(null);
+    expect(driftSet(PRESETS.map((p) => ({ id: p.id, weight: 1 })))).toBe(null); // over 200 characters: refused, not cut
+  });
+  test("the page's copy of the set", () => {
+    const a = withWeight([{ id: 'a', weight: 1 }], 'b', 2);
+    expect(a).toEqual([{ id: 'a', weight: 1 }, { id: 'b', weight: 2 }]);
+    expect(withWeight(a, 'a', 0)).toEqual([{ id: 'b', weight: 2 }]);
+    expect(withWeight(a, 'b', 40)).toEqual([{ id: 'a', weight: 1 }, { id: 'b', weight: 10 }]);
+  });
+  test('the quick buttons parse too', () => {
+    for (const g of QUICK) for (const q of g.items) ok(q.line);
   });
 });
