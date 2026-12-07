@@ -27,6 +27,7 @@ import { shortcuts } from '../modules/shortcuts';
 import { COMFORT_COMMANDS, useComfortHud } from './ui/comfort';
 import { RailEdge, RailNav } from './ui/RailNav';
 import { TopRail } from './ui/TopRail';
+import { Splash } from './splash/Splash';
 import { rail } from './ui/railPrefs';
 import './ui/rail.css';
 
@@ -137,6 +138,7 @@ export function App() {
   const groups = ['Start', 'Find', 'Bring back', 'Make', 'House', ...(__OZO_DEV__ ? ['Dev'] as const : [])] as const;
   return (
     <EffectsProvider engine={MOTES}>
+      <Splash />
       {/* the one dock deck for every floating tool (modules/dock): its keys run through the shortcut registry */}
       <DockDeck page={path} storageKey={DOCK_KEY} keys={null} peekLabel="Pops" dissolveColors={POP_COLOURS} library={POPS_LIBRARY}>
       <HoloLayer mode={mode} />
