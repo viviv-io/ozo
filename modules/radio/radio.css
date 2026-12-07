@@ -1,0 +1,6 @@
+/* The studio radio's controls (RadioPanel). Dark only; maia-ui controls, ozo's ecto on the playing button. */
+.radio-panel { display: flex; flex-direction: column; gap: 10px; min-width: min(420px, 86vw); }
+.radio-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.radio-vol { flex: 1; min-width: 160px; }
+.radio-now { margin: 0; font-size: 12.5px; color: var(--ink-dim); min-height: 1.3em; }
+.radio-play[aria-pressed="true"] { border-color: color-mix(in srgb, var(--viviv-ecto, #7cf3ff) 55%, transparent); }

@@ -1,0 +1,15 @@
+{
+  "name": "ozo fm",
+  "short_name": "ozo fm",
+  "description": "Endless generative music, written and synthesised live in your browser. ozo by viviv.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#05050a",
+  "theme_color": "#05050a",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

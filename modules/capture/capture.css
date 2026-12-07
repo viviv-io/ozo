@@ -1,0 +1,27 @@
+/* The capture strip (CaptureBar) and the floating Capture tool (CaptureDock): layout only; every control is maia-ui's.
+   Rows sit on the shared form rhythm; the switch never touches the border (maia-ui .toggle-row keeps room). */
+.cap-bar { display: grid; gap: var(--space-3, 12px); margin: var(--space-4, 16px) 0; padding: var(--space-4, 16px) var(--space-5, 24px); border: 1px solid var(--hairline-soft, rgba(255,255,255,.075)); border-radius: var(--radius-field, 12px); min-width: 0; }
+.cap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--space-2, 8px) var(--space-6, 32px); align-items: center; min-width: 0; }
+.cap-grid > .toggle-row { max-width: 460px; }
+.cap-grid > * + * { margin-top: 0; }
+.cap-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2, 8px) var(--space-4, 16px); min-width: 0; }
+.cap-float { margin-left: auto; }
+.cap-msg { margin: 0; min-height: 1.2em; color: var(--ink-dim, #aaa); font-size: var(--text-sm, 12px); }
+.cap-msg:empty { display: none; }
+.cap-msg[data-error] { color: var(--error, #ff8f8f); }
+.cap-chip { position: fixed; right: var(--space-4, 16px); bottom: var(--space-4, 16px); z-index: 50; pointer-events: none; }
+@media (max-width: 640px) { .cap-bar { padding: var(--space-3, 12px) var(--space-4, 16px); } .cap-float { margin-left: 0; } }
+
+/* the floating Capture tool */
+.dock-panel.cap-dock { width: min(340px, calc(100vw - 16px)); }
+.dock-zone:is([data-side="left"], [data-side="right"], [data-side="bottom"]) .dock-panel.cap-dock { width: auto; }
+.cap-dock .dock-body { display: grid; align-content: start; gap: var(--space-3, 12px); padding: var(--space-3, 12px) var(--dock-pad, 14px) var(--dock-pad, 14px); }
+.cap-dock .cap-grid { grid-template-columns: 1fr; gap: var(--space-1, 4px); }
+.cap-dock .cap-grid > .toggle-row { max-width: none; }
+.cap-dock-src { margin: 0; font-size: var(--text-xs, 11px); color: var(--ink-faint); }
+.cap-dock-src b { color: var(--ink-dim); font-weight: 500; }
+.cap-strip { display: inline-flex; align-items: center; gap: var(--space-2, 8px); font-family: var(--font); }
+.cap-strip .capture-caption { display: none; }
+.cap-strip-held { font-family: var(--mono); font-size: 10px; color: var(--ink-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dock-panel.cap-dock[data-state="tab"] { width: auto; }
+.cap-strip .meter { width: 54px; height: 4px; min-height: 0; flex: none; }

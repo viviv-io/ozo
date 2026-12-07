@@ -1,0 +1,35 @@
+/* beleb, the dynamic EQ page and editor. Dark only; maia-ui tokens. */
+.beleb-page { max-width: 1280px; margin: 0 auto; padding: var(--space-5) var(--space-4); display: grid; gap: var(--panel-gap); color: var(--ink); }
+.beleb-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--space-4); }
+.beleb-head h1 { margin: 0; font-size: var(--text-xl); letter-spacing: 0.01em; }
+.beleb-sub { color: var(--ink-dim); font-weight: 400; font-size: var(--text-md); margin-left: 6px; }
+.beleb-line, .beleb-hint { color: var(--ink-dim); font-size: var(--text-sm); margin: 4px 0 0; }
+.beleb-transport, .beleb-bar-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.beleb { display: grid; gap: var(--panel-gap); }
+.beleb-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.beleb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.beleb-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: var(--radius-pill); border: 1px solid var(--hairline); background: var(--field); color: var(--ink); font: inherit; font-size: var(--text-xs); cursor: pointer; }
+.beleb-chip[data-sel="true"] { border-color: var(--chip); box-shadow: 0 0 0 1px var(--chip) inset; }
+.beleb-chip[data-on="false"] { opacity: 0.5; }
+.beleb-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.beleb-chip-n { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--chip); color: #0b0d12; font-weight: 700; font-size: 10px; }
+.beleb-chip-t { color: var(--ink-dim); }
+.beleb-chip-v, .beleb-num { font-variant-numeric: tabular-nums; }
+.beleb-chip-gr { display: inline-flex; align-items: center; }
+.beleb-lower { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: var(--panel-gap); align-items: start; }
+@media (max-width: 860px) { .beleb-lower { grid-template-columns: 1fr; } }
+.beleb-band-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-left: 3px solid var(--chip); padding-left: 10px; }
+.beleb-band-head .section-heading { flex: 1; }
+.beleb-band-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--group-gap); margin-top: 12px; align-items: end; }
+.beleb-dyn { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--hairline-soft); }
+.beleb-dyn-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
+.beleb-gr { display: inline-flex; align-items: center; gap: 10px; }
+.beleb-out { display: grid; gap: 12px; }
+.beleb-keys summary { cursor: pointer; color: var(--ink-dim); font-size: var(--text-sm); }
+.beleb-keys dl { display: grid; gap: 4px; margin: 8px 0 0; font-size: var(--text-xs); }
+.beleb-keys dl div { display: flex; gap: 8px; align-items: baseline; }
+.beleb-keys dt { min-width: 92px; }
+.beleb-keys dd { margin: 0; color: var(--ink-dim); }
+.beleb[data-perf="on"] .beleb-chip { transition: none; }
+.beleb-credits { color: var(--ink-faint); font-size: var(--text-xs); margin: 0; }
+.beleb-credits a { color: var(--ink-dim); }

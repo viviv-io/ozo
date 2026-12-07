@@ -1,0 +1,46 @@
+/* The station dashboard (#/command/broadcast) and its card. Layout only; the controls are maia-ui's. */
+.bd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.bd-card { display: flex; flex-direction: column; gap: 10px; }
+.bd-card h2 { margin: 0; font-size: 15px; }
+.bd-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bd-spread { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.bd-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px 14px; }
+.bd-stat { display: flex; flex-direction: column; gap: 2px; }
+.bd-stat span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .6; }
+.bd-stat b { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; }
+.bd-preview { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; display: block; object-fit: contain; }
+.bd-alerts { display: flex; flex-direction: column; gap: 6px; }
+.bd-note { margin: 0; font-size: 12px; opacity: .7; }
+.bd-wide { grid-column: 1 / -1; }
+.bd-meter { display: grid; grid-template-columns: 70px 1fr 64px; align-items: center; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.bd-section { margin-bottom: 16px; display: flex; flex-direction: column; gap: 12px; }
+.bd-mono { font-family: var(--mono, ui-monospace, monospace); font-size: 12px; }
+.bd-preview-empty { display: grid; place-items: center; font-size: 12px; opacity: .7; }
+/* ozo's app.css styles a global .meter as the Mixer's vertical meter; give maia-ui's Meter its own shape back here. */
+.bd-meter .meter { width: auto; height: 4px; border-radius: 2px; }
+
+/* "Your commands": the owner cheat sheet above the tabs. Groups wrap (never under 360px); in each group the
+   commands share one column (as wide as the group's widest), so every description starts at the same x. */
+.bd-commands { container: bd-commands / inline-size; min-width: 0; }
+.bd-commands .bd-cmd-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 18px 28px; min-width: 0; align-items: start; }
+.bd-commands .bd-cmd-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 14px; row-gap: 10px; align-items: baseline; }
+.bd-commands .bd-cmd { display: contents; }
+.bd-commands .bd-cmd-key { min-width: 0; overflow-wrap: anywhere; font-family: var(--font-mono, ui-monospace, monospace); }
+.bd-commands .bd-cmd-text { line-height: 1.4; }
+.bd-commands .bd-cmd-limits { font-size: 12px; margin-top: 2px; }
+@container bd-commands (max-width: 520px) { .bd-commands .bd-cmd-list { grid-template-columns: minmax(0, 1fr); row-gap: 4px; } .bd-commands .bd-cmd-text { margin-bottom: 8px; } }
+@media (prefers-reduced-motion: reduce) { .bd-preview img { transition: none !important; } }
+/* the station card on the Command center: the same gap below as the other cards */
+.bd-cc-card { margin-bottom: 14px; }
+
+/* the dashboard's Card sender, inside Your commands */
+.bd-commands .bd-card-send { margin-top: 16px; }
+.bd-commands .bd-card-send-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 16px; align-items: start; }
+.bd-commands .bd-card-send-form { min-width: 0; }
+.bd-commands .bd-card-preview { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 8px; display: block; }
+@container bd-commands (max-width: 640px) { .bd-commands .bd-card-send-row { grid-template-columns: minmax(0, 1fr); } }
+
+/* the Command center card's virtual streams */
+.bd-cc-card .bd-virtual { margin-top: 10px; }
+.bd-cc-card .bd-virtual-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.bd-cc-card .bd-virtual-list .bd-row { flex-wrap: wrap; gap: 6px 10px; }

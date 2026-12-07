@@ -1,0 +1,32 @@
+# devhot config (see devhot's README; tools/hot.sh runs this). starfield's native shell: on a change to its Swift, Metal
+# or asset files, rebuild the Mac app, swap it into ~/Applications and relaunch it in the background (open -g, never
+# takes focus), then build for the iPhone and install and relaunch it there. The web pages inside the app come from
+# ozo's dev server (5847), which already hot-reloads.
+# PHONE overrides the device (name or UDID); default Antares. DEVHOT_NO_DEVICE=1 (hot.sh --mac) skips the phone.
+name=starfield
+watch=(CommandStation CommandStation.xcodeproj/project.pbxproj)
+exts=(swift metal plist json pbxproj)
+PHONE=${PHONE:-Antares}
+DD=${DD:-${TMPDIR:-/tmp}/starfield-hot}
+external='zsh (.*/)?tools/hot\.sh'   # an older hot.sh (before it became a wrapper) already watching
+
+devhot_build() {
+  xcodebuild DEVELOPMENT_TEAM="$(cat "$HOME/.config/ozo/team-id" 2>/dev/null)" -project CommandStation.xcodeproj -scheme CommandStation -destination 'platform=macOS' \
+    -configuration Debug -derivedDataPath "$DD/mac" build
+}
+app=$DD/mac/Build/Products/Debug/starfield.app
+proc=starfield
+install_to=$HOME/Applications/starfield.app
+
+devhot_device() {
+  local out=$DD/ios-build.log
+  xcodebuild DEVELOPMENT_TEAM="$(cat "$HOME/.config/ozo/team-id" 2>/dev/null)" -project CommandStation.xcodeproj -scheme CommandStation -destination 'generic/platform=iOS' \
+    -configuration Debug -derivedDataPath "$DD/ios" -allowProvisioningUpdates build >$out 2>&1 \
+    || { log "phone: build failed ($out)"; grep -E "error:" $out | tail -3; return 1; }
+  local ipa=$(ls -d "$DD"/ios/Build/Products/Debug-iphoneos/*.app 2>/dev/null | head -1)
+  [[ -n $ipa ]] || { log "phone: no app"; return 1; }
+  xcrun devicectl device install app --device "$PHONE" "$ipa" >/dev/null 2>&1 \
+    || { log "phone: install failed (is $PHONE unlocked and nearby?)"; return 1; }
+  xcrun devicectl device process launch --device "$PHONE" --terminate-existing io.viviv.command-station >/dev/null 2>&1
+  log "phone: installed and relaunched on $PHONE"
+}

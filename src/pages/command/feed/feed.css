@@ -1,0 +1,45 @@
+/* Agents > Feed (#/command/feed). Layout only; controls are maia-ui's. Dark only, nothing white. */
+.fd-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.fd-lab { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-dim); margin: 0 var(--space-1) 0 var(--space-2); }
+.fd-lab:first-child { margin-left: 0; }
+.fd-two { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: var(--space-4); align-items: start; min-width: 0; }
+.fd-feed { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.fd-scroll { height: min(68vh, 760px); min-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 4px; overscroll-behavior: contain; }
+.fd-scroll > :first-child { margin-top: auto; }
+.fd-job { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--space-2); padding: 7px 10px; margin: 6px 0 2px; border-radius: 12px; border: 1px solid var(--hairline-soft); background: color-mix(in srgb, var(--bg, #05050a) 85%, #fff 5%); backdrop-filter: blur(8px); font-size: 13px; }
+.fd-job .faint { margin-left: auto; font-size: 12px; }
+.fd-msg { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; padding: 6px 4px; border-radius: 10px; }
+.fd-msg:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.fd-av { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-weight: 650; font-size: 13px; color: #05050a; background: var(--h, #7cf3ff); }
+.fd-col { min-width: 0; }
+.fd-who { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13.5px; }
+.fd-who .faint { font-size: 12px; }
+.fd-unv { color: var(--warn, #e0b050); }
+.fd-body { margin: 2px 0 0; font-size: 13.5px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.fd-warn { margin: 3px 0 0; font-size: 12px; }
+.fd-status { margin-top: 3px; display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; padding: 5px 9px; border-radius: 10px; border: 1px solid var(--hairline-soft); }
+.fd-sys { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 3px 4px 3px 44px; font-size: 12.5px; color: var(--ink-dim); }
+.fd-sys b { color: var(--ink); font-weight: 600; }
+.fd-live { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; border: 1px dashed var(--hairline-soft); font-size: 12.5px; color: var(--ink-dim); flex-wrap: wrap; }
+.fd-sp { margin-left: auto; }
+.fd-roster { display: flex; flex-direction: column; gap: 4px; min-width: 0; position: sticky; top: var(--space-3); }
+.fd-h { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-dim); font-weight: 600; }
+.fd-roster .fd-r { width: 100%; height: auto; min-height: 44px; justify-content: flex-start; text-align: left; padding-block: 6px; }
+.fd-r-in { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; }
+.fd-r-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.fd-r-t small { color: var(--ink-dim); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fd-r[data-presence='gone'], .fd-r[data-presence='left'] { opacity: 0.6; }
+.fd-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; background: var(--c, #8ff0b4); box-shadow: 0 0 8px var(--c, #8ff0b4); }
+.fd-dot[data-p='blocked'] { --c: #ff8f8f; } .fd-dot[data-p='waiting'] { --c: #ffd59a; } .fd-dot[data-p='done'] { --c: #7cf3ff; }
+.fd-dot[data-p='left'], .fd-dot[data-p='gone'] { --c: #777; box-shadow: none; }
+.fd-sheet-btn { display: none; }
+@media (max-width: 760px) {
+  .fd-two { grid-template-columns: minmax(0, 1fr); }
+  .fd-sheet-btn { display: inline-flex; }
+  .fd-roster { display: none; position: static; }
+  .fd-two[data-sheet] .fd-roster { display: flex; }
+  .fd-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .fd-filters > * { flex: none; }
+  .fd-scroll { height: 62vh; }
+}
+@media (prefers-reduced-motion: no-preference) { .fd-scroll { scroll-behavior: smooth; } }

@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "name": "Orchid Meld",
+  "emotionId": "idle",
+  "blendSeconds": 5,
+  "shape": {
+    "mask": "none",
+    "width": 96,
+    "height": 56,
+    "centerX": 50,
+    "centerY": 50,
+    "softness": 2.2,
+    "arch": 31,
+    "opacity": 1,
+    "ringHole": 0.5,
+    "helixTurns": 3,
+    "helixThickness": 3,
+    "segments": 5,
+    "segmentGap": 0.2
+  },
+  "look": {
+    "zoom": 0.009,
+    "rotation": -0.0016,
+    "swirl": 0.8,
+    "decay": 0.982,
+    "waveAmp": 0.5,
+    "glow": 0.6,
+    "speed": 0.55,
+    "saturation": 1.4,
+    "contrast": 1.06,
+    "vignette": 0.6,
+    "mirror": 0.45,
+    "tunnel": 0,
+    "scope": 0,
+    "torus": 0,
+    "palette": [
+      "#ff8fd6",
+      "#a99bff",
+      "#5b2bb8"
+    ]
+  },
+  "signal": {
+    "energy": 0.2,
+    "pulseRate": 0.32,
+    "pulseIrregularity": 0.15,
+    "pulseStrength": 0.32,
+    "pulseDecay": 0.96,
+    "bands": {
+      "bass": 0.55,
+      "low": 0.5,
+      "mid": 0.45,
+      "high": 0.4
+    },
+    "shimmer": 0.4,
+    "flicker": 0.04
+  },
+  "sky": {
+    "hue": 0.45,
+    "ripple": 0.65,
+    "bodies": 2,
+    "mergeRate": 1.4,
+    "quasars": 0.5
+  }
+}

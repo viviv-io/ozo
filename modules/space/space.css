@@ -1,0 +1,8 @@
+/* The Space panel: the orbit view and switches on the left, the controls in a grid on the right. */
+.space-panel { display: grid; grid-template-columns: auto 1fr; gap: var(--form-gap, 12px); align-items: start; }
+.space-side { display: flex; flex-direction: column; gap: 8px; align-items: stretch; max-width: 220px; }
+.space-4d { display: flex; flex-direction: column; gap: 4px; }
+.space-controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px 14px; }
+.space-foot { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+@media (max-width: 640px) { .space-panel { grid-template-columns: 1fr; } .space-side { max-width: none; } }
+.space-wide { grid-column: 1 / -1; }

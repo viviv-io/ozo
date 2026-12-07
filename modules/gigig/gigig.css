@@ -1,0 +1,21 @@
+/* gigig, the chord watch pop. ozo's colours live here (never in maia-ui): the Holo sheen family, as kekek uses them.
+   Dark only. */
+.gigig {
+  --gg-ecto: var(--viviv-ecto, #7cf3ff); --gg-violet: #a99bff; --gg-pink: #ff8fd6; --gg-amber: #ffd59a;
+  display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 480px; min-width: min(320px, 86vw); color: var(--ink);
+}
+.gigig .scale-keys { --sk-held: var(--gg-ecto); --sk-scale: var(--gg-violet); --sk-tonic: var(--gg-amber); --sk-chord: var(--gg-pink); --sk-height: 88px; }
+.gigig .chord-readout { --cr-in: var(--gg-ecto); --cr-partly: var(--gg-amber); --cr-out: var(--gg-pink); min-height: 92px; }
+.gigig .key-confidence { --kc-on: var(--gg-ecto); }
+.gg-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gg-top { justify-content: space-between; }
+.gg-engines { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; color: var(--ink-dim); }
+.gg-engines b { color: var(--ink); font-weight: 600; }
+.gg-engines li[data-match="same"] small, .gg-engines li[data-match="relative"] small { color: var(--gg-ecto); }
+.gg-engines li[data-match="near"] small { color: var(--gg-amber); }
+.gg-engines li[data-match="other"] small { color: var(--gg-pink); }
+.gg-trail { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; font: 500 13px var(--mono, ui-monospace, monospace); color: var(--ink-dim); }
+.gg-trail span:last-child { color: var(--ink); }
+.gg-trail span + span::before { content: '→'; margin-right: 10px; color: var(--ink-faint, var(--ink-dim)); }
+.gg-note { color: var(--ink-faint, var(--ink-dim)); font-size: 12px; }
+@media (max-width: 480px) { .gigig { min-width: 0; } }

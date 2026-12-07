@@ -1,0 +1,8 @@
+{ "version": 1, "updatedAt": "2026-12-06T19:00:00.000Z", "count": 2,
+  "inbox": { "local": "http://127.0.0.1:4377/", "tailnet": "https://box.tail0.ts.net:4377/" },
+  "items": [
+    { "priority": 1, "pass": "lopol-look", "title": "lopol: the look", "project": "lopol", "status": "pending", "variants": ["A","B","C"], "suggested": "A", "since": "2026-12-06T18:00:00.000Z", "ageDays": 0.04, "blocking": null,
+      "url": "http://127.0.0.1:4377/p/lopol-look/", "tailnetUrl": "https://box.tail0.ts.net:4377/p/lopol-look/", "archiveUrl": "http://127.0.0.1:4377/api/passes/lopol-look/archive" },
+    { "priority": 2, "pass": "ozo-badge", "title": "ozo: the badge", "project": "ozo", "status": "pending", "variants": ["A","B","C"], "blocking": "site launch",
+      "url": "http://127.0.0.1:4377/p/ozo-badge/", "tailnetUrl": "https://box.tail0.ts.net:4377/p/ozo-badge/", "archiveUrl": "http://127.0.0.1:4377/api/passes/ozo-badge/archive" }
+  ] }

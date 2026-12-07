@@ -1,0 +1,14 @@
+/* Health (#/command/health) and its card on the Command center. Layout only; the controls are maia-ui's. */
+.hl-card { margin-bottom: 14px; }
+.hl-card-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.hl-card-line { margin: 2px 0 0; font-size: 13px; }
+.hl-summary { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; font-size: 13px; }
+.hl-section { margin-bottom: 16px; }
+.hl-section section { display: flex; flex-direction: column; gap: 10px; }
+.hl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+.hl-head h2 { margin: 0; font-size: 16px; }
+.hl-problems ul { margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.hl-side { font-size: 12px; }
+.hl-commits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.hl-commits li { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+.hl-subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46ch; }

@@ -1,0 +1,88 @@
+// starfield (made by viviv): a slim frame around the Command center (src/pages/command/Root.tsx, the same module ozo
+// shows at #/command). A header with the mark, the name and the Command center's places as tabs; toasts, confirms
+// and a run log. Links to the rest of ozo open ozo (in the apps, a tab of their built-in browser).
+import { Suspense, lazy, useEffect, useState } from 'react';
+import { EffectsProvider, GlassCard, LinkButton, PillButton, Tabs, ToastStack, createMoteEngine, type ToastItem } from 'maia-ui';
+import { on, type Job } from '../api';
+import { navigate, useRoute } from '../router';
+import { ConfirmHost, RunLog } from '../ui/bits';
+// The viviv mark (direction A, Signal: the pass's default; no direction picked yet), from viviv-site's favicon.
+const vivivMark = new URL('./viviv-mark.svg', import.meta.url).href;
+import './station.css';
+
+const CommandRoot = lazy(() => import('../pages/command/Root'));
+const MOTES = createMoteEngine();
+
+/** The Command center's places, as tabs. The ones a build leaves out simply show the main view. */
+export const PLACES = [
+  { value: '', label: 'Command' },
+  { value: '/promo', label: 'Marketing' },
+  { value: '/sites', label: 'Sites' },
+  { value: '/health', label: 'Health' },
+  { value: '/streams', label: 'Streams' },
+  { value: '/scripts', label: 'Scripts' },
+  { value: '/records', label: 'Records' },
+  { value: '/timeline', label: 'Timeline' },
+] as const;
+type Place = (typeof PLACES)[number]['value'];
+export const placeOf = (sub: string): Place => (PLACES.find((p) => p.value && sub.startsWith(p.value))?.value ?? '') as Place;
+/** Where a nav event goes: Command center places stay here; any other ozo page opens ozo itself. */
+export const navTarget = (to: string): { here: true; hash: string } | { here: false; url: string } => (to.startsWith('/command') ? { here: true, hash: to } : { here: false, url: `/#${to}` });
+
+const TONE = { ok: 'neutral', warn: 'warn', error: 'error' } as const;
+function Toasts() {
+  const [list, setList] = useState<ToastItem[]>([]);
+  useEffect(() => on((e) => { if (e.type === 'toast') setList((l) => [...l.slice(-3), { id: Date.now() + Math.random(), text: e.text, tone: TONE[e.tone ?? 'ok'] }]); }), []);
+  return <ToastStack toasts={list} duration={5000} onDismiss={(id) => setList((l) => l.filter((x) => x.id !== id))} />;
+}
+
+function Runs() {
+  const [job, setJob] = useState<Job | null>(null);
+  useEffect(() => on((e) => { if (e.type === 'job') setJob(e.job); }), []);
+  if (!job) return null;
+  return (
+    <GlassCard variant="panel" className="st-runs">
+      <div className="st-runs-head"><b>{job.title}</b><PillButton size="sm" onClick={() => setJob(null)}>Close</PillButton></div>
+      <RunLog job={job} />
+    </GlassCard>
+  );
+}
+
+/** The design-pass review inbox (design-pass `bun run inbox`, port 4377) on the same machine this page came from. */
+export const picksUrl = (loc: { protocol: string; hostname: string } = location) => `${loc.protocol}//${loc.hostname}:4377/`;
+
+/** Inside the Mac, iPhone and iPad apps (their user agent says so), the app's own tabs replace this header. */
+export const inApp = (ua = typeof navigator === 'undefined' ? '' : navigator.userAgent) => ua.includes('viviv-command-station/');
+
+export function StationApp() {
+  const { sub } = useRoute();
+  const embedded = inApp();
+  useEffect(() => on((e) => {
+    if (e.type !== 'nav') return;
+    const t = navTarget(e.to);
+    if (t.here) navigate(t.hash); else window.open(t.url, '_blank');
+  }), []);
+  return (
+    <EffectsProvider engine={MOTES}>
+      <div className={`st-shell${embedded ? ' in-app' : ''}`}>
+        {!embedded && <header className="st-head">
+          <a className="st-brand" href="#/command" aria-label="starfield, home">
+            <img src={vivivMark} alt="" width={26} height={26} />
+            <span>starfield</span>
+          </a>
+          <nav className="st-tabs" aria-label="Command center places">
+            <Tabs label="Command center places" value={placeOf(sub)} tabs={PLACES} onChange={(v) => navigate(`/command${v}`)} />
+          </nav>
+          <LinkButton href={picksUrl()} variant="pill" size="sm" external>Design picks</LinkButton>
+          <LinkButton href="/#/" variant="pill" size="sm" external>Open ozo</LinkButton>
+        </header>}
+        <main className="st-main">
+          <Suspense fallback={<p className="faint st-loading">Loading…</p>}><CommandRoot /></Suspense>
+        </main>
+      </div>
+      <Runs />
+      <ConfirmHost />
+      <Toasts />
+    </EffectsProvider>
+  );
+}

@@ -1,0 +1,189 @@
+{
+ "engine": "wavetable",
+ "params": {
+  "wt.table": {
+   "words": "choose waveform type for sound texture"
+  },
+  "wt.position": {
+   "words": "set starting point in waveform table",
+   "sweet": [
+    0.2,
+    0.6
+   ]
+  },
+  "wt.posEnv": {
+   "words": "control how position changes over time",
+   "sweet": [
+    -0.5,
+    0.5
+   ]
+  },
+  "wt.oct": {
+   "words": "adjust pitch of waveform table",
+   "sweet": [
+    -1,
+    1
+   ]
+  },
+  "wt.fine": {
+   "words": "make small pitch adjustments",
+   "sweet": [
+    -10,
+    10
+   ]
+  },
+  "filter.cutoff": {
+   "words": "set frequency range for sound clarity",
+   "sweet": [
+    1000,
+    10000
+   ]
+  },
+  "filter.res": {
+   "words": "control brightness of filtered sound",
+   "sweet": [
+    1,
+    6
+   ]
+  },
+  "filter.env": {
+   "words": "adjust filter response to envelope",
+   "sweet": [
+    0,
+    4
+   ]
+  },
+  "amp.attack": {
+   "words": "set how fast sound starts",
+   "sweet": [
+    0.001,
+    0.01
+   ]
+  },
+  "amp.decay": {
+   "words": "set how quickly sound fades",
+   "sweet": [
+    0.1,
+    1
+   ]
+  },
+  "amp.sustain": {
+   "words": "set volume during sound",
+   "sweet": [
+    0.5,
+    0.9
+   ]
+  },
+  "amp.release": {
+   "words": "set how long sound fades out",
+   "sweet": [
+    0.1,
+    0.5
+   ]
+  },
+  "filt.attack": {
+   "words": "set how fast filter starts",
+   "sweet": [
+    0.001,
+    0.01
+   ]
+  },
+  "filt.decay": {
+   "words": "set how quickly filter fades",
+   "sweet": [
+    0.1,
+    1
+   ]
+  },
+  "filt.sustain": {
+   "words": "set filter level during sound",
+   "sweet": [
+    0.2,
+    0.6
+   ]
+  },
+  "filt.release": {
+   "words": "set how long filter fades out",
+   "sweet": [
+    0.1,
+    0.5
+   ]
+  }
+ },
+ "recipes": [
+  {
+   "title": "Warm pulse",
+   "listen": "notice the smooth pulse with evolving brightness",
+   "set": {
+    "wt.table": 1,
+    "wt.position": 0.3,
+    "wt.posEnv": 0.5,
+    "wt.oct": 0,
+    "wt.fine": 0,
+    "filter.cutoff": 5000,
+    "filter.res": 6,
+    "filter.env": 4,
+    "amp.attack": 0.005,
+    "amp.decay": 0.3,
+    "amp.sustain": 0.8,
+    "amp.release": 0.3,
+    "filt.attack": 0.005,
+    "filt.decay": 0.6,
+    "filt.sustain": 0.3,
+    "filt.release": 0.4
+   }
+  },
+  {
+   "title": "Bright morph",
+   "listen": "hear the morphing waveform with clear filter response",
+   "set": {
+    "wt.table": 0,
+    "wt.position": 0.4,
+    "wt.posEnv": -0.3,
+    "wt.oct": 0,
+    "wt.fine": 0,
+    "filter.cutoff": 10000,
+    "filter.res": 4,
+    "filter.env": 2,
+    "amp.attack": 0.005,
+    "amp.decay": 0.4,
+    "amp.sustain": 0.8,
+    "amp.release": 0.3,
+    "filt.attack": 0.005,
+    "filt.decay": 0.6,
+    "filt.sustain": 0.3,
+    "filt.release": 0.4
+   }
+  },
+  {
+   "title": "Dark vowel",
+   "listen": "notice the vowel formant with deep filter resonance",
+   "set": {
+    "wt.table": 2,
+    "wt.position": 0.5,
+    "wt.posEnv": -0.7,
+    "wt.oct": -1,
+    "wt.fine": 0,
+    "filter.cutoff": 2000,
+    "filter.res": 10,
+    "filter.env": -2,
+    "amp.attack": 0.005,
+    "amp.decay": 0.4,
+    "amp.sustain": 0.8,
+    "amp.release": 0.3,
+    "filt.attack": 0.005,
+    "filt.decay": 0.6,
+    "filt.sustain": 0.3,
+    "filt.release": 0.4
+   }
+  }
+ ],
+ "overview": "Set the table to basic morph, adjust position and octave for tone. Use envelope to sweep position for evolving sound.",
+ "provenance": {
+  "model": "qwen3:8b",
+  "host": "local",
+  "drafted": "2026-12-06",
+  "checked": "tools/draft.ts checkDraft against PARAMS",
+  "rejected": []
+ }
+}

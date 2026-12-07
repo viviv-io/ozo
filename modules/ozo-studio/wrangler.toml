@@ -1,0 +1,15 @@
+# Cloudflare Pages project for ozo studio (the shared build): the build output in ./dist/studio, behind the PIN
+# gate in functions/ (one _middleware running ozo fm's gate/gate.ts, the splash site's gate byte for byte; the PIN_HASH
+# secret arms it). Previews only through `CONFIRM_DEPLOY=1 bun run deploy:studio`; production only with the owner's yes
+# on that exact build (see DEPLOY.md here).
+name = "ozo-studio"
+pages_build_output_dir = "../../dist/studio"
+compatibility_date = "2026-12-01"
+
+[vars]
+GATE_TITLE = "ozo studio"
+
+# Owner sign-in (gate/owner.ts): the "ozo-gate" KV namespace shared by every gated site. Nothing in it is secret.
+[[kv_namespaces]]
+binding = "GATE_KV"
+id = "21c1fb8b579c4cfc91a241132ce4507d"

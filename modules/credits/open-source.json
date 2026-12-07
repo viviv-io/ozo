@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "about": "Open-source code inside ozo: who wrote it, its licence and where it came from. Read by the Instruments player, the engine demos, the Credits page and the Playground. Addresses are kept without their scheme (ozo's builds hold no outside http(s) address); the full flavour turns them into links. Logos only where the project's own terms allow it; none is listed yet.",
+  "projects": [
+    {
+      "id": "eurorack-dsp",
+      "project": "Eurorack module DSP",
+      "maker": "Mutable Instruments",
+      "author": "Émilie Gillet",
+      "licence": "MIT",
+      "licenceText": "THIRD_PARTY.md (MIT notice, verbatim)",
+      "credit": "Based on open-source code by Émilie Gillet (Mutable Instruments), MIT licence.",
+      "url": "github.com/pichenettes/eurorack",
+      "site": "mutable-instruments.net",
+      "commit": "f4cfa7697095a28d292bff758beb51deb49b5a86",
+      "parts": [
+        "plaits/dsp (macro oscillator)",
+        "rings/dsp (resonator)",
+        "stmlib d18def816c51 (DSP helpers)"
+      ],
+      "usedBy": [
+        "polop",
+        "rinir"
+      ],
+      "logo": null,
+      "logoNote": "No logo: \"Mutable Instruments\" is a registered trademark, the MIT licence covers the code only, and the project's guidelines ask derivative works not to use the name as their own. Credited in text with links."
+    }
+  ]
+}

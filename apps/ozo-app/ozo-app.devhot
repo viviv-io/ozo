@@ -1,0 +1,23 @@
+# devhot config for the ozo app's native shell: on a change to its Swift, JS shim, plist, icon or project file,
+# rebuild the Mac app (Debug), swap it into ~/Applications and relaunch it in the background (open -g, never takes
+# focus), then build for iOS and install and relaunch it on the iPhone. The pages inside come from ozo's dev server
+# (Vite on 5847; the devices reach it over the tailnet), which hot-updates on its own.
+# PHONE overrides the device (name or UDID); default Antares. DEVHOT_NO_DEVICE=1 skips the phone.
+name=ozo-app
+watch=(Ozo Ozo.xcodeproj/project.pbxproj)
+exts=(swift js plist json pbxproj png)
+PHONE=${PHONE:-Antares}
+DD=${DD:-${TMPDIR:-/tmp}/ozo-app-build}
+devhot_build() {
+  xcodebuild DEVELOPMENT_TEAM="$(cat "$HOME/.config/ozo/team-id" 2>/dev/null)" -project Ozo.xcodeproj -scheme Ozo -destination 'platform=macOS' -configuration Debug -derivedDataPath "$DD" build
+}
+app=$DD/Build/Products/Debug/ozo.app
+proc=ozo
+install_to=$HOME/Applications/ozo.app
+relaunch=always
+
+devhot_device() {
+  tools/install-ios.sh --device "$PHONE" --dd "$DD-ios" --quiet \
+    && log "phone: installed and relaunched on $PHONE" \
+    || { log "phone: failed (is $PHONE unlocked and nearby? log: $DD-ios/ios-build.log)"; return 1; }
+}

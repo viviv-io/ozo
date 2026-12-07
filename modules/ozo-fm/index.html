@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#05050a">
+<meta name="robots" content="noindex">
+<meta name="description" content="ozo fm: endless generative music, written and synthesised live in your browser by ozo's own synths. ozo by viviv.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="/icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ozo fm">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>ozo fm</title>
+<script src="/boot.js"></script>
+</head>
+<body class="maia-fullbleed" style="background:#05050a">
+<div id="root"></div>
+<div id="fm-fallback" hidden style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:#05050a;color:#f6f6f3;font:16px/1.5 -apple-system,system-ui,sans-serif">
+<div style="max-width:30em">
+<h1 style="font-size:22px;font-weight:600;margin:0 0 12px">ozo fm needs a newer browser</h1>
+<p style="margin:0 0 12px;color:rgba(246,246,243,0.78)">ozo fm writes and plays its music live, inside your browser, and this one can't run it. Nothing is wrong with your phone; the browser on it is just older than the music needs.</p>
+<p id="fm-fallback-why" style="margin:0 0 12px;color:rgba(246,246,243,0.6);font-size:14px"></p>
+<p style="margin:0 0 6px;color:rgba(246,246,243,0.78)">It plays on:</p>
+<ul style="margin:0 0 12px;padding-left:20px;color:rgba(246,246,243,0.78)">
+<li>iPhone and iPad: iOS 14.5 or newer (Safari, or any browser there)</li>
+<li>Android: Chrome 80 or newer, Samsung Internet 13 or newer</li>
+<li>Computers: Chrome or Edge 80, Safari 14.1, Firefox 78, or newer</li>
+</ul>
+<p style="margin:0;color:rgba(246,246,243,0.6);font-size:14px">Updating the browser (or the phone's software) is usually enough. Older or busy phones get a lighter version automatically.</p>
+</div>
+</div>
+<noscript>ozo fm needs JavaScript and Web Audio to make its music.</noscript>
+<script type="module" src="./main.tsx"></script>
+</body>
+</html>

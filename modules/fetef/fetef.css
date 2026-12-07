@@ -1,0 +1,18 @@
+/* fetef: only the preview pane's insides and the page frame; the deck itself is maia-ui's SearchDeck. */
+.fetef-preview { display: grid; gap: 10px; }
+.fetef-pv-head { display: flex; gap: 10px; align-items: flex-start; }
+.fetef-pv-head strong { font-size: var(--text-md); }
+.fetef-pv-head p { margin: 2px 0 0; color: var(--ink-dim); font-size: var(--text-sm); }
+.fetef-pv-tags { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.fetef-facts { display: grid; gap: 3px; margin: 0; font-size: var(--text-xs); }
+.fetef-facts div { display: grid; grid-template-columns: 76px 1fr; gap: 8px; }
+.fetef-facts dt { color: var(--ink-faint); }
+.fetef-facts dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.fetef-where { font-size: 10px; color: var(--ink-faint); overflow-wrap: anywhere; }
+.fetef-note { margin: 0; font-size: var(--text-xs); color: var(--ink-dim); }
+.fetef-count { color: var(--ink-faint); font-family: var(--mono); font-size: 10px; }
+.fetef-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.fetef-dot.up { background: var(--live); }
+.fetef-dot.down { background: var(--warn); }
+.fetef-page { display: grid; gap: var(--space-3); }
+.fetef-page header p { margin: 4px 0 0; color: var(--ink-dim); font-size: var(--text-sm); }

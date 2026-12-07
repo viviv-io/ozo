@@ -1,0 +1,17 @@
+/* Registered pops (PopsMount): the loading line and the default folded strip. */
+.pop-dim, .pop-strip { margin: 0; color: var(--ink-dim); font-size: 12px; }
+.pop-strip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; display: inline-block; }
+
+/* the pops panel (PopsPanel.tsx): maia-ui SidePanel + LauncherList; ozo only spaces its sections */
+.pops-panel-title { display: inline-flex; align-items: center; gap: 8px; }
+.pops-panel-search { margin-bottom: var(--space-3, 12px); }
+.pops-panel-search .search-field { width: 100%; }
+.pops-panel-empty { color: var(--ink-faint); font-size: 12px; margin: var(--space-2, 8px) 4px; }
+.pops-panel-market { margin-top: var(--space-4, 16px); padding-top: var(--space-3, 12px); border-top: 1px solid var(--hairline-soft); }
+.pops-panel-section + .pops-panel-section { margin-top: var(--space-3, 12px); }
+:is(.pops-panel-section, .pops-panel-market) h3 { margin: 0 0 var(--space-2, 8px) 8px; font-size: var(--control-label, 12px); font-weight: 500; color: var(--ink-dim); }
+.pops-panel-foot { margin: var(--space-4, 16px) 8px 0; font-size: 11px; color: var(--ink-faint); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* pops docked in the panel (maia-ui PanelDock): cards stacked above the library, with room between */
+.pops-panel-docked { margin-bottom: var(--space-3, 12px); }
+.pops-panel-docked[data-count] { padding-bottom: var(--space-3, 12px); border-bottom: 1px solid var(--hairline-soft); }

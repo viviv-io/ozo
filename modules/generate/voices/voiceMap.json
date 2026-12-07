@@ -1,0 +1,49 @@
+{
+  "about": "Which of ozo's engines plays each Generate part, per genre. Data, not code: change it here. A part missing from a genre takes the default's. A part set to builtin keeps Generate's own sound (vocal and chip: silence). Every part stays built-in until its switch is set to ours, so this map is what 'ours' means. vovov styles are named by genre: 'match' says whether the style was made for that genre or stands in for it.",
+  "default": {
+    "bass": { "engine": "three-osc", "preset": "Round Bass" },
+    "pad": { "engine": "wavetable", "preset": "Thin Pulse Pad", "trimDb": -3 },
+    "lead": { "engine": "three-osc", "preset": "Rubber Pluck", "trimDb": -4 },
+    "vocal": { "engine": "vox", "preset": "halftime_dark_growl_vowel", "trimDb": -6 },
+    "chip": { "engine": "builtin", "preset": "Built-in" }
+  },
+  "genres": {
+    "halftime": { "match": "genre", "vocal": { "engine": "vox", "preset": "halftime_dark_growl_vowel", "trimDb": -6 } },
+    "jungle": { "match": "genre", "vocal": { "engine": "vox", "preset": "jungle_rapid_stutter", "trimDb": -6 }, "bass": { "engine": "wavetable", "preset": "Talking Bass" } },
+    "footwork": {
+      "match": "stand-in",
+      "bass": { "engine": "three-osc", "preset": "Round Bass", "params": { "osc1.wave": 0, "osc1.oct": -1, "osc2.level": 0, "osc3.level": 0.4, "filter.cutoff": 600, "filter.res": 0, "filter.env": 0.5 } },
+      "vocal": { "engine": "vox", "preset": "hyperpop_glitch_stutter", "trimDb": -5 },
+      "pad": { "engine": "builtin", "preset": "Built-in" }
+    },
+    "keygen": {
+      "match": "none",
+      "bass": { "engine": "chip", "preset": "NES triangle bass" },
+      "lead": { "engine": "chip", "preset": "NES pulse 25", "trimDb": -3 },
+      "chip": { "engine": "chip", "preset": "NES pulse 12 arp", "trimDb": -6 },
+      "pad": { "engine": "builtin", "preset": "Built-in" },
+      "vocal": { "engine": "builtin", "preset": "Built-in" }
+    },
+    "wave": { "match": "stand-in", "pad": { "engine": "wavetable", "preset": "Morph Keys", "trimDb": -3 }, "vocal": { "engine": "vox", "preset": "melodic_dubstep_aah_lead", "trimDb": -6 } },
+    "deep-dubstep": { "match": "stand-in", "bass": { "engine": "three-osc", "preset": "Round Bass", "params": { "osc1.wave": 0, "osc2.level": 0.2, "filter.cutoff": 300 } }, "vocal": { "engine": "vox", "preset": "drill_dark_oh_slide", "trimDb": -6 } },
+    "neurofunk": { "match": "stand-in", "bass": { "engine": "wavetable", "preset": "Talking Bass" }, "vocal": { "engine": "vox", "preset": "psy_alien_vowel_morph", "trimDb": -7 } },
+    "future-garage": { "match": "genre", "vocal": { "engine": "vox", "preset": "ukg_pitched_shuffle_chops", "trimDb": -5 }, "pad": { "engine": "three-osc", "preset": "Slow Glass Pad", "trimDb": -4 } },
+    "ambient": {
+      "match": "genre",
+      "pad": { "engine": "wavetable", "preset": "Thin Pulse Pad", "trimDb": -2 },
+      "lead": { "engine": "wavetable", "preset": "Morph Keys", "trimDb": -6 },
+      "vocal": { "engine": "vox", "preset": "ambient_slow_vowel_bloom", "trimDb": -6 },
+      "bass": { "engine": "builtin", "preset": "Built-in" }
+    },
+    "lofi": { "match": "genre", "vocal": { "engine": "vox", "preset": "lofi_soft_mm_hum", "trimDb": -8 }, "pad": { "engine": "three-osc", "preset": "Slow Glass Pad", "trimDb": -4 } },
+    "downtempo": { "match": "stand-in", "vocal": { "engine": "vox", "preset": "ambient_breath_drift", "trimDb": -8 } },
+    "deephouse": { "match": "genre", "vocal": { "engine": "vox", "preset": "house_deep_vowel_loop", "trimDb": -6 }, "lead": { "engine": "wavetable", "preset": "Morph Keys", "trimDb": -5 } },
+    "synthwave": { "match": "stand-in", "lead": { "engine": "three-osc", "preset": "Brass Lead", "trimDb": -5 }, "vocal": { "engine": "vox", "preset": "robot_vocoder_chords", "trimDb": -8 } },
+    "acid": { "match": "stand-in", "vocal": { "engine": "vox", "preset": "tech_house_perc_vowel", "trimDb": -7 } },
+    "techno": { "match": "stand-in", "vocal": { "engine": "vox", "preset": "robot_vocoder_monotone", "trimDb": -8 } },
+    "trance": { "match": "genre", "vocal": { "engine": "vox", "preset": "trance_angel_ah", "trimDb": -6 }, "lead": { "engine": "three-osc", "preset": "Brass Lead", "trimDb": -5 } },
+    "dnb": { "match": "genre", "vocal": { "engine": "vox", "preset": "liquid_dnb_rolling_na", "trimDb": -6 }, "bass": { "engine": "wavetable", "preset": "Talking Bass" } },
+    "classical": { "match": "stand-in", "pad": { "engine": "vox", "preset": "choir_pad_aah", "trimDb": -4 }, "vocal": { "engine": "builtin", "preset": "Built-in" } },
+    "cinematic": { "match": "stand-in", "pad": { "engine": "vox", "preset": "choir_pad_dark_ooh", "trimDb": -4 }, "vocal": { "engine": "builtin", "preset": "Built-in" } }
+  }
+}

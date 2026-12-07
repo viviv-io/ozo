@@ -1,0 +1,5 @@
+priority,group,item,why,from,status
+2,Try,"Try the new lopol tapes, then say which","Blocks the look",lopol,waiting
+1,Approve,Say yes to the studio build,The share waits on it,ozo-studio,waiting
+1,Decide,Choose the product name,Site waits,NAMES.md,answered 6 Dec: ozo
+3,Try,Listen to the fm demo,,ozo-fm,open

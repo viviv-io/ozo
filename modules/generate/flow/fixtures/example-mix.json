@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "name": "A workday",
+  "loop": false,
+  "blocks": [
+    { "label": "Arrive", "minutes": 20, "blend": 30, "state": { "mood": "calm", "flow": 0.2, "soundscape": 0.4, "genre": { "weights": { "ambient": 1 } } } },
+    { "label": "Warm up", "minutes": 40, "blend": 40, "state": { "mood": "focus", "flow": 0.4, "key": { "tonic": 2, "mode": "dorian" }, "genre": { "weights": { "lofi": 1 } } } },
+    { "label": "Deep work", "minutes": 60, "blend": 60, "state": { "mood": "deep", "flow": 0.55, "modulation": "drift", "genre": { "weights": { "deephouse": 0.6, "downtempo": 0.4 } } } },
+    { "label": "Classical hour", "minutes": 50, "blend": 60, "state": { "genre": { "weights": { "classical": 0.7, "ambient": 0.3 } }, "key": { "tonic": 7, "mode": "major" }, "modulation": "functional", "soundscape": 0.4 } },
+    { "label": "Wind down", "minutes": 30, "blend": 90, "state": { "mood": "night", "flow": 0.05, "soundscape": 0.8, "binaural": { "on": false, "band": "alpha", "carrier": 200, "beat": 10, "level": 0.15 } } }
+  ]
+}

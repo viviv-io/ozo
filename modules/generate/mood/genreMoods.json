@@ -1,0 +1,10 @@
+{
+  "about": "Each genre's home mood in modom (modules/moods/moods.json). A genre switch carries the macros there with modom's pickTransition; mood drift wanders around it. Data, not code.",
+  "default": "neutral",
+  "genres": {
+    "halftime": "dark", "jungle": "tight", "footwork": "tight", "keygen": "bright", "wave": "dreamy",
+    "deep-dubstep": "dark", "neurofunk": "gritty", "future-garage": "dreamy", "ambient": "dreamy", "lofi": "dark",
+    "downtempo": "dreamy", "deephouse": "wide", "synthwave": "wide", "acid": "gritty", "techno": "tight",
+    "trance": "bright", "dnb": "tight", "classical": "wide", "cinematic": "dreamy"
+  }
+}

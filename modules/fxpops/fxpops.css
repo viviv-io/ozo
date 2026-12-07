@@ -1,0 +1,11 @@
+/* Effect pops (one panel for every kerek effect). Dark only, theme tokens; chrome is the DockWindow's own. */
+.fxp { display: grid; gap: 10px; min-width: 260px; max-width: 340px; }
+.fxp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fxp-dim { margin: 0; color: var(--ink-dim); font-size: 12px; line-height: 1.4; }
+.fxp-msg { margin: 0; color: var(--warn, var(--ink)); font-size: 12px; }
+.fxp-meters { display: grid; gap: 4px; }
+.fxp-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.fxp-params { display: grid; gap: 8px; padding-top: 6px; max-height: 46vh; overflow-y: auto; }
+.fxp-strip { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-dim); white-space: nowrap; }
+/* rezer (the unified analog-filter pop): a little wider for the response graph. */
+.afp { max-width: 380px; }

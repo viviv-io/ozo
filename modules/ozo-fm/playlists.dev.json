@@ -1,0 +1,85 @@
+{
+ "about": "Dev-server-only playlists (never in the public build).",
+ "playlists": [
+  {
+   "v": 1,
+   "id": "vovov-test",
+   "title": "vovov test",
+   "devOnly": true,
+   "stops": [
+    {
+     "zone": {
+      "x": 0.687,
+      "y": 0.794
+     },
+     "bars": 32,
+     "vox": 3
+    },
+    {
+     "zone": {
+      "x": 0.758,
+      "y": 0.702
+     },
+     "bars": 32,
+     "vox": 3
+    },
+    {
+     "zone": {
+      "x": 0.587,
+      "y": 0.592
+     },
+     "bars": 32,
+     "vox": 3
+    },
+    {
+     "zone": {
+      "x": 0.587,
+      "y": 0.58
+     },
+     "bars": 24,
+     "vox": 3
+    },
+    {
+     "zone": {
+      "x": 0.667,
+      "y": 0.762
+     },
+     "bars": 24,
+     "vox": 3
+    },
+    {
+     "zone": {
+      "x": 0.833,
+      "y": 0.786
+     },
+     "bars": 24,
+     "vox": 3
+    },
+    {
+     "zone": {
+      "x": 0.641,
+      "y": 0.726
+     },
+     "bars": 24,
+     "vox": 3
+    },
+    {
+     "zone": {
+      "x": 0.647,
+      "y": 0.314
+     },
+     "bars": 24,
+     "vox": 3
+    },
+    {
+     "zone": {
+      "x": 0.116,
+      "y": 0.452
+     },
+     "bars": 16,
+     "vox": 3
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,44 @@
+/* lopol, the loop station pop (LopolPanel.tsx). Dark only, ozo's hairlines and the viviv spectrum; maia-ui controls. */
+.lopol-dock .dock-body, .lopol-dock { --lopol-gap: 10px; }
+.dock-panel.lopol-dock { width: min(460px, calc(100vw - 16px)); max-height: calc(100vh - 24px) !important; }
+.dock-zone:is([data-side="left"], [data-side="right"], [data-side="bottom"]) .dock-panel.lopol-dock { width: auto; }
+.dock-panel.lopol-dock[data-state="tab"] { width: auto; }
+.lopol-dock .dock-body { padding: var(--space-3, 12px) var(--dock-pad, 14px) var(--dock-pad, 14px); } /* the pop's one inner edge (maia-ui --dock-pad) */
+.lopol { display: grid; gap: var(--lopol-gap, 10px); min-width: 0; width: 100%; }
+.lopol-tapehead { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lopol-tapename { display: grid; min-width: 0; flex: 1; }
+.lopol-tapename b { font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lopol-tapename small, .lopol-tempo small, .lopol-note { color: var(--ink-dim); font-size: var(--text-xs, 11px); }
+.lopol-sync { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.lopol-sync .slider-row { flex: 0 1 180px; }
+.lopol-tempo { display: grid; font-variant-numeric: tabular-nums; margin-left: auto; text-align: right; }
+.lopol-rings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; justify-items: center; }
+.lopol-rings[data-count="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.lopol-rings[data-count="8"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lopol-lanes { display: grid; gap: 4px; }
+.lopol-deck { display: grid; justify-items: center; gap: 8px; }
+.lopol-deck-row { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.lopol-controls { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--hairline-soft); }
+.lopol-main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+.lopol-main-cell { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.lopol-main-cell .accent-value { font-size: var(--text-xs, 11px); }
+.lopol-rec { min-width: 7.5em; border-color: var(--accent) !important; color: var(--accent) !important; }
+.lopol-rec[data-state="recording"], .lopol-rec[data-state="armed"] { background: color-mix(in srgb, var(--accent) 18%, transparent) !important; }
+.lopol-rec .lopol-rec-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--error, #ff6b7a); margin-right: 4px; vertical-align: 0; }
+.lopol-rec[data-state="recording"] .lopol-rec-dot, .lopol-rec[data-state="armed"] .lopol-rec-dot { box-shadow: 0 0 0 3px rgba(255, 107, 122, 0.25); }
+.lopol-rec[data-state="overdub"] .lopol-rec-dot { background: var(--warn, #ffc66b); }
+.lopol-buttons, .lopol-all { display: flex; flex-wrap: wrap; gap: 6px; }
+.lopol-msg { margin: 0; font-size: var(--text-sm, 12px); color: var(--ink-dim); }
+.lopol-msg[data-error] { color: var(--error); }
+.lopol-tapes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lopol-tapes li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 6px; align-items: center; padding: 4px 6px; border-radius: 10px; border: 1px solid transparent; }
+.lopol-tapes li[data-loaded] { border-color: var(--hairline-strong); background: rgba(255, 255, 255, 0.03); }
+.lopol-tapes[data-rejected] li { grid-template-columns: auto minmax(0, 1fr) auto; opacity: 0.75; }
+.lopol-newtape { display: grid; gap: 6px; margin-top: 8px; }
+.lopol-formatline { display: flex; align-items: center; gap: 8px; color: var(--ink-dim); font-size: var(--text-xs, 11px); }
+.lopol-tape-art { flex: none; display: block; }
+.lopol-strip { display: inline-flex; align-items: center; gap: 4px; }
+.lopol-strip .loop-ring { opacity: 0.85; }
+.lopol-strip .lopol-strip-sel { opacity: 1; outline: 1px solid var(--hairline-strong); border-radius: 50%; }
+.lopol-strip-tempo { color: var(--ink-dim); font-size: var(--text-xs, 11px); font-variant-numeric: tabular-nums; margin-left: 4px; }
+@media (max-width: 420px) { .lopol-main { grid-template-columns: minmax(0, 1fr); } .lopol-rings { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

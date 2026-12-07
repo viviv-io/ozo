@@ -1,0 +1,23 @@
+/* The FX demo page (FxDemo.tsx): layout only; every control is maia-ui's. */
+.fxd .maia-pane-group, .fxd section { margin-top: 14px; }
+.fxd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 10px 0; }
+.fxd-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 900px) { .fxd-cols { grid-template-columns: 1fr; } }
+.fxd-chain { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fxd-slot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--hairline); border-radius: var(--radius-field); }
+.fxd-slot.is-open { border-color: var(--live); }
+.fxd-slot.is-off { opacity: 0.55; }
+.fxd-name { all: unset; cursor: pointer; font-weight: 600; min-width: 150px; }
+.fxd-name:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.fxd-mix { width: 160px; }
+.fxd-log { margin: 6px 0 0; padding-left: 18px; color: var(--ink-dim); font: 12px var(--mono); }
+/* Toggles sit inline in rows here (maia-ui's Toggle is a full-width settings row by default). */
+.fxd-row .toggle-row, .fxd-slot .toggle-row { width: auto; flex: 0 0 auto; gap: 10px; min-height: 0; padding: 4px 0; }
+.fxd-label { font-size: var(--control-label); color: var(--ink-dim); }
+
+/* nobon's LFOs (NobonLfos.tsx): a knob with its modulation meter, and one block per LFO. */
+.nobon-knob { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.nobon-lfos { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.nobon-lfo { border: 1px solid var(--hairline-soft); border-radius: var(--radius-field, 12px); padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.nobon-lfo:not([data-on]) { opacity: 0.7; }
+.nobon-lfo-params { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px 16px; }

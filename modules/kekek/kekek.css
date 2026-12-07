@@ -1,0 +1,37 @@
+/* kekek, the jam keyboard pop. ozo's colours live here (never in maia-ui): the Holo sheen family (ecto cyan, violet,
+   pink, amber), with fallbacks so the fm page (which has no app.css) gets the same. Three looks from the design pass:
+   A Glow (default), B Ledger, C Halo. Dark only. */
+.kekek {
+  --kk-ecto: var(--viviv-ecto, #7cf3ff); --kk-violet: #a99bff; --kk-pink: #ff8fd6; --kk-amber: #ffd59a;
+  display: flex; flex-direction: column; gap: 10px; width: min(560px, 86vw); color: var(--ink);
+}
+.kekek .scale-keys { --sk-held: var(--kk-ecto); --sk-scale: var(--kk-violet); --sk-tonic: var(--kk-amber); --sk-chord: var(--kk-pink); }
+.kk-key { margin: 0; font-size: 13px; color: var(--ink-dim); }
+.kk-key b { color: var(--ink); font-weight: 600; }
+.kk-read { display: flex; align-items: baseline; gap: 10px; min-height: 30px; flex-wrap: wrap; }
+.kk-chord { font: 600 22px/1.1 var(--font); letter-spacing: .01em; color: var(--ink); min-width: 3ch; }
+.kk-fit { font-size: 12px; padding: 2px 8px; border-radius: var(--radius-pill, 999px); border: 1px solid var(--hairline); color: var(--ink-dim); }
+.kk-fit[data-fit="in key"] { color: var(--kk-ecto); border-color: color-mix(in srgb, var(--kk-ecto) 45%, transparent); }
+.kk-fit[data-fit="outside"], .kk-fit[data-fit="partly outside"] { color: var(--kk-amber); border-color: color-mix(in srgb, var(--kk-amber) 45%, transparent); }
+.kk-also { color: var(--ink-faint, var(--ink-dim)); font-size: 12px; }
+.kk-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.kk-oct { font: 500 12px var(--mono, ui-monospace, monospace); color: var(--ink-dim); min-width: 3ch; text-align: center; }
+.kk-vol { flex: 1; min-width: 160px; }
+.kk-more summary { cursor: pointer; font-size: 12.5px; color: var(--ink-dim); padding: 6px 0; }
+.kk-more[open] { display: flex; flex-direction: column; gap: 10px; }
+.kk-note { margin: 0; font-size: 12px; color: var(--ink-dim); }
+.kk-play { display: flex; gap: 12px; align-items: stretch; }
+.kk-play .scale-keys { flex: 1; min-width: 0; }
+
+/* A · Glow: held keys glow in ecto. */
+.kk-a .sk-key[data-held] { box-shadow: 0 0 14px color-mix(in srgb, var(--kk-ecto) 60%, transparent), inset 0 -4px 0 var(--kk-ecto); }
+/* B · Ledger: a slim readout strip under the keys, a hairline above it. */
+.kk-b .kk-read { border-top: 1px solid var(--hairline); padding-top: 8px; }
+.kk-b .kk-chord { font-size: 17px; }
+/* C · Halo: the chord large on the left, the tonic ring stronger. */
+.kk-c .kk-play > .kk-read { flex-direction: column; align-items: flex-start; justify-content: center; min-width: 88px; }
+.kk-c .kk-chord { font-size: 28px; color: var(--kk-pink); }
+.kk-c .sk-key[data-tonic] { box-shadow: inset 0 -6px 0 var(--kk-amber), inset 0 0 0 1px color-mix(in srgb, var(--kk-amber) 50%, transparent); }
+
+/* Comfort: no glow under Reduce Motion, Calm visuals or Performance mode. */
+:root[data-motion="reduce"] .kk-a .sk-key[data-held], :root[data-calm="on"] .kk-a .sk-key[data-held], :root[data-performance="on"] .kk-a .sk-key[data-held] { box-shadow: inset 0 -4px 0 var(--field); }

@@ -1,0 +1,38 @@
+/* Sites (#/command/sites) and its card. Layout only; the controls are maia-ui's. Dark only, like the rest. */
+.si-stack { display: flex; flex-direction: column; gap: var(--space-5); }
+.si-row { display: flex; align-items: center; gap: var(--space-2) var(--space-3); flex-wrap: wrap; min-width: 0; }
+.si-min { min-width: 0; }
+.si-small { font-size: 13px; margin: 0; }
+.si-grid { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
+.si-site, .si-pipe, .si-history { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.si-site-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-2) var(--space-3); flex-wrap: wrap; }
+.si-site-head h2 { margin: 0; font-size: var(--text-lg); }
+.si-id { font-size: 12px; font-weight: 400; margin-left: var(--space-2); }
+.si-addr { display: inline-block; margin-top: 2px; font-size: 13px; color: var(--ink-dim); overflow-wrap: anywhere; }
+.si-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0; font-size: 13.5px; }
+.si-fact { display: contents; }
+.si-fact dt { color: var(--ink-dim); }
+.si-fact dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.si-wrap { overflow-wrap: anywhere; }
+.si-badges { padding-top: var(--space-3); border-top: 1px solid var(--hairline-soft); }
+.si-wait { padding: var(--space-3) var(--space-4); border-radius: 10px; border: 1px solid color-mix(in srgb, var(--warn, #e0b050) 55%, transparent); background: color-mix(in srgb, var(--warn, #e0b050) 12%, transparent); font-size: 14px; }
+.si-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.si-steps li { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline-soft); font-size: 13.5px; }
+.si-steps li.is-waiting { border-bottom-color: color-mix(in srgb, var(--warn, #e0b050) 55%, transparent); }
+.si-fail-note { margin: 0; font-size: 13px; color: var(--error, #f07070); overflow-wrap: anywhere; }
+.si-tabs { overflow-x: auto; max-width: 100%; }
+.si-hist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.si-hrow { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--hairline-soft); font-size: 13.5px; }
+.si-hrow:last-child { border-bottom: 0; }
+.si-time { color: var(--ink-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.si-hmain { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.si-note { overflow-wrap: anywhere; }
+.si-card-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.si-card-line { margin: 2px 0 0; font-size: 13px; }
+.si-card-dots { margin-top: var(--space-2); }
+@media (max-width: 520px) {
+  .si-hrow { grid-template-columns: 1fr; gap: var(--space-1); }
+  .si-facts { grid-template-columns: 1fr; gap: 2px; }
+  .si-fact dd { margin-bottom: var(--space-2); }
+}
+.si-site .si-facts { margin-top: var(--space-2); }

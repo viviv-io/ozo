@@ -1,0 +1,12 @@
+/* ozo Preferences: a section list on the left, the section on the right; one column on a phone. */
+.prefs { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--group-gap); align-items: start; }
+.prefs-nav { position: sticky; top: 12px; padding: 8px; }
+.prefs-head h2 { margin: 0 0 4px; font-size: var(--text-xl, 18px); }
+.prefs-head p { margin: 0 0 var(--space-4, 16px); font-size: 12.5px; }
+.prefs-cards { display: grid; gap: var(--group-gap); grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; }
+.prefs-note { margin: 0; font-size: 12.5px; }
+.prefs-inline { display: flex; align-items: center; gap: 10px; }
+@media (max-width: 760px) {
+  .prefs { grid-template-columns: minmax(0, 1fr); }
+  .prefs-nav { position: static; }
+}

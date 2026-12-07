@@ -1,0 +1,4 @@
+/* nemen's panel layout only; controls are maia-ui's. */
+.nemen { display: grid; gap: 14px; margin-bottom: 14px; }
+.nemen-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px 0; }
+.nemen-grid { display: grid; gap: 10px; }

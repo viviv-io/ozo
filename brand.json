@@ -1,0 +1,28 @@
+{
+  "name": "ozo",
+  "title": "ozo",
+  "domain": "ozo.viviv.io",
+  "tagline": "A music program that remixes on the fly and generates endless playlists from any audio you have the rights to.",
+  "mission": "Revive and reinvigorate your own library. Restore lost gems, recompile your scattered demos, and turn the sounds you already own into new music, endlessly, with every source credited.",
+  "verbs": [
+    {
+      "id": "find",
+      "title": "Find what's buried",
+      "line": "Long-form recordings, old projects, forgotten packs."
+    },
+    {
+      "id": "revive",
+      "title": "Bring it back",
+      "line": "Resample, recompile, mesh, split."
+    },
+    {
+      "id": "make",
+      "title": "Make new music",
+      "line": "Song flow and Generate."
+    }
+  ],
+  "maker": "viviv-io",
+  "port": 47137,
+  "bundleId": "local.ozo.studio",
+  "note": "The public name is ozo (decided 6 Dec 2026; vavav retired). The codename was retired on 6 Dec 2026: package name, bundleId, folders, routes, storage keys and Keychain services say ozo too; ports are unchanged. The marks live in src/brand/ (placeholders until the logo is picked)."
+}

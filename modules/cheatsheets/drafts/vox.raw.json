@@ -1,0 +1,304 @@
+{
+ "overview": "Drag vowel pads to shape vowels, type syllables for pitch. Adjust formant and breath for vocal texture.",
+ "params": {
+  "size": {
+   "words": "controls vocal size and pitch range",
+   "sweet": [
+    "Female",
+    "Male"
+   ]
+  },
+  "source": {
+   "words": "chooses vocal source type: glottal, buzz, whisper",
+   "sweet": [
+    "Glottal",
+    "Buzz"
+   ]
+  },
+  "throat": {
+   "words": "adds resonance for throaty vocal texture",
+   "sweet": [
+    -0.5,
+    0.5
+   ]
+  },
+  "formant_shift": {
+   "words": "moves vowel frequencies for pitch or timbre",
+   "sweet": [
+    -6,
+    6
+   ]
+  },
+  "formant_follow": {
+   "words": "smooths vowel transitions between notes",
+   "sweet": [
+    0.5,
+    1
+   ]
+  },
+  "breath": {
+   "words": "adds breathy texture to vocal sound",
+   "sweet": [
+    0.05,
+    0.2
+   ]
+  },
+  "tilt_db": {
+   "words": "adds brightness or darkness to vocal tone",
+   "sweet": [
+    3,
+    9
+   ]
+  },
+  "air_db": {
+   "words": "adds airy or breathy quality to vocal sound",
+   "sweet": [
+    -12,
+    6
+   ]
+  },
+  "subharmonic": {
+   "words": "adds deep, resonant subharmonic layer",
+   "sweet": [
+    0,
+    0.5
+   ]
+  },
+  "vowel_nasal": {
+   "words": "adds nasal quality to vowel resonance",
+   "sweet": [
+    0,
+    0.5
+   ]
+  },
+  "formant_smooth_ms": {
+   "words": "controls how smoothly vowels transition",
+   "sweet": [
+    2,
+    10
+   ]
+  },
+  "glide_ms": {
+   "words": "controls how quickly pitch glides between notes",
+   "sweet": [
+    10,
+    50
+   ]
+  },
+  "snap": {
+   "words": "makes pitch changes more precise and sharp",
+   "sweet": [
+    0.5,
+    1
+   ]
+  },
+  "retune_ms": {
+   "words": "controls how quickly pitch adjusts to incoming notes",
+   "sweet": [
+    10,
+    50
+   ]
+  },
+  "vibrato_cents": {
+   "words": "adds subtle pitch wobble for vocal feel",
+   "sweet": [
+    10,
+    30
+   ]
+  },
+  "vibrato_rate": {
+   "words": "controls speed of pitch wobble",
+   "sweet": [
+    3,
+    7
+   ]
+  },
+  "drift_cents": {
+   "words": "adds slow, natural pitch change over time",
+   "sweet": [
+    2,
+    8
+   ]
+  },
+  "chop.mode": {
+   "words": "chooses between polyphonic, mono, or pattern mode",
+   "sweet": [
+    "Poly",
+    "Pattern"
+   ]
+  },
+  "chop.length": {
+   "words": "controls how long each vocal chop lasts",
+   "sweet": [
+    100,
+    300
+   ]
+  },
+  "attack_ms": {
+   "words": "controls how quickly a chop starts",
+   "sweet": [
+    2,
+    10
+   ]
+  },
+  "release_ms": {
+   "words": "controls how quickly a chop fades out",
+   "sweet": [
+    20,
+    60
+   ]
+  },
+  "consonant_speed": {
+   "words": "controls how quickly consonants are played",
+   "sweet": [
+    1,
+    2
+   ]
+  },
+  "chop.layers": {
+   "words": "adds extra layers to vocal chops",
+   "sweet": [
+    "On",
+    "Off"
+   ]
+  },
+  "chop.stutter": {
+   "words": "adds stutter effect to vocal chops",
+   "sweet": [
+    "On",
+    "Off"
+   ]
+  },
+  "chop.gate": {
+   "words": "controls how vocal chops are triggered",
+   "sweet": [
+    "On",
+    "Off"
+   ]
+  },
+  "chop.bpm": {
+   "words": "controls tempo of vocal chop pattern",
+   "sweet": [
+    80,
+    160
+   ]
+  },
+  "chop.reverb": {
+   "words": "adds space and depth to vocal chops",
+   "sweet": [
+    0.1,
+    0.5
+   ]
+  },
+  "chop.width": {
+   "words": "controls stereo spread of vocal chops",
+   "sweet": [
+    0.5,
+    1.5
+   ]
+  }
+ },
+ "recipes": [
+  {
+   "title": "Vocal Pulse",
+   "listen": "Focus on the clear, resonant pulse of the voice",
+   "set": {
+    "size": "Female",
+    "source": "Glottal",
+    "formant_shift": 3,
+    "formant_follow": 1,
+    "breath": 0.1,
+    "tilt_db": 6,
+    "air_db": 0,
+    "subharmonic": 0.3,
+    "vowel_nasal": 0.2,
+    "formant_smooth_ms": 6,
+    "glide_ms": 40,
+    "snap": 1,
+    "retune_ms": 0,
+    "vibrato_cents": 25,
+    "vibrato_rate": 5.2,
+    "drift_cents": 6,
+    "chop.mode": "Poly",
+    "chop.length": 250,
+    "attack_ms": 8,
+    "release_ms": 60,
+    "consonant_speed": 1,
+    "chop.layers": "On",
+    "chop.stutter": "Off",
+    "chop.gate": "On",
+    "chop.bpm": 120,
+    "chop.reverb": 0.2,
+    "chop.width": 1
+   }
+  },
+  {
+   "title": "Breathy Vowels",
+   "listen": "Notice the soft, breathy quality of the vowels",
+   "set": {
+    "size": "Male",
+    "source": "Whisper",
+    "throat": -0.5,
+    "formant_shift": -6,
+    "formant_follow": 0.7,
+    "breath": 0.2,
+    "tilt_db": 3,
+    "air_db": -12,
+    "subharmonic": 0,
+    "vowel_nasal": 0.5,
+    "formant_smooth_ms": 10,
+    "glide_ms": 20,
+    "snap": 0.7,
+    "retune_ms": 50,
+    "vibrato_cents": 10,
+    "vibrato_rate": 3,
+    "drift_cents": 2,
+    "chop.mode": "Pattern",
+    "chop.length": 100,
+    "attack_ms": 2,
+    "release_ms": 20,
+    "consonant_speed": 1.5,
+    "chop.layers": "Off",
+    "chop.stutter": "On",
+    "chop.gate": "Off",
+    "chop.bpm": 80,
+    "chop.reverb": 0.1,
+    "chop.width": 0.5
+   }
+  },
+  {
+   "title": "Dark Vowels",
+   "listen": "Focus on the deep, resonant quality of the vowels",
+   "set": {
+    "size": "Child",
+    "source": "Buzz",
+    "throat": 0.5,
+    "formant_shift": 6,
+    "formant_follow": 0.3,
+    "breath": 0.05,
+    "tilt_db": 0,
+    "air_db": 6,
+    "subharmonic": 0.5,
+    "vowel_nasal": 0,
+    "formant_smooth_ms": 2,
+    "glide_ms": 50,
+    "snap": 0.5,
+    "retune_ms": 20,
+    "vibrato_cents": 30,
+    "vibrato_rate": 7,
+    "drift_cents": 8,
+    "chop.mode": "Mono",
+    "chop.length": 300,
+    "attack_ms": 10,
+    "release_ms": 30,
+    "consonant_speed": 2,
+    "chop.layers": "On",
+    "chop.stutter": "On",
+    "chop.gate": "On",
+    "chop.bpm": 160,
+    "chop.reverb": 0.5,
+    "chop.width": 1.5
+   }
+  }
+ ]
+}

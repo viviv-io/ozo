@@ -1,0 +1,48 @@
+/* baton (#/command/baton) and its card. Layout only (sites.css gives the shared si-* pieces); the controls are
+   maia-ui's. Dark only, nothing white. */
+.bt-waiting { display: flex; flex-direction: column; gap: var(--space-3); border-color: color-mix(in srgb, var(--warn, #e0b050) 55%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn, #e0b050) 25%, transparent); }
+.bt-wlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.bt-wlist li { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) 0; border-top: 1px solid var(--hairline-soft); }
+.bt-wlist li:first-child { border-top: 0; padding-top: 0; }
+.bt-q { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--ink); padding-left: var(--space-3); border-left: 2px solid color-mix(in srgb, var(--warn, #e0b050) 70%, transparent); overflow-wrap: anywhere; }
+.bt-clear { color: var(--ink-dim); }
+.bt-section { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.bt-h2 { margin: 0; font-size: var(--text-lg); }
+.bt-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.bt-filters .search-field { flex: 1 1 220px; min-width: 0; }
+.bt-board { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); align-items: start; }
+.bt-col { min-width: 0; }
+.bt-col .fold-group-body { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-2); }
+.bt-issue { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-radius: 12px; border: 1px solid var(--hairline-soft); background: var(--glass-strong, var(--surface-raised)); backdrop-filter: blur(10px); min-width: 0; }
+.bt-issue[data-state='waiting'] { border-color: color-mix(in srgb, var(--warn, #e0b050) 50%, transparent); }
+.bt-issue[data-state='done'] { opacity: 0.75; }
+.bt-issue-head { display: flex; gap: var(--space-2); align-items: baseline; min-width: 0; }
+.bt-num { color: var(--ink-dim); font-size: 12.5px; text-decoration: none; flex: none; }
+.bt-title { color: var(--ink); text-decoration: none; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.bt-title:hover, .bt-num:hover, .bt-link:hover { text-decoration: underline; }
+.bt-link { color: var(--accent, var(--ink)); font-size: 13px; }
+.bt-chips { gap: 4px 6px; }
+.bt-meta { font-size: 12.5px; }
+.bt-actions { gap: 6px; }
+.bt-none { margin: 0; padding: var(--space-2) 0; }
+.bt-machines { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.bt-machine { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.bt-machine h3 { margin: 0; font-size: 15px; }
+.bt-machine dd { display: flex; flex-direction: column; gap: 2px; }
+@media (min-width: 1700px) { .bt-board { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+/* Agents: one row per claimed job, sub-sessions nested under their coordinator. */
+.bt-agents { display: flex; flex-direction: column; gap: var(--space-3); }
+.bt-alist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.bt-agroup + .bt-agroup { border-top: 1px solid var(--hairline-soft); }
+.bt-arow { display: grid; grid-template-columns: 96px minmax(150px, 220px) 64px minmax(0, 1fr) 72px; gap: var(--space-3); align-items: center; padding: var(--space-2) 0; font-size: 13.5px; }
+.bt-arow[data-stale] .bt-line, .bt-arow[data-stale] .bt-who { opacity: 0.7; }
+.bt-sub { padding-left: var(--space-5); font-size: 13px; }
+.bt-who { min-width: 0; overflow-wrap: anywhere; }
+.bt-step { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.bt-line { min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+.bt-age { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 12.5px; }
+@media (max-width: 720px) {
+  .bt-arow { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'state who age' 'line line line' 'step step step'; row-gap: 4px; }
+  .bt-astate { grid-area: state; } .bt-who { grid-area: who; } .bt-age { grid-area: age; } .bt-line { grid-area: line; } .bt-step { grid-area: step; }
+  .bt-sub { padding-left: var(--space-4); }
+}

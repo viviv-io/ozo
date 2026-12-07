@@ -1,0 +1,241 @@
+/* ozo fm: dark only (ozo's field #05050a). Holo fills the screen, the station overlay sits on it at 16:9, and one
+   player bar with one drawer (Listen · Stations · Keep · Settings) sits over it (fm-layout A, 7 Dec 2026). */
+:root { color-scheme: dark; background: #05050a; }
+body { background: #05050a; margin: 0; overflow: hidden; }
+.fm { position: relative; width: 100vw; height: 100vh; height: 100dvh; overflow: hidden; } /* dvh: the visible height under iOS Safari's toolbar */
+.fm-holo { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; background: #05050a; }
+.fm-overlay { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 1; pointer-events: none; }
+/* Before Play the overlay waits: its now-playing cards sat on the invitation's lines (phone and iPad), and nothing is
+   playing yet. */
+.fm:has(.fm-start) .fm-overlay { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .fm-overlay { transition: none; } }
+:root[data-motion="reduce"] .fm-overlay, :root[data-performance="on"] .fm-overlay { transition: none; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.fm-start { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: rgba(5, 5, 10, 0.45); }
+.fm-start p { margin: 0; max-width: 34ch; color: rgba(246, 246, 243, 0.74); font-size: 14px; }
+.fm-play.btn-lg { min-width: 180px; height: 56px; font-size: 17px; gap: 10px; justify-content: center; }
+/* The invitation: a soft cyan glow that breathes. Still (a steady glow) under Reduce Motion or the comfort setting. */
+.fm-glow { box-shadow: 0 0 0 1px rgba(124, 243, 255, 0.35), 0 0 28px 4px rgba(124, 243, 255, 0.22); animation: fm-glow 2.6s ease-in-out infinite; }
+@keyframes fm-glow {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(124, 243, 255, 0.3), 0 0 22px 2px rgba(124, 243, 255, 0.16); }
+  50% { box-shadow: 0 0 0 1px rgba(124, 243, 255, 0.55), 0 0 40px 10px rgba(124, 243, 255, 0.3); }
+}
+@media (prefers-reduced-motion: reduce) { .fm-glow { animation: none; } }
+:root[data-motion="reduce"] .fm-glow { animation: none; }
+.fm-start .fm-invite { font-size: 16px; color: #f6f6f3; }
+
+.fm-head { display: flex; gap: 12px; align-items: center; }
+.fm-logo { display: block; height: 40px; width: auto; flex: none; color: #f6f6f3; outline-offset: 4px; }
+.fm-logo .live-mark svg { height: 40px; width: auto; }
+.fm h1 { margin: 0; font: 600 22px/1.1 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif; }
+.fm h1 small { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #7cf3ff; margin-left: 6px; }
+.fm-line { margin: 4px 0 0; color: rgba(246, 246, 243, 0.68); font-size: 12px; }
+.fm-now { margin: 0; color: rgba(246, 246, 243, 0.74); font: 11px/1.4 ui-monospace, "SF Mono", Menlo, monospace; }
+.fm-sec { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(246, 246, 243, 0.08); }
+.fm-sec .xy-field { aspect-ratio: 4 / 3; }
+.fm-label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(246, 246, 243, 0.6); }
+.fm-label small { text-transform: none; letter-spacing: 0; margin-left: 6px; color: #a99bff; }
+.fm-cards { display: flex; flex-wrap: wrap; gap: 6px; }
+.fm-foot { display: grid; gap: 4px; font-size: 11px; color: rgba(246, 246, 243, 0.55); border-top: 1px solid rgba(246, 246, 243, 0.08); padding-top: 12px; }
+.fm-foot b { color: #f6f6f3; font-weight: 600; }
+.fm-keep kbd { font: 11px ui-monospace, "SF Mono", Menlo, monospace; opacity: 0.6; margin-left: 8px; }
+.fm-kept-msg { margin: 0; min-height: 1em; font-size: 11px; color: #7cf3ff; }
+.fm-moments { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; } /* grows with the panel's own scroll: a card is never cut */
+.fm-moments li { display: grid; gap: 6px; padding: 8px; border-radius: 10px; background: rgba(246, 246, 243, 0.04); }
+.fm-moment-name { font-size: 12px; color: #f6f6f3; display: grid; gap: 2px; }
+.fm-moment-name small { font-size: 10px; color: rgba(246, 246, 243, 0.55); }
+.fm-moment-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Genre map footer: Explore, where it is heading, and how much of the map has been heard (quiet). */
+.fm-explore { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.fm-explore-to { font-size: 11px; color: #7cf3ff; min-width: 0; overflow-wrap: anywhere; }
+.fm-heard { margin-left: auto; font-size: 10px; color: rgba(246, 246, 243, 0.5); }
+.fm .map-space .xy-field, .fm .map-space .space-field { --xy-heat: #7cf3ff; --xy-star: #ffd59a; }
+
+/* Atmosphere and playlists: a quiet line under a control. */
+.fm-hint { margin: 4px 0 0; font-size: 12px; line-height: 1.4; color: rgba(246, 246, 243, 0.68); }
+
+/* Touch: no keyboard hints. */
+@media (pointer: coarse) { .fm kbd { display: none; } }
+.fm-start { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+
+
+/* The performance overlay (maia-ui AudioStatsReadout, key P): clear of the notch, and out of the way of the open sheet. */
+.fm-stats.is-overlay.at-top-left { top: calc(64px + env(safe-area-inset-top, 0px)); left: calc(12px + env(safe-area-inset-left, 0px)); }
+.fm-foot .offline-badge { align-self: flex-start; }
+
+/* Stations (stations.ts, StationList.tsx): maia-ui StationCards in a grid, in the Stations dialog and on the broadcast page. */
+/* (The grid itself is maia-ui's StationGrid: 2, 3 or 4 columns.) */
+.fm-stations-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.fm-station-now { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(138, 255, 193, 0.28); background: rgba(138, 255, 193, 0.05); }
+.fm-station-now .fm-now { margin: 0; }
+.fm-station-name { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* The broadcast page: no engine, no visuals; a dark page that scrolls. */
+.fm.fm-live { overflow-y: auto; background: #05050a; color: #f6f6f3; }
+.fm-live-card { max-width: 980px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(32px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 16px; }
+.fm-live-card h1 { margin: 2px 0 4px; font-size: 26px; }
+.fm-live-state { margin: 0; font-size: 15px; }
+.fm-live-state .on-air { font-size: 14px; }
+.fm-live-acts { display: grid; gap: 10px; max-width: 460px; }
+/* The Stations dialog sits over the visuals and the Press play invitation: a near-solid ground so nothing shows through. */
+.modal-scrim:has(.fm-station-grid) .modal { background: rgba(9, 9, 11, 0.97); }
+:root:has(.modal-scrim .fm-station-grid) .fm-start { visibility: hidden; }
+
+/* The stations home (/, StationsHome.tsx, 7 Dec 2026): a dimmed Holo look behind, the sixteen tiles on top; the page
+   scrolls. Calm: no motion of its own (the tiles' hover is maia-ui's, off under Reduce Motion). */
+.fm.fm-home { width: auto; height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; color: #f6f6f3; }
+body:has(.fm-home) { overflow: auto; }
+.fm-home-holo { opacity: 0.55; }
+.fm-home-dim { position: fixed; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 20%, rgba(5, 5, 10, 0.55), rgba(5, 5, 10, 0.88) 70%), rgba(5, 5, 10, 0.35); }
+:root[data-performance="on"] .fm-home-holo { opacity: 0.4; }
+.fm-home-body { position: relative; z-index: 2; max-width: 1120px; margin: 0 auto; box-sizing: border-box; display: grid; gap: 18px;
+  padding: calc(22px + env(safe-area-inset-top, 0px)) 16px calc(28px + env(safe-area-inset-bottom, 0px)); }
+.fm-home-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.fm-home-head h1 { margin: 0; font: 600 28px/1.1 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif; letter-spacing: 0.01em; }
+.fm-home-foot { display: grid; gap: 12px; }
+.fm-home-foot .fm-hint { margin: 0; max-width: 60ch; color: rgba(246, 246, 243, 0.62); font-size: 12px; }
+.fm-home-acts { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.fm-home-acts .link-button, .fm-home-acts .segment { min-height: 44px; }
+.fm-station-grid .station-tile { min-height: 148px; }
+@media (max-width: 420px) { .fm-home-body { padding-left: 12px; padding-right: 12px; } .fm-station-grid .station-tile { padding: 10px; min-height: 140px; } }
+.fm-hint a { color: #7cf3ff; }
+
+/* ---- The player (Player.tsx, 7 Dec 2026, the owner's design-pass picks): fm-layout A, one player bar and ONE drawer;
+   fm-controls C two tiers (B: play, keep, Steer); kekek floating in a corner (C) or under the bar (A); the library as
+   a grid of tiles (fm-library C) on A's darker panels. A grid over Holo, so the bar and the drawer sit beside each
+   other and never overlap; kekek's corners keep clear of both with the sizes main.tsx measures (--fm-clear-bottom:
+   the bottom the bar and a drawer below it take; --fm-clear-right: the right a drawer beside the bar takes). */
+.fm-v2 { --fm-pad: 20px; --fm-drawer-w: 440px; --viviv-ecto: #7cf3ff; color: #f6f6f3; font-size: 14px; }
+.fm-glass { background: rgba(8, 8, 14, 0.86); backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  border: 1px solid rgba(169, 155, 255, 0.18); border-radius: 18px; box-sizing: border-box; min-width: 0; }
+:root[data-performance="on"] .fm-glass { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(8, 8, 14, 0.95); }
+.fm-ui { position: fixed; inset: 0; z-index: 3; pointer-events: none; box-sizing: border-box; display: grid; gap: 16px;
+  grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(52px, 1fr) minmax(0, max-content);
+  padding: calc(var(--fm-pad) + env(safe-area-inset-top, 0px)) calc(var(--fm-pad) + env(safe-area-inset-right, 0px))
+    calc(var(--fm-pad) + env(safe-area-inset-bottom, 0px)) calc(var(--fm-pad) + env(safe-area-inset-left, 0px)); }
+.fm-stage { grid-column: 1; grid-row: 1; position: relative; min-height: 0; }
+.fm-stage > * { pointer-events: auto; }
+.fm-corner { position: absolute; top: 0; left: 0; }
+.fm-v2 .fm-start { position: absolute; inset: 0; padding: 0; background: none; }
+.fm-dock { grid-column: 1; grid-row: 2; justify-self: center; align-self: end; width: min(980px, 100%); display: grid; gap: 8px; min-width: 0; min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.fm-dock:has(.pb-b) { width: min(680px, 100%); }
+.fm-dock > * { pointer-events: auto; }
+.fm-drawer-cell { grid-column: 2; grid-row: 1 / span 2; width: var(--fm-drawer-w); min-height: 0; display: grid; pointer-events: auto; }
+.fm-drawer { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; min-height: 0; padding: 10px 12px 12px; }
+.fm-drawer-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.fm-drawer-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.fm-stack { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); align-content: start; }
+.fm-stack > *, .fm-sec > * { min-width: 0; }
+.fm-sec { grid-template-columns: minmax(0, 1fr); }
+.fm-sec-head { display: flex; align-items: baseline; gap: 8px; }
+.fm-sec-head span { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(246, 246, 243, 0.6); }
+.fm-comfort { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fm-drawer .cap-bar { margin: 0; padding: var(--space-3, 12px); }
+.fm-bar-msg { text-align: center; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); }
+.fm-bar-msg:empty { display: none; }
+
+/* The bar. C: two tiers; B: one row and the Steer card above it. */
+.pb-bar { padding: 10px 12px; border-radius: 26px; }
+.pb-top, .pb-b .pb-bar { display: grid; align-items: center; gap: 10px; }
+.pb-top { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 220px) auto auto auto auto auto; }
+.pb-b { display: grid; gap: 10px; }
+.pb-b .pb-bar { grid-template-columns: auto minmax(0, 1fr) auto auto auto auto auto auto; }
+.pb-now { display: grid; gap: 2px; min-width: 0; }
+.pb-now-station { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-now-what { font: 12px/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: rgba(246, 246, 243, 0.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-station .select-wrap, .pb-station select { width: 100%; min-width: 0; box-sizing: border-box; min-height: 44px; }
+.pb-short { display: none; }
+.pb-tier { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(246, 246, 243, 0.08); }
+.pb-pad .xy-field { aspect-ratio: 7 / 2; max-height: 22dvh; }
+.pb-side { display: grid; gap: 12px; align-content: start; }
+.pb-card { display: grid; gap: 12px; padding: 14px; }
+.pb-card .xy-field { aspect-ratio: 3 / 1; max-height: 24dvh; }
+.fm-v2 .play-button { width: 48px; height: 48px; background: var(--viviv-ecto); color: #06080a; }
+
+/* The library (fm-library C grid on A's darker panels): kept moments, playlists and loved looks as tiles. */
+.fm-grid-h { margin: 6px 0 0; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(246, 246, 243, 0.6); font-weight: 500; }
+.fm-grid-h small { text-transform: none; letter-spacing: 0; margin-left: 6px; color: #a99bff; }
+.fm-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.fm-tile { display: grid; gap: 10px; align-content: space-between; padding: 12px; border-radius: 14px; background: rgba(5, 5, 10, 0.72); border: 1px solid rgba(169, 155, 255, 0.14); min-width: 0; }
+.fm-tile-name { display: grid; gap: 2px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.fm-tile-name small { font-size: 12px; font-weight: 400; color: rgba(246, 246, 243, 0.6); }
+.fm-tile-acts { display: flex; gap: 6px; align-items: center; }
+.fm-tile-more { position: relative; margin-left: auto; }
+.fm-v2 .fm-station-grid .station-tile { background: rgba(5, 5, 10, 0.72); }
+
+/* Touch targets: 44 px at least. */
+.fm-v2 .fm-44, .fm-v2 .btn-sm.fm-44 { min-height: 44px; min-width: 44px; }
+.fm-v2 .tab, .fm-v2 .segment, .fm-v2 .select-wrap select, .fm-kekek-pop .dock-btn { min-height: 44px; }
+.fm-kekek-pop .dock-btn { min-width: 44px; }
+.fm-v2 :is(.perf-toggle, .comfort-menu) .icon-button { min-width: 44px; min-height: 44px; }
+.fm-v2 .fm-keep, .fm-drawer :is(.cap-bar, .capture) button, .fm-drawer .collapsible-head, .fm-v2 .fm-kekek-pop .kk-row button,
+.fm-v2 .fm-kekek-under .kk-row button { min-height: 44px; }
+.fm-v2 :focus-visible { outline: 2px solid var(--viviv-ecto); outline-offset: 2px; }
+/* Dark only: maia-ui's light selected fills turn ecto on this page. */
+.fm-v2 .segment[aria-checked="true"], .fm-v2 .tab[aria-selected="true"], .fm-v2 .switch[data-on="true"], .fm-v2 .dock-zone-tab[aria-selected="true"] { background: var(--viviv-ecto); color: #06080a; }
+.fm-v2 .slider-row input[type="range"]::-webkit-slider-thumb { background: var(--viviv-ecto); }
+.fm-v2 .btn[aria-pressed="true"] { background: rgba(124, 243, 255, 0.16); border-color: var(--viviv-ecto); color: #f6f6f3; }
+
+/* The overlay picture fits the space the bar and a drawer beside it leave (its cards never sit under them). */
+.fm-v2 .fm-overlay { right: auto; bottom: auto; width: calc(100% - var(--fm-clear-right, 16px) + 16px); height: calc(100% - var(--fm-clear-bottom, 16px)); transition: none; }
+
+/* kekek floating (fm-kekek-dock C): corners only, below the comfort buttons, never over the bar or the drawer. */
+.fm-v2 .dock-zone:is([data-side="top-left"], [data-side="top-right"]) { top: calc(72px + env(safe-area-inset-top, 0px)); }
+.fm-v2 .dock-zone:is([data-side="bottom-left"], [data-side="bottom-right"]) { bottom: var(--fm-clear-bottom, 16px); }
+.fm-v2 .dock-zone:is([data-side="top-left"], [data-side="top-right"], [data-side="bottom-left"], [data-side="bottom-right"]) {
+  max-height: calc(100dvh - var(--fm-clear-bottom, 16px) - 80px - env(safe-area-inset-top, 0px)); }
+.fm-v2 .dock-zone:is([data-side="top-left"], [data-side="bottom-left"]) { left: calc(var(--fm-pad) + env(safe-area-inset-left, 0px)); }
+.fm-v2 .dock-zone:is([data-side="top-right"], [data-side="bottom-right"]) { right: var(--fm-clear-right, 16px); }
+.fm-v2 .fm-kekek-pop { width: min(460px, calc(100vw - var(--fm-clear-right, 16px) - var(--fm-pad) - 4px)); overflow: auto; }
+.fm-v2 .dock-peek { right: var(--fm-clear-right, 16px); bottom: var(--fm-clear-bottom, 16px); }
+.fm-kekek-under { padding: 10px 14px; display: grid; gap: 6px; overflow-x: auto; }
+/* The look-back's listening chip: bottom left, above the bar. */
+:root:has(.fm-v2) .cap-chip { right: auto; left: 16px; bottom: var(--fm-clear-bottom, 16px); }
+
+/* Narrow (tablets upright, phones): the drawer opens under the bar, the bar stays where the thumb is. */
+@media (max-width: 899px) {
+  .fm-ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(52px, 1fr) minmax(0, max-content) minmax(0, max-content); }
+  .fm-drawer-cell { grid-column: 1; grid-row: 3; width: auto; max-height: min(50dvh, 460px); }
+  .pb-tier { grid-template-columns: minmax(0, 1fr); }
+}
+/* Phones: tighter, and the bar's top tier on two rows. An upright phone shows the overlay at the top. */
+@media (max-width: 600px) {
+  .fm-v2 { --fm-pad: 12px; }
+  .fm-ui { gap: 10px; }
+  .pb-bar { padding: 8px; border-radius: 22px; }
+  .pb-word { display: none; }
+  .pb-short { display: inline; }
+  .pb-play { grid-area: play; } .pb-now { grid-area: now; } .pb-keep { grid-area: keep; } .pb-more { grid-area: more; }
+  .pb-station { grid-area: station; } .pb-sound { grid-area: sound; } .pb-keys { grid-area: keys; } .pb-vol { grid-area: vol; } .pb-hide { grid-area: hide; }
+  .pb-top { grid-template-columns: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "play now vol keep more" "station station sound keys hide"; gap: 8px 6px; }
+  .pb-b .pb-bar { grid-template-columns: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "play now vol keep more" "sound sound sound keys hide"; gap: 8px 6px; }
+  .pb-pad .xy-field, .pb-card .xy-field { aspect-ratio: 3 / 1; max-height: 24dvh; }
+  .fm-tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .fm-v2 .fm-overlay { width: 100%; }
+}
+@media (max-width: 600px) and (orientation: portrait) { .fm-v2 .fm-overlay { object-position: 50% calc(env(safe-area-inset-top, 0px) + 8px); } }
+.fm-drawer .fm-sec[aria-label="Tone"] .xy-field { aspect-ratio: 2 / 1; }
+
+/* Volume on the bar (maia-ui VolumePopover): 44 px like the bar's other buttons; the slider opens above the bar. */
+.fm-v2 .pb-vol .volume-pop-button { width: 44px; height: 44px; }
+.fm-v2 .pb-hide { min-width: 44px; min-height: 44px; }
+.fm-v2 .volume-pop-panel { background: rgba(8, 8, 14, 0.96); border-color: rgba(169, 155, 255, 0.22); }
+
+/* Clean view (H, or the bar's Hide button, 7 Dec 2026): the bar, the drawer, kekek and the comfort corner go; the
+   maia-ui MiniTransport pill (play/pause, volume, show the controls) stays bottom right, so pause and volume are
+   always there. Before the first Play the invitation stays too. */
+.fm-clean .fm-dock, .fm-clean .fm-corner, .fm-clean .fm-bar-msg { display: none; }
+.fm-v2 .fm-mini { --mini-transport-x: 16px; --mini-transport-y: 16px; z-index: 6; background: rgba(8, 8, 14, 0.82); border-color: rgba(169, 155, 255, 0.22); }
+.fm-v2 .fm-mini .play-button { width: 40px; height: 40px; }
+.fm-v2 .fm-mini > .icon-button { width: 40px; height: 40px; }
+@media (pointer: coarse) { .fm-v2 .fm-mini .play-button, .fm-v2 .fm-mini .volume-pop-button, .fm-v2 .fm-mini > .icon-button { width: 44px; height: 44px; } }
+:root:has(.fm-clean) .cap-chip { bottom: 16px; }
+
+/* Stream mode (streamMode.ts, ?stream=1 on this machine only): the picture for the encoder. No controls are rendered;
+   no cursor, no transitions, no pointer events, the overlay full frame. */
+html.fm-streaming, html.fm-streaming body, .fm-stream, .fm-stream * { cursor: none !important; }
+.fm-stream { pointer-events: none; user-select: none; }
+.fm-stream .fm-overlay { width: 100%; height: 100%; transition: none; }
+html.fm-streaming *, html.fm-streaming *::before, html.fm-streaming *::after { transition: none !important; animation: none !important; }

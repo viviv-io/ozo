@@ -1,0 +1,4 @@
+/* dusud's panel layout only; controls are maia-ui's. */
+.gr { display: grid; gap: 14px; margin-bottom: 14px; }
+.gr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px 0; }
+.gr-meta { font-variant-numeric: tabular-nums; }

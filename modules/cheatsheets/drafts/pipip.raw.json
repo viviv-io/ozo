@@ -1,0 +1,225 @@
+{
+ "overview": "Press a key to play a sound. Use the controls to shape the tone and rhythm.",
+ "params": {
+  "chip": {
+   "words": "chooses the chip type for sound style",
+   "sweet": [
+    0,
+    3
+   ]
+  },
+  "wave": {
+   "words": "selects the waveform for the sound",
+   "sweet": [
+    0,
+    1
+   ]
+  },
+  "duty": {
+   "words": "controls the pulse width for a richer tone",
+   "sweet": [
+    0.3,
+    0.7
+   ]
+  },
+  "pwm.rate": {
+   "words": "sets how fast the pulse width modulates",
+   "sweet": [
+    0,
+    2
+   ]
+  },
+  "pwm.depth": {
+   "words": "controls how much the pulse width modulates",
+   "sweet": [
+    0,
+    0.3
+   ]
+  },
+  "arp": {
+   "words": "selects the arpeggio pattern for the sound",
+   "sweet": [
+    0,
+    3
+   ]
+  },
+  "arp.ticks": {
+   "words": "controls how fast the arpeggio plays",
+   "sweet": [
+    2,
+    4
+   ]
+  },
+  "vib.depth": {
+   "words": "controls how much the pitch wobbles",
+   "sweet": [
+    0,
+    0.6
+   ]
+  },
+  "vib.rate": {
+   "words": "sets how fast the pitch wobbles",
+   "sweet": [
+    3,
+    7
+   ]
+  },
+  "vib.delay": {
+   "words": "controls the start delay of the pitch wobble",
+   "sweet": [
+    0,
+    0.5
+   ]
+  },
+  "sweep": {
+   "words": "controls how much the pitch slides up or down",
+   "sweet": [
+    -1,
+    1
+   ]
+  },
+  "sweep.ticks": {
+   "words": "sets how long the pitch slide lasts",
+   "sweet": [
+    4,
+    12
+   ]
+  },
+  "filter.cutoff": {
+   "words": "controls the brightness of the sound",
+   "sweet": [
+    1000,
+    5000
+   ]
+  },
+  "filter.res": {
+   "words": "controls how focused the sound is",
+   "sweet": [
+    0.1,
+    0.5
+   ]
+  },
+  "crush.bits": {
+   "words": "chooses the bit depth for a retro sound",
+   "sweet": [
+    0,
+    2
+   ]
+  },
+  "crush.rate": {
+   "words": "chooses the sample rate for a retro sound",
+   "sweet": [
+    0,
+    2
+   ]
+  },
+  "amp.attack": {
+   "words": "controls how fast the sound starts",
+   "sweet": [
+    0.001,
+    0.01
+   ]
+  },
+  "amp.decay": {
+   "words": "controls how quickly the sound fades",
+   "sweet": [
+    0.1,
+    0.5
+   ]
+  },
+  "amp.sustain": {
+   "words": "controls how loud the sound stays",
+   "sweet": [
+    0.5,
+    0.9
+   ]
+  },
+  "amp.release": {
+   "words": "controls how fast the sound fades out",
+   "sweet": [
+    0.05,
+    0.2
+   ]
+  }
+ },
+ "recipes": [
+  {
+   "title": "NES chiptune",
+   "listen": "Expect a bright, rhythmic sound with a classic NES feel",
+   "set": {
+    "chip": 0,
+    "wave": 0,
+    "duty": 0.5,
+    "pwm.rate": 0,
+    "pwm.depth": 0,
+    "arp": 0,
+    "arp.ticks": 2,
+    "vib.depth": 0,
+    "vib.rate": 5,
+    "vib.delay": 0,
+    "sweep": 0,
+    "sweep.ticks": 8,
+    "filter.cutoff": 3000,
+    "filter.res": 0.2,
+    "crush.bits": 0,
+    "crush.rate": 0,
+    "amp.attack": 0.002,
+    "amp.decay": 0.25,
+    "amp.sustain": 0.7,
+    "amp.release": 0.12
+   }
+  },
+  {
+   "title": "Game Boy synth",
+   "listen": "Expect a warm, chiptune sound with a Game Boy character",
+   "set": {
+    "chip": 1,
+    "wave": 1,
+    "duty": 0.5,
+    "pwm.rate": 0,
+    "pwm.depth": 0,
+    "arp": 1,
+    "arp.ticks": 4,
+    "vib.depth": 0.4,
+    "vib.rate": 6,
+    "vib.delay": 0.3,
+    "sweep": 0,
+    "sweep.ticks": 12,
+    "filter.cutoff": 2000,
+    "filter.res": 0.3,
+    "crush.bits": 2,
+    "crush.rate": 2,
+    "amp.attack": 0.003,
+    "amp.decay": 0.3,
+    "amp.sustain": 0.8,
+    "amp.release": 0.15
+   }
+  },
+  {
+   "title": "C64-style",
+   "listen": "Expect a gritty, retro sound with a C64 character",
+   "set": {
+    "chip": 2,
+    "wave": 2,
+    "duty": 0.4,
+    "pwm.rate": 2,
+    "pwm.depth": 0.2,
+    "arp": 2,
+    "arp.ticks": 3,
+    "vib.depth": 0.5,
+    "vib.rate": 4,
+    "vib.delay": 0.1,
+    "sweep": -1,
+    "sweep.ticks": 6,
+    "filter.cutoff": 1000,
+    "filter.res": 0.4,
+    "crush.bits": 3,
+    "crush.rate": 1,
+    "amp.attack": 0.001,
+    "amp.decay": 0.1,
+    "amp.sustain": 0.6,
+    "amp.release": 0.2
+   }
+  }
+ ]
+}

@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "types": ["bun", "vite/client"],
+    "paths": { "react": ["./node_modules/@types/react"], "react/*": ["./node_modules/@types/react/*"], "holo-arsenal": ["./node_modules/holo-arsenal/src/index.ts"], "theory": ["./node_modules/theory/src/index.ts"], "@quasar/push-mapper": ["./node_modules/@quasar/push-mapper/src/index.ts"] }
+  },
+  "include": ["src", "server", "tools", "modules", "station-virtual"],
+  "exclude": ["modules/holo/wasm", "node_modules", "dist"]
+}

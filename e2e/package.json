@@ -1,0 +1,12 @@
+{
+  "name": "ozo-layout-guard",
+  "private": true,
+  "type": "module",
+  "description": "Screenshot guard for ozo page layouts (Playwright, Chromium). Run: bun run guard. Regenerate the baseline: bun run guard:update",
+  "scripts": {
+    "setup": "bun install && bunx playwright install chromium",
+    "guard": "bunx playwright test",
+    "guard:update": "bunx playwright test --update-snapshots"
+  },
+  "devDependencies": { "@playwright/test": "^1.49.0" }
+}

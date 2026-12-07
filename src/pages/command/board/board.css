@@ -1,0 +1,36 @@
+/* The Command Center's Card Board. Dark only. Tokens from maia-ui; cards are equal-width, four columns on a Mac, two on an
+   iPad, one on an iPhone. Glyph buttons are small to look at and still 36 px to hit. */
+.cb-wrap { margin-bottom: var(--space-4, 16px); }
+.cb-bar { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+.cb-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+@media (max-width: 1100px) { .cb-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .cb-board { grid-template-columns: minmax(0, 1fr); } }
+.cb-card { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--hairline); border-radius: 16px; background: var(--glass); min-width: 0; }
+.cb-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.cb-head b { font-size: 13px; font-weight: 600; letter-spacing: 0.01em; }
+.cb-head > :last-child:not(b):not(.cb-glyph) { margin-left: auto; }
+.cb-glyph { display: inline-grid; place-items: center; color: var(--cb-tint, var(--ink-dim)); }
+.cb-big b { font-size: 34px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.cb-note, .cb-dim { color: var(--ink-dim); font-size: 12px; margin: 0; }
+.cb-rows { display: grid; gap: 6px; margin: 0; }
+.cb-rows > div { display: grid; gap: 1px; }
+.cb-rows dt { font-size: 11px; color: var(--ink-faint, var(--ink-dim)); text-transform: none; }
+.cb-rows dd { margin: 0; font-size: 12.5px; }
+.cb-list, .cb-needlist, .cb-sites { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 12.5px; }
+.cb-needlist li { display: grid; gap: 1px; }
+.cb-sites li { display: flex; justify-content: space-between; gap: 8px; }
+.cb-actions, .cb-voice-row, .cb-places { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: auto; }
+.cb-voice-row { margin-top: 4px; }
+.cb-qr-code { display: grid; place-items: center; padding: 6px 0; }
+/* the glyph buttons: look small (26 px), hit area 36 px */
+.cb-gbtn { position: relative; width: 26px; height: 26px; min-width: 0; padding: 0; display: inline-grid; place-items: center; border-radius: 9px; }
+.cb-gbtn::after { content: ''; position: absolute; inset: -5px; }
+.cb-gbtn.cb-primary { width: 32px; height: 32px; border-radius: 11px; }
+.cb-gbtn.cb-primary::after { inset: -2px; }
+.cb-card .holo-foil-sheen, .cb-card .holo-foil-glare, .cb-card .holo-foil-fx { z-index: 0; }
+.cb-card > :not(.holo-foil-fx):not(.holo-foil-sheen):not(.holo-foil-glare) { position: relative; z-index: 1; }
+.cb-card .cb-gbtn, .cb-bar .cb-gbtn { padding: 0; width: 26px; height: 26px; min-width: 0; display: inline-grid; place-items: center; line-height: 0; overflow: visible; }
+.cb-card .cb-gbtn.cb-primary { width: 32px; height: 32px; }
+.cb-gbtn svg { flex: none; display: block; }
+.cb-needlist li > b, .cb-needlist li > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cb-list li { overflow-wrap: anywhere; }

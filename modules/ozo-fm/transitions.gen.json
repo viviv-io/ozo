@@ -1,0 +1,44 @@
+{
+ "riser": {
+  "name": "Riser",
+  "bars": 8,
+  "shape": "exp",
+  "release": "snap"
+ },
+ "washout": {
+  "name": "Washout",
+  "bars": 8,
+  "shape": "log",
+  "release": "return"
+ },
+ "tape-stop": {
+  "name": "Tape stop",
+  "bars": 2,
+  "shape": "exp",
+  "release": "snap"
+ },
+ "crush-out": {
+  "name": "Crush out",
+  "bars": 4,
+  "shape": "exp",
+  "release": "snap"
+ },
+ "filter-drop": {
+  "name": "Filter drop",
+  "bars": 8,
+  "shape": "scurve",
+  "release": "snap"
+ },
+ "space-out": {
+  "name": "Space out",
+  "bars": 16,
+  "shape": "log",
+  "release": "return"
+ },
+ "reverse-swell": {
+  "name": "Reverse swell",
+  "bars": 4,
+  "shape": "late",
+  "release": "snap"
+ }
+}

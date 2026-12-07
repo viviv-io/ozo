@@ -1,0 +1,11 @@
+/* wubuw's panel layout: sections side by side like a hardware front panel. Controls are maia-ui's; this is only
+   layout, on the maia-ui dark tokens. Nothing here animates, so Reduce Motion has nothing to stop. */
+.w37 { max-width: 1480px; }
+.w37-why { margin: -6px 0 12px; font-size: 13px; }
+.w37-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0; border: 1px solid var(--line, rgba(255,255,255,0.08)); border-radius: 12px; overflow: hidden; margin-bottom: 18px; }
+.w37-section { padding: 12px 14px 14px; border-right: 1px solid var(--line, rgba(255,255,255,0.08)); border-bottom: 1px solid var(--line, rgba(255,255,255,0.08)); }
+.w37-section:nth-child(1) { grid-column: span 2; }
+.w37-title { margin: 0 0 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
+.w37-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.w37-wheels { display: flex; gap: 18px; justify-content: center; padding: 4px 0; }
+@media (max-width: 720px) { .w37-section:nth-child(1) { grid-column: auto; } }

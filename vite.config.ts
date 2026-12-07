@@ -1,0 +1,48 @@
+import './modules/legacy/env'; // old codename names still work (retired 6 Dec 2026)
+import { realpathSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import BRAND from './brand.json';
+import { fmConfig } from './modules/ozo-fm/vite.fm';
+import { studioConfig } from './modules/ozo-studio/vite.studio';
+
+// The page talks to the Bun server (server/index.ts); in dev Vite proxies /api to it.
+// maia-ui ships TypeScript source and is linked (package.json), so Vite may read wherever the link points, and dedupes React.
+// Flavours (one codebase, separate builds): OZO_FLAVOUR=full|offline|no-agent picks the feature set at build time.
+// The flags are compile-time constants, so features a flavour leaves out are removed from its bundle, not just hidden.
+const FLAVOUR = process.env.OZO_FLAVOUR ?? 'full';
+// OZO_FLAVOUR=fm builds ozo fm, the public static demo (modules/ozo-fm, its own config) into dist/fm.
+// OZO_FLAVOUR=studio builds the shared studio (modules/ozo-studio, its own config) into dist/studio: the browser-only
+// studio for friends behind the PIN gate, with nothing that needs the owner's server.
+if (!['full', 'offline', 'no-agent', 'fm', 'studio'].includes(FLAVOUR)) throw new Error(`unknown OZO_FLAVOUR ${FLAVOUR}`);
+// OZO_STATION=1 builds the station (full, plus the Broadcast view and its dashboard) into dist/station; no public
+// flavour carries them.
+const STATION = process.env.OZO_STATION === '1';
+const FLAGS = { __OZO_SHARED__: 'false', __OZO_STATION__: String(STATION), __OZO_FLAVOUR__: JSON.stringify(FLAVOUR), __OZO_NET__: String(FLAVOUR === 'full'), __OZO_AI__: String(FLAVOUR !== 'no-agent') };
+// __OZO_DEV__ is true only on the dev server (`vite`, not `vite build`), so dev-only pages (Progress) are in no built flavour.
+const MAIA_UI = realpathSync(resolve(import.meta.dirname, 'node_modules/maia-ui'));
+// Holo's library comes straight from the holo-arsenal package's source (a path import, nothing copied): its shaders and
+// WASM are inline strings, so every flavour bundles them and nothing is fetched. tsconfig.json maps the same name.
+const ARSENAL = realpathSync(resolve(import.meta.dirname, 'node_modules/holo-arsenal'));
+const THEORY = realpathSync(resolve(import.meta.dirname, 'node_modules/theory'));
+// Push 2 support (modules/push2) reads @quasar/push-mapper's TypeScript source through its bun link, like maia-ui.
+const PUSH_MAPPER = realpathSync(resolve(import.meta.dirname, 'node_modules/@quasar/push-mapper'));
+export default FLAVOUR === 'fm' ? defineConfig(fmConfig()) : FLAVOUR === 'studio' ? defineConfig(studioConfig()) : defineConfig(({ command }) => ({
+  // Offline builds carry no internet addresses: React's error text points at react.dev, so it gets the error number only.
+  // (The W3C namespace URIs left in the bundle are names that SVG and MathML need, never fetched.)
+  // Holo's credits keep their source addresses as plain text (github.com/...), without the scheme, so nothing in the bundle reads as an address to fetch.
+  plugins: [react(), ...(FLAVOUR === 'full' ? [] : [{ name: 'ozo-no-remote-text', renderChunk: (code: string) => code.replaceAll('https://react.dev/errors/', 'React error #').replaceAll('https://github.com/', 'github.com/') }])],
+  define: { ...FLAGS, __OZO_DEV__: String(command === 'serve') },
+  resolve: { dedupe: ['react', 'react-dom'], alias: [{ find: /^holo-arsenal$/, replacement: resolve(ARSENAL, 'src/index.ts') }, { find: /^theory$/, replacement: resolve(THEORY, 'src/index.ts') }, { find: /^@quasar\/push-mapper$/, replacement: resolve(PUSH_MAPPER, 'src/index.ts') }] },
+  clearScreen: false,
+  build: { outDir: `dist/${STATION ? 'station' : FLAVOUR}`, emptyOutDir: true, rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), lab: resolve(import.meta.dirname, 'holo-lab.html'), generate: resolve(import.meta.dirname, 'modules/generate/demo.html'), create: resolve(import.meta.dirname, 'modules/create/demo.html'), keys: resolve(import.meta.dirname, 'modules/keys/demo.html') } } },
+  server: {
+    host: '127.0.0.1', port: 5847, strictPort: true,
+    allowedHosts: ['.ts.net'], // your phone over `tailscale serve` (tailnet only; still bound to 127.0.0.1; HMR rides the same https port)
+    fs: { allow: ['.', MAIA_UI, ARSENAL, PUSH_MAPPER] },
+    watch: { ignored: ['**/src-tauri/**', '**/data/**'] },
+    // ws: the Broadcast page sends its chunks over a WebSocket (/api/broadcast/ingest).
+    proxy: { '/api': { target: `http://127.0.0.1:${process.env.OZO_PORT ?? BRAND.port}`, ws: true } },
+  },
+}));

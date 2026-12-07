@@ -1,0 +1,8 @@
+{
+  "note": "Owner liked what was playing ('its very good', 6 Dec 2026, ~11:20 EST). States read from the live fm demo while it travelled; the first matches what he heard.",
+  "states": [
+    {"genre": "UK garage / 2-step", "blend": "39% UK garage / 2-step · 36% future garage · 25% house / deep house", "key": "F# Lydian", "tempo": 127, "bar": 78, "layers": "pipip · wubuw · tumut · wawaw"},
+    {"genre": "house / deep house", "blend": "37% house / deep house · 35% dub techno · 27% future garage", "key": "B melodic minor", "tempo": 121, "bar": 88, "layers": "pipip · wubuw · tumut · wawaw · sasas"},
+    {"genre": "dub techno", "blend": "41% dub techno · 38% tech house · 21% baile funk", "key": "C# minor", "tempo": 122, "bar": 95, "chords": "A · B", "puck": {"x": 0.5153, "y": 0.5298}, "meld": 0.277, "meldName": "Classic 24 dB → Squelch", "layers": "pipip · wubuw · tumut · sasas"}
+  ]
+}

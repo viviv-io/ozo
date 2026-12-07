@@ -1,0 +1,15 @@
+{
+  "_about": "Terminal cards for the owner's !card command. presets: !card <name> shows lines then the big line ({name}: a chatter's name, checked like !spotlight). prompts: the short prompt shown above a card typed without '|'. Lines up to 40 characters; no links, @mentions or crack/serial/patch/hack wording (owner.test.ts checks).",
+  "presets": {
+    "connect": { "lines": ["$ ./ozo --link", "[+] handshake .............. ok", "[+] carrier locked"], "big": "CONNECTION ESTABLISHED" },
+    "granted": { "lines": ["$ ./ozo --login", "[+] checking the vibe ........ ok"], "big": "ACCESS GRANTED" },
+    "online": { "lines": ["$ ./ozo --broadcast", "[+] signal ................... up", "[+] listeners tuned in"], "big": "SIGNAL ONLINE" },
+    "welcome": { "lines": ["$ ./ozo --greet", "[+] new friend on the line"], "big": "WELCOME {name}", "name": true }
+  },
+  "prompts": [
+    ["$ ./ozo --signal", "[+] handshake .............. ok"],
+    ["$ ./ozo --transmit", "[+] carrier .................. ok"],
+    ["$ ./ozo --say", "[+] channel open"],
+    ["$ ./ozo --beam", "[+] uplink ................... ok"]
+  ]
+}

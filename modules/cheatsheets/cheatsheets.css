@@ -1,0 +1,25 @@
+/* Cheat sheets in their dock: readable rows, quiet ranges, the knob asked about lit for a moment. */
+/* The width applies only while not full: it used to beat maia-ui's full rule (same specificity, later sheet), so Expand
+   pinned a 420 px panel to the left edge instead of filling the view (fixed 7 Dec 2026). */
+.dock-panel.cheat-dock:not([data-state="full"]) { width: min(420px, calc(100vw - 16px)); }
+.dock-panel.cheat-dock[data-side="bottom"]:not([data-state="full"]) { width: auto; }
+.cheat-dock .dock-body { display: flex; flex-direction: column; gap: 8px; }
+.sheet-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; position: sticky; top: -10px; padding: 2px 0 6px; background: rgb(9 9 13); z-index: 1; }
+.sheet { display: grid; gap: 12px; font-size: var(--text-sm); }
+.sheet-over { margin: 0; color: var(--ink); line-height: 1.45; }
+.sheet-tips { margin: 0; padding-left: 18px; color: var(--ink-dim); line-height: 1.45; display: grid; gap: 4px; }
+.sheet-sec h4 { margin: 0 0 4px; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
+.sheet-rows { margin: 0; display: grid; gap: 2px; }
+.sheet-row { display: grid; grid-template-columns: minmax(90px, 32%) 1fr; gap: 10px; padding: 4px 6px; border-radius: 7px; transition: background 0.4s; }
+.sheet-row dt { font-weight: 600; color: var(--ink); display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
+.sheet-row dd { margin: 0; color: var(--ink-dim); line-height: 1.4; }
+.sheet-keys { display: inline-flex; flex-wrap: wrap; gap: 3px; font-weight: 400; }
+.sheet-range { display: block; color: var(--ink-faint); font-size: var(--text-xs); font-family: var(--mono); }
+.sheet-row.sheet-hit { background: color-mix(in srgb, var(--live) 18%, transparent); }
+.sheet-recipe { display: grid; gap: 2px; padding: 6px 8px; border: 1px solid var(--hairline-soft); border-radius: 9px; margin-bottom: 6px; }
+.sheet-set { font-family: var(--mono); font-size: var(--text-xs); color: var(--ink-dim); }
+.sheet-recipe small, .sheet-faint { color: var(--ink-faint); font-size: var(--text-xs); margin: 0; }
+.sheet-bind { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; flex-wrap: wrap; }
+.sheet-label { color: var(--ink); }
+.sheet-warn { color: var(--warn); font-size: var(--text-xs); }
+@media (max-width: 640px) { .sheet-row { grid-template-columns: 1fr; gap: 2px; } .sheet-tools { grid-template-columns: 1fr; } }

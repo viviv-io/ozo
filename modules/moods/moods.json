@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "about": "Moods and transitions as data. One file read by ozo's Generate (modules/moods) and by the Live tools (the Live tools' transition script), so a mood or a transition shape means the same thing in both. Every macro value is 0..1. A mood is a target for the six macros; a transition is a timed curve over a number of bars, started on a bar line.",
+  "macros": ["brightness", "space", "grit", "width", "density", "energy"],
+  "neutral": { "brightness": 0.5, "space": 0.3, "grit": 0.2, "width": 0.5, "density": 0.5, "energy": 0.5 },
+  "moods": {
+    "neutral": { "name": "As written", "line": "The song as it is.", "targets": { "brightness": 0.5, "space": 0.3, "grit": 0.2, "width": 0.5, "density": 0.5, "energy": 0.5 } },
+    "dark": { "name": "Dark", "line": "Muffled top, weight in the low mids, close.", "targets": { "brightness": 0.15, "space": 0.3, "grit": 0.35, "width": 0.4, "density": 0.5, "energy": 0.5 } },
+    "bright": { "name": "Bright", "line": "Open air on top, the mud taken out, never harsh.", "targets": { "brightness": 0.85, "space": 0.35, "grit": 0.15, "width": 0.6, "density": 0.55, "energy": 0.6 } },
+    "dry": { "name": "Dry", "line": "Up front, no tails.", "targets": { "brightness": 0.5, "space": 0.0, "grit": 0.2, "width": 0.45, "density": 0.55, "energy": 0.6 } },
+    "dreamy": { "name": "Dreamy", "line": "Slow, washed out, long tails.", "targets": { "brightness": 0.45, "space": 0.9, "grit": 0.1, "width": 0.75, "density": 0.3, "energy": 0.3 } },
+    "tight": { "name": "Tight", "line": "Narrow and punchy, mono low end.", "targets": { "brightness": 0.5, "space": 0.15, "grit": 0.25, "width": 0.1, "density": 0.6, "energy": 0.65 } },
+    "wide": { "name": "Wide", "line": "Spread out, the sub still mono.", "targets": { "brightness": 0.55, "space": 0.45, "grit": 0.2, "width": 0.95, "density": 0.5, "energy": 0.55 } },
+    "clean": { "name": "Clean", "line": "No drive, no crush.", "targets": { "brightness": 0.55, "space": 0.3, "grit": 0.0, "width": 0.5, "density": 0.5, "energy": 0.5 } },
+    "gritty": { "name": "Gritty", "line": "Crushed and driven, fuzzy static, dry.", "targets": { "brightness": 0.45, "space": 0.2, "grit": 0.9, "width": 0.45, "density": 0.65, "energy": 0.75 } }
+  },
+  "shapes": {
+    "linear": "straight line",
+    "exp": "slow start, fast finish (risers): (2^(4t)-1)/15",
+    "log": "fast start, slow finish (wash-ins): 1-(2^(4(1-t))-1)/15",
+    "scurve": "eases in and out (mood changes): 3t^2-2t^3",
+    "late": "stays low, then rises at the end (swells): t^3"
+  },
+  "transitions": {
+    "riser": { "name": "Riser", "bars": 8, "shape": "exp", "release": "snap", "rack": "Transition Riser", "line": "Lifts into the next section, cuts on the downbeat." },
+    "washout": { "name": "Washout", "bars": 8, "shape": "log", "release": "return", "rack": "Transition Washout", "line": "Melts into reverb and echo, then comes back over a bar." },
+    "tape-stop": { "name": "Tape stop", "bars": 2, "shape": "exp", "release": "snap", "rack": "Transition Tape Stop", "line": "Pitch dives and the sound dies, back to normal on the downbeat." },
+    "crush-out": { "name": "Crush out", "bars": 4, "shape": "exp", "release": "snap", "rack": "Transition Crush Out", "line": "Bits and rate fall away into static." },
+    "filter-drop": { "name": "Filter drop", "bars": 8, "shape": "scurve", "release": "snap", "rack": "Transition Filter Drop", "line": "Low-pass closes and narrows; everything opens on the drop." },
+    "space-out": { "name": "Space out", "bars": 16, "shape": "log", "release": "return", "rack": "Transition Space Out", "line": "Drifts wide and far away for a breakdown." },
+    "reverse-swell": { "name": "Reverse swell", "bars": 4, "shape": "late", "release": "snap", "rack": "Transition Reverse Swell", "line": "A reverb tail swells up under the dry sound, then cuts." }
+  },
+  "mood_racks": {
+    "brightness": { "rack": "VT Mood Dark to Bright", "from": "dark", "to": "bright", "bipolar": true },
+    "space": { "rack": "VT Mood Dry to Dreamy", "from": "dry", "to": "dreamy", "bipolar": false },
+    "width": { "rack": "VT Mood Tight to Wide", "from": "tight", "to": "wide", "bipolar": true },
+    "grit": { "rack": "VT Mood Clean to Gritty", "from": "clean", "to": "gritty", "bipolar": false }
+  },
+  "mood_change": { "bars": 4, "shape": "scurve" },
+  "commands": {
+    "build": { "transition": "riser", "then": "bright", "quantize_bars": 4 },
+    "drop": { "transition": "filter-drop", "then": "gritty", "quantize_bars": 1, "bars": 1 },
+    "breakdown": { "transition": "space-out", "then": "dreamy", "quantize_bars": 4 },
+    "rewind": { "transition": "tape-stop", "then": null, "quantize_bars": 1 }
+  },
+  "nudges": {
+    "dreamier": { "toward": "dreamy", "step": 0.25 },
+    "darker": { "toward": "dark", "step": 0.25 },
+    "grittier": { "toward": "gritty", "step": 0.25 },
+    "brighter": { "toward": "bright", "step": 0.25 },
+    "wider": { "toward": "wide", "step": 0.25 },
+    "tighter": { "toward": "tight", "step": 0.25 },
+    "cleaner": { "toward": "clean", "step": 0.25 },
+    "drier": { "toward": "dry", "step": 0.25 }
+  }
+}

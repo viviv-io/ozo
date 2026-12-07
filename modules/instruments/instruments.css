@@ -1,0 +1,44 @@
+/* The Instruments page: gallery and player. Controls are maia-ui's; this is only layout, on maia-ui's tokens (dark). */
+.ins { position: relative; max-width: 1240px; }
+.ins-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.ins-top h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+.ins-line { margin: 6px 0 0; color: var(--ink-dim); max-width: 680px; }
+.ins-dim { color: var(--ink-dim); }
+.ins-small { font-size: 12.5px; }
+.ins-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ins-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 20px 0 14px; }
+.ins-card { display: flex; flex-direction: column; gap: 10px; }
+.ins-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ins-card h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.ins-sub { font-size: 12px; color: var(--ink-dim); }
+.ins-kind { margin: 0; font-size: 13px; color: var(--ink-dim); min-height: 3.2em; }
+.ins-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.ins-card-foot { display: flex; justify-content: flex-end; margin-top: auto; }
+.ins-meter { display: grid; gap: 8px; width: min(320px, 100%); }
+.ins-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin: 18px 0 10px; }
+.ins-knob { width: 190px; }
+.ins-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ins-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 10px 0; }
+.ins-panel [data-error] { color: var(--warn); }
+.ins-keys .kp { height: 190px; }
+.ins-keybar { margin-top: 10px; font-size: 12.5px; }
+.ins-toggle { min-width: 260px; }
+.ins-controls-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 4px; }
+.ins-controls-head h2, h2.ins-controls-head { font-size: 15px; font-weight: 600; margin: 0; }
+@media (max-width: 700px) { .ins-keys .kp { height: 150px; } .ins-knob { width: 100%; } }
+/* Dark keys (nothing white on screen): the shared piano, recoloured here only. */
+.ins-keys .kp-key.white { background: #2b2b33; border-color: #15151a; }
+.ins-keys .kp-key.black { background: #0b0b0e; border-color: #000; }
+.ins-keys .kp-key.white.held { background: #3d6f8f; }
+.ins-keys .kp-key.black.held { background: #2f7fb8; }
+.ins-keys .kp-c { color: var(--ink-faint); }
+.ins-keys .kp-key:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+/* Engine icons (src/brand/engine-icons): on each card beside the name, and large in the player's header. */
+.ins-card-in { display: contents; }
+.ins-card-head .ins-card-icon { margin-right: 2px; }
+.ins-card-head .ins-card-title { flex: 1; min-width: 0; }
+.ins-title { display: flex; align-items: center; gap: 14px; }
+.ins-pick-preview { display: flex; align-items: center; gap: 10px; }
+.ins-pick-preview strong { color: var(--ink); }
+.ins-pick-preview .ei { flex: none; }

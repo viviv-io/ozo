@@ -1,0 +1,4 @@
+/* The open-source credit line under an engine (EngineCredit.tsx). */
+.engine-credit, .synth-demo-credit { color: var(--ink-dim); font-size: var(--text-sm); margin: var(--space-2) 0 0; }
+.synth-demo-credit { padding: 0 var(--space-5) var(--space-5); }
+.engine-credit .mono, .synth-demo-credit .mono { font-family: var(--mono); color: var(--ink-faint); }

@@ -1,0 +1,9 @@
+/* The shared studio: the owner's run console has no server here, so it is hidden. */
+.console, .console-tab { display: none !important; }
+.studio-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.studio-tiles .tool { display: flex; gap: 10px; align-items: flex-start; text-decoration: none; }
+.studio-tiles .tool small { display: block; opacity: 0.7; margin-top: 4px; }
+.studio-out ul { margin: 8px 0; padding-left: 18px; }
+/* Rail groups the shared build has no pages in (Start, Find, Bring back, House) are hidden, headers too. */
+.rail-group:not(:has(.rail-item)) { display: none; }
+.studio-out .studio-out-title { font-size: 1rem; margin: 0; }

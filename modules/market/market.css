@@ -1,0 +1,77 @@
+/* The Marketplace page (#/market). Dark only; maia-ui tokens for every colour; three card looks by data-look
+   (a shelf, b specimen, c faceplate; see MarketCard.tsx). The tile edge, hover and focus ring come from maia-ui's
+   TileGrid; this file styles what sits inside a tile and the detail panel. */
+.market { max-width: 1320px; margin: 0 auto; padding: 8px 4px 48px; display: flex; flex-direction: column; gap: 14px; }
+.market-head h1 { margin: 2px 0 6px; font-size: 28px; font-weight: 600; letter-spacing: 0.01em; color: var(--ink); }
+.market-lead { margin: 0; max-width: 72ch; color: var(--ink-dim); line-height: 1.5; }
+.market-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.market-bar .search-field { flex: 1 1 260px; }
+.market-count { margin: 0; color: var(--ink-faint); font-size: var(--text-sm); }
+.market-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); gap: 18px; align-items: start; }
+.market-side { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; border-radius: var(--radius-card); border: 1px solid var(--hairline-soft); background: var(--glass-strong); backdrop-filter: var(--blur-glass); padding: 20px; }
+@media (max-width: 980px) { .market-body { grid-template-columns: minmax(0, 1fr); } .market-side { position: static; max-height: none; } }
+
+/* ---- the card (shared parts) ---- */
+.mk-card { display: grid; gap: 6px; padding: 16px; min-width: 0; color: var(--ink); }
+.mk-glyph { display: inline-grid; place-items: center; color: var(--viviv-ecto, var(--accent)); }
+.mk-kind { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-faint); margin: 0; }
+.mk-name { font-weight: 600; letter-spacing: 0.02em; }
+.mk-sub { color: var(--ink-dim); font-size: var(--text-sm); }
+.mk-line { color: var(--ink-dim); font-size: var(--text-sm); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mk-counts { display: flex; flex-wrap: wrap; gap: 4px 12px; font-family: var(--mono); font-size: 11px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.mk-ports { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.mk-port { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--cable-audio, var(--ink-dim)); flex: none; }
+.mk-port[data-dir="out"] { background: currentColor; color: var(--cable-audio, var(--ink-dim)); }
+.mk-port[data-signal="mod"] { border-color: var(--cable-mod, var(--ink-dim)); color: var(--cable-mod, var(--ink-dim)); }
+.mk-port[data-signal="gate"] { border-color: var(--cable-gate, var(--warn)); color: var(--cable-gate, var(--warn)); border-radius: 2px; }
+.mk-port[data-signal="pitch"], .mk-port[data-signal="notes"] { border-color: var(--cable-note, var(--live)); color: var(--cable-note, var(--live)); }
+.mk-port-more { font-family: var(--mono); font-size: 10.5px; color: var(--ink-faint); }
+
+/* ---- a: shelf (a compact row) ---- */
+.market[data-look="a"] .market-grid { gap: 8px; }
+.market[data-look="a"] .mk-card { grid-template-columns: 30px minmax(0, 1fr) auto; grid-template-areas: "glyph name counts" "glyph line line"; column-gap: 12px; row-gap: 2px; padding: 10px 14px; align-items: center; }
+.market[data-look="a"] .mk-glyph { grid-area: glyph; }
+.market[data-look="a"] .mk-name { grid-area: name; font-size: var(--text-md); }
+.market[data-look="a"] .mk-name::after { content: ""; }
+.market[data-look="a"] .mk-kind, .market[data-look="a"] .mk-sub, .market[data-look="a"] .mk-ports { display: none; }
+.market[data-look="a"] .mk-line { grid-area: line; -webkit-line-clamp: 1; }
+.market[data-look="a"] .mk-counts { grid-area: counts; }
+.market[data-look="a"] .tile-grid-item { border-radius: 14px; }
+
+/* ---- b: specimen (the suggested default) ---- */
+.market[data-look="b"] .mk-card { padding: 18px 18px 16px; grid-template-rows: auto auto auto auto 1fr auto auto; min-height: 220px; }
+.market[data-look="b"] .mk-glyph { justify-self: start; width: 36px; height: 36px; border-radius: 11px; border: 1px solid var(--hairline); background: var(--surface-raised); }
+.market[data-look="b"] .mk-name { font-size: 26px; line-height: 1.05; letter-spacing: 0.04em; }
+.market[data-look="b"] .mk-ports { padding-top: 8px; border-top: 1px solid var(--hairline-soft); }
+
+/* ---- c: faceplate (a module front: name up top, jacks along the bottom) ---- */
+.market[data-look="c"] .tile-grid-item { border-radius: 10px; background: linear-gradient(180deg, var(--surface-overlay), var(--surface-raised)); }
+.market[data-look="c"] .mk-card { min-height: 280px; grid-template-rows: auto auto auto 1fr auto auto; justify-items: center; text-align: center; padding: 14px 12px; }
+.market[data-look="c"] .mk-card::before, .market[data-look="c"] .mk-card::after { content: ""; position: absolute; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--hairline-strong); }
+.market[data-look="c"] .mk-card::before { left: 10px; }
+.market[data-look="c"] .mk-card::after { right: 10px; }
+.market[data-look="c"] .mk-kind { order: -1; font-size: 10px; }
+.market[data-look="c"] .mk-name { font-size: 20px; letter-spacing: 0.18em; text-transform: lowercase; border-bottom: 1px solid var(--hairline); padding-bottom: 6px; }
+.market[data-look="c"] .mk-line { -webkit-line-clamp: 3; font-size: 12px; }
+.market[data-look="c"] .mk-counts { justify-content: center; }
+.market[data-look="c"] .mk-ports { justify-content: center; gap: 6px; padding: 10px 6px 4px; border-top: 1px dashed var(--hairline); width: 100%; }
+.market[data-look="c"] .mk-port { width: 11px; height: 11px; box-shadow: inset 0 0 0 2px var(--field); }
+
+/* ---- the detail panel ---- */
+.mk-detail { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mk-detail-head { display: flex; gap: 12px; align-items: center; }
+.mk-detail-head .mk-glyph { width: 46px; height: 46px; border-radius: 14px; border: 1px solid var(--hairline); background: var(--surface-raised); flex: none; }
+.mk-detail-name { margin: 2px 0 0; font-size: 22px; font-weight: 600; color: var(--ink); }
+.mk-detail-line { margin: 0; color: var(--ink-dim); line-height: 1.5; }
+.mk-badges, .mk-caps, .mk-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mk-caps-head { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-faint); margin-right: 4px; }
+.mk-caps-note { font-size: var(--text-sm); color: var(--ink-dim); margin-left: 4px; }
+.mk-port-row { display: inline-flex; gap: 8px; align-items: center; }
+.mk-credits { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; color: var(--ink); }
+.mk-credit-role { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-faint); margin-right: 6px; }
+.mk-credit-url { color: var(--ink-dim); font-family: var(--mono); font-size: 11.5px; }
+.mk-manifest { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 14px; margin: 0; font-size: var(--text-sm); }
+.mk-manifest dt { color: var(--ink-faint); }
+.mk-manifest dd { margin: 0; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+.mk-manifest ul { margin: 0; padding-left: 16px; color: var(--ink-dim); display: grid; gap: 4px; }
+.mk-hash { font-size: 11px; color: var(--ink-dim); }

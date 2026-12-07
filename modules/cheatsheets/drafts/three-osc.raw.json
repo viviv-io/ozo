@@ -1,0 +1,243 @@
+{
+ "overview": "Set oscillators to create sound, shape with filter and envelopes for tone and dynamics.",
+ "params": {
+  "osc1.wave": {
+   "words": "type of waveform for oscillator one",
+   "sweet": [
+    0,
+    3
+   ]
+  },
+  "osc1.oct": {
+   "words": "pitch of oscillator one",
+   "sweet": [
+    -2,
+    2
+   ]
+  },
+  "osc1.fine": {
+   "words": "small pitch adjustment for oscillator one",
+   "sweet": [
+    -50,
+    50
+   ]
+  },
+  "osc1.level": {
+   "words": "volume of oscillator one",
+   "sweet": [
+    0,
+    1
+   ]
+  },
+  "osc2.wave": {
+   "words": "type of waveform for oscillator two",
+   "sweet": [
+    0,
+    3
+   ]
+  },
+  "osc2.oct": {
+   "words": "pitch of oscillator two",
+   "sweet": [
+    -2,
+    2
+   ]
+  },
+  "osc2.fine": {
+   "words": "small pitch adjustment for oscillator two",
+   "sweet": [
+    -50,
+    50
+   ]
+  },
+  "osc2.level": {
+   "words": "volume of oscillator two",
+   "sweet": [
+    0,
+    1
+   ]
+  },
+  "osc3.wave": {
+   "words": "type of waveform for oscillator three",
+   "sweet": [
+    0,
+    3
+   ]
+  },
+  "osc3.oct": {
+   "words": "pitch of oscillator three",
+   "sweet": [
+    -2,
+    2
+   ]
+  },
+  "osc3.fine": {
+   "words": "small pitch adjustment for oscillator three",
+   "sweet": [
+    -50,
+    50
+   ]
+  },
+  "osc3.level": {
+   "words": "volume of oscillator three",
+   "sweet": [
+    0,
+    1
+   ]
+  },
+  "filter.cutoff": {
+   "words": "frequency that determines filter brightness",
+   "sweet": [
+    30,
+    2400
+   ]
+  },
+  "filter.res": {
+   "words": "amount of resonance around filter cutoff frequency",
+   "sweet": [
+    0,
+    18
+   ]
+  },
+  "filter.env": {
+   "words": "how much envelope affects filter cutoff",
+   "sweet": [
+    -4,
+    6
+   ]
+  },
+  "amp.attack": {
+   "words": "speed of sound starting up",
+   "sweet": [
+    0.001,
+    0.005
+   ]
+  },
+  "amp.decay": {
+   "words": "speed of sound fading after attack",
+   "sweet": [
+    0.01,
+    0.3
+   ]
+  },
+  "amp.sustain": {
+   "words": "volume of sound while holding key",
+   "sweet": [
+    0,
+    0.8
+   ]
+  },
+  "amp.release": {
+   "words": "speed of sound fading after release",
+   "sweet": [
+    0.01,
+    0.25
+   ]
+  },
+  "filt.attack": {
+   "words": "speed of filter opening when sound starts",
+   "sweet": [
+    0.001,
+    0.005
+   ]
+  },
+  "filt.decay": {
+   "words": "speed of filter fading after attack",
+   "sweet": [
+    0.01,
+    0.4
+   ]
+  },
+  "filt.sustain": {
+   "words": "filter brightness while holding key",
+   "sweet": [
+    0,
+    0.3
+   ]
+  },
+  "filt.release": {
+   "words": "speed of filter fading after release",
+   "sweet": [
+    0.01,
+    0.3
+   ]
+  }
+ },
+ "recipes": [
+  {
+   "title": "piano sound",
+   "listen": "listen for bright, clear piano tones with attack and decay",
+   "set": {
+    "osc1.wave": 2,
+    "osc1.oct": 0,
+    "osc1.fine": 0,
+    "osc1.level": 0.8,
+    "osc2.wave": 0,
+    "osc2.oct": 0,
+    "osc2.fine": 0,
+    "osc2.level": 0.6,
+    "filter.cutoff": 2000,
+    "filter.res": 4,
+    "filter.env": 2,
+    "amp.attack": 0.005,
+    "amp.decay": 0.3,
+    "amp.sustain": 0.8,
+    "amp.release": 0.25,
+    "filt.attack": 0.005,
+    "filt.decay": 0.4,
+    "filt.sustain": 0.3,
+    "filt.release": 0.3
+   }
+  },
+  {
+   "title": "dark pad",
+   "listen": "listen for smooth, rich pad with slow filter changes",
+   "set": {
+    "osc1.wave": 3,
+    "osc1.oct": 0,
+    "osc1.fine": 0,
+    "osc1.level": 0.8,
+    "osc2.wave": 1,
+    "osc2.oct": 0,
+    "osc2.fine": 0,
+    "osc2.level": 0.6,
+    "filter.cutoff": 1000,
+    "filter.res": 12,
+    "filter.env": 4,
+    "amp.attack": 0.005,
+    "amp.decay": 0.5,
+    "amp.sustain": 0.9,
+    "amp.release": 1,
+    "filt.attack": 0.005,
+    "filt.decay": 0.6,
+    "filt.sustain": 0.5,
+    "filt.release": 0.5
+   }
+  },
+  {
+   "title": "bright lead",
+   "listen": "listen for sharp, cutting lead with fast attack and release",
+   "set": {
+    "osc1.wave": 1,
+    "osc1.oct": 0,
+    "osc1.fine": 0,
+    "osc1.level": 0.8,
+    "osc2.wave": 3,
+    "osc2.oct": 0,
+    "osc2.fine": 0,
+    "osc2.level": 0.4,
+    "filter.cutoff": 8000,
+    "filter.res": 2,
+    "filter.env": 0,
+    "amp.attack": 0.001,
+    "amp.decay": 0.1,
+    "amp.sustain": 0.7,
+    "amp.release": 0.1,
+    "filt.attack": 0.001,
+    "filt.decay": 0.1,
+    "filt.sustain": 0.2,
+    "filt.release": 0.1
+   }
+  }
+ ]
+}

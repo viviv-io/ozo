@@ -1,0 +1,18 @@
+/* welew (code name kepek): layout only. Colours come from maia-ui tokens and the OrbitField's Holo palette; dark only. */
+.kepek { display: flex; flex-direction: column; gap: var(--panel-gap, 14px); padding: var(--card-pad, 16px); min-width: 0; }
+.kepek-head { display: flex; flex-direction: column; gap: 10px; }
+.kepek-title { display: flex; align-items: baseline; gap: 10px; }
+.kepek-title h2 {
+  margin: 0; font-size: 1.6rem; letter-spacing: 0.04em;
+  background: linear-gradient(90deg, #7cf3ff, #a99bff, #ff8fd6, #ffd59a); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.kepek-title span { color: var(--ink-dim); font-size: var(--text-sm, 13px); }
+.kepek-transport { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.kepek-readout { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; font-variant-numeric: tabular-nums; }
+.kepek-status, .kepek-note, .kepek-about { color: var(--ink-dim); font-size: var(--text-sm, 13px); margin: 0; }
+.kepek-about em { color: var(--ink); font-style: normal; }
+.kepek-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: var(--panel-gap, 14px); align-items: start; }
+.kepek-field { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.kepek-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.kepek-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+@media (max-width: 900px) { .kepek-main { grid-template-columns: minmax(0, 1fr); } }

@@ -1,0 +1,12 @@
+# Cloudflare Pages project for ozo fm (fm.ozo.viviv.io): the build output in ./dist/fm, behind the PIN gate in
+# functions/ (one _middleware running gate/gate.ts, the splash site's gate byte for byte; the PIN_HASH secret arms it). Deploy only through `CONFIRM_DEPLOY=1 bun run deploy:fm` (see DEPLOY.md here), and only with the
+# owner's yes on that build.
+name = "ozo-fm"
+pages_build_output_dir = "../../dist/fm"
+compatibility_date = "2026-12-01"
+
+# Owner sign-in (gate/owner.ts): passkey public keys, counters and once-only marks. One namespace, "ozo-gate", shared
+# by the three gated sites. Nothing in it is secret; the signing key and TOTP seed are Pages secrets.
+[[kv_namespaces]]
+binding = "GATE_KV"
+id = "21c1fb8b579c4cfc91a241132ce4507d"

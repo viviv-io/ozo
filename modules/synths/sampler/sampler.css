@@ -1,0 +1,4 @@
+/* The sampler panel's layout only; controls are maia-ui's. */
+.smp { display: grid; gap: 14px; margin-bottom: 14px; }
+.smp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px 0; }
+.smp-meta { font-variant-numeric: tabular-nums; }

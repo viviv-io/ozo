@@ -1,0 +1,128 @@
+// ffmpeg for the station: the argument lists (pure, tested), the progress parser and the key redaction.
+// The page's MediaRecorder sends WebM (VP8/VP9 + Opus) or fragmented MP4 (H.264 + AAC) on stdin. H.264 in MP4 can pass
+// through (-c:v copy); anything else is re-encoded with the Mac's hardware encoder (h264_videotoolbox).
+// Nothing here logs. Whatever reaches a log, an event or the page goes through redact() first.
+
+export type InputKind = 'webm' | 'mp4';
+export interface VideoOpts {
+  input: InputKind;
+  /** Copy the H.264 video as it comes (MP4 input only). */
+  copyVideo?: boolean;
+  width?: number; height?: number; fps?: number;
+  videoKbps?: number; audioKbps?: number;
+  /** Seconds between keyframes (YouTube asks for 2 to 4). */
+  keyframeSeconds?: number;
+  encoder?: string;
+  /** Constant bitrate (Twitch asks for it; YouTube is happy with it). */
+  cbr?: boolean;
+}
+export const DEFAULTS = { width: 1920, height: 1080, fps: 30, videoKbps: 6000, audioKbps: 160, keyframeSeconds: 2, encoder: 'h264_videotoolbox' } as const;
+
+/** From the recorder's MIME type to the input kind ffmpeg is told about. */
+export const inputOf = (mime: string): InputKind => (/mp4/i.test(mime) ? 'mp4' : 'webm');
+/** True when the page's video can go out untouched: H.264 in MP4. */
+export const canCopy = (mime: string) => /mp4/i.test(mime) && /avc1|h264/i.test(mime);
+
+const head = (input: InputKind) => [
+  '-hide_banner', '-loglevel', 'warning', '-nostats', '-progress', 'pipe:1',
+  '-fflags', '+genpts',
+  '-f', input === 'mp4' ? 'mp4' : 'matroska', '-i', 'pipe:0',
+];
+
+function videoCodec(o: VideoOpts): string[] {
+  const d = { ...DEFAULTS, ...o };
+  if (o.copyVideo && o.input === 'mp4') return ['-c:v', 'copy'];
+  const gop = String(Math.round(d.fps * d.keyframeSeconds));
+  const enc = d.encoder === 'h264_videotoolbox'
+    ? ['-c:v', 'h264_videotoolbox', '-realtime', '1', '-allow_sw', '1', '-profile:v', 'high', ...(o.cbr ? ['-constant_bit_rate', '1'] : [])]
+    : ['-c:v', d.encoder, ...(d.encoder === 'libx264' ? ['-preset', 'veryfast', '-tune', 'zerolatency', ...(o.cbr ? ['-x264-params', 'nal-hrd=cbr', '-minrate', `${d.videoKbps}k`] : [])] : [])];
+  return [
+    ...enc,
+    '-vf', `scale=${d.width}:${d.height}:flags=bicubic,fps=${d.fps},format=yuv420p`,
+    '-b:v', `${d.videoKbps}k`, '-maxrate', `${d.videoKbps}k`, '-bufsize', `${d.videoKbps * 2}k`,
+    '-g', gop, '-keyint_min', gop, '-force_key_frames', `expr:gte(t,n_forced*${d.keyframeSeconds})`,
+  ];
+}
+const audioCodec = (kbps: number) => ['-c:a', 'aac', '-b:a', `${kbps}k`, '-ar', '48000', '-ac', '2'];
+
+/** Video and audio to FLV: an RTMP address, or a local file for tests. tcUrl: the real ingest address (no key) when
+ *  the target is the key relay on loopback (relay.ts), so the RTMP connect names the real server. */
+export function flvArgs(o: VideoOpts, target: string, tcUrl?: string): string[] {
+  const d = { ...DEFAULTS, ...o };
+  return [...head(o.input), '-map', '0:v:0', '-map', '0:a:0', ...videoCodec(o), ...audioCodec(d.audioKbps), '-f', 'flv', ...(target.startsWith('rtmp') ? ['-flvflags', 'no_duration_filesize', ...(tcUrl ? ['-rtmp_tcurl', tcUrl] : [])] : ['-y']), target];
+}
+
+/** Several live destinations from one encode (ffmpeg's tee muxer); one failing doesn't stop the others. */
+export function teeArgs(o: VideoOpts, targets: string[], tcUrls: (string | undefined)[] = []): string[] {
+  const d = { ...DEFAULTS, ...o };
+  const esc = (t: string) => t.replace(/([|\[\]\\])/g, '\\$1');
+  const tc = (i: number) => (tcUrls[i] ? `:rtmp_tcurl=${tcUrls[i]!.replace(/([:\\])/g, '\\$1')}` : '');
+  return [...head(o.input), '-map', '0:v:0', '-map', '0:a:0', ...videoCodec(o), ...audioCodec(d.audioKbps), '-flags', '+global_header',
+    '-f', 'tee', targets.map((t, i) => `[f=flv:onfail=ignore:flvflags=no_duration_filesize${tc(i)}]${esc(t)}`).join('|')];
+}
+
+export interface HlsOpts { input: InputKind; dir: string; segmentSeconds?: number; listSize?: number; audioKbps?: number }
+/** The radio's audio rate (fm's stations: AAC 128 kb/s). */
+export const RADIO_KBPS = 128;
+/** The HLS muxer's options for a rolling live playlist. Numbers start from the clock (epoch seconds), so a restarted
+ *  ffmpeg never reuses a segment name or steps the media sequence back; the playlist is written whole (temp_file). */
+const hlsOut = (dir: string, seg: number, listSize: number) => ['-f', 'hls', '-hls_time', String(seg), '-hls_list_size', String(listSize),
+  '-hls_flags', 'delete_segments+independent_segments+program_date_time+temp_file', '-hls_start_number_source', 'epoch', '-hls_segment_type', 'mpegts',
+  '-hls_segment_filename', `${dir}/seg-%06d.ts`, '-y', `${dir}/live.m3u8`];
+/** The radio: audio only, AAC in 6 s HLS segments, written to a local folder (an uploader may copy them on). */
+export function hlsArgs(o: HlsOpts): string[] {
+  return [...head(o.input), '-map', '0:a:0', '-vn', ...audioCodec(o.audioKbps ?? RADIO_KBPS), ...hlsOut(o.dir, o.segmentSeconds ?? 6, o.listSize ?? 10)];
+}
+/** A songs-only station (no page): one long-running encoder takes raw PCM (48 kHz stereo s16le) on stdin and writes the
+ *  same HLS, so song changes leave no gap or discontinuity in the stream. */
+export function hlsPcmArgs(o: { dir: string; segmentSeconds?: number; listSize?: number; audioKbps?: number }): string[] {
+  return ['-hide_banner', '-loglevel', 'warning', '-nostats', '-progress', 'pipe:1', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', 'pipe:0',
+    ...audioCodec(o.audioKbps ?? RADIO_KBPS), ...hlsOut(o.dir, o.segmentSeconds ?? 6, o.listSize ?? 10)];
+}
+/** One song for that encoder: decoded in real time (-re), at its playback gain (to about -14 LUFS), a limiter at
+ *  -1 dBFS as a guard, out as raw PCM on stdout. */
+export function pcmDecodeArgs(file: string, gainDb: number): string[] {
+  return ['-hide_banner', '-loglevel', 'error', '-nostdin', '-re', '-i', file, '-map', '0:a:0', '-vn',
+    '-af', `volume=${gainDb.toFixed(1)}dB,alimiter=limit=0.891:level=false`, '-ar', '48000', '-ac', '2', '-f', 's16le', 'pipe:1'];
+}
+
+export const YOUTUBE_RTMP = 'rtmp://a.rtmp.youtube.com/live2';
+/** Twitch picks the nearest ingest itself at this address; station.json can name a specific one. */
+export const TWITCH_RTMPS = 'rtmps://ingest.global-contribute.live-video.net/app';
+/** The ingest address with the key; only ever handed to spawn(), never shown. */
+export const rtmpUrl = (base: string, key: string) => `${base.replace(/\/+$/, '')}/${key}`;
+/** What the page and logs show instead: live2/**** */
+export const shownUrl = (base: string) => `${base.replace(/\/+$/, '')}/****`;
+
+/** Every secret in the text cut to ****, plus anything that looks like a YouTube key after live2/. */
+export function redact(text: string, secrets: readonly (string | null | undefined)[] = []): string {
+  let out = text;
+  for (const s of secrets) if (s && s.length >= 4) out = out.split(s).join('****');
+  return out.replace(/(live2?\/|\/app\/)[^\s/'"|\]]+/gi, '$1****').replace(/(rtmps?:\/\/[^\s'"]*?\/)([A-Za-z0-9]{4}-[A-Za-z0-9-]{8,})/g, '$1****');
+}
+
+export interface Progress { frame: number; fps: number; kbps: number; speed: number; drop: number; dup: number; outSeconds: number; sizeBytes: number; state: string }
+export const emptyProgress = (): Progress => ({ frame: 0, fps: 0, kbps: 0, speed: 0, drop: 0, dup: 0, outSeconds: 0, sizeBytes: 0, state: '' });
+/** One `-progress` block (key=value lines). Returns the updated progress; `progress=` ends a block. */
+export function parseProgress(lines: string, into: Progress = emptyProgress()): Progress {
+  for (const raw of lines.split('\n')) {
+    const i = raw.indexOf('='); if (i < 0) continue;
+    const k = raw.slice(0, i).trim(), v = raw.slice(i + 1).trim();
+    const n = parseFloat(v);
+    switch (k) {
+      case 'frame': into.frame = n || 0; break;
+      case 'fps': into.fps = n || 0; break;
+      case 'bitrate': into.kbps = v.endsWith('kbits/s') ? n : 0; break;
+      case 'speed': into.speed = n || 0; break;
+      case 'drop_frames': into.drop = n || 0; break;
+      case 'dup_frames': into.dup = n || 0; break;
+      case 'out_time_us': case 'out_time_ms': into.outSeconds = (n || 0) / 1e6; break;
+      case 'total_size': into.sizeBytes = n || 0; break;
+      case 'progress': into.state = v; break;
+    }
+  }
+  return into;
+}
+
+/** Reconnect delay: 1, 2, 4 … 60 s, with a little jitter so two stations don't retry in step. */
+export const backoff = (attempt: number, rand = Math.random) => Math.min(60_000, 1000 * 2 ** Math.max(0, attempt)) * (0.9 + 0.2 * rand());

@@ -1,0 +1,25 @@
+import { expect, test } from 'bun:test';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { addEvent, assertClean, finish, step } from './deploy-record';
+test('record', () => {
+  const d = mkdtempSync(join(tmpdir(), 'dr-'));
+  step('ozo-fm', 'production', 'abc1234', 'build', 'running', undefined, d);
+  step('ozo-fm', 'production', 'abc1234', 'build', 'pass', undefined, d);
+  let s = JSON.parse(readFileSync(join(d, 'status.json'), 'utf8'));
+  expect(s.running.steps).toHaveLength(1);
+  addEvent({ event: 'deploy', site: 'ozo-fm', target: 'production', commit: 'abc1234', deploymentId: 'f643c60c', url: 'https://f643c60c.ozo-fm.pages.dev', distSha256: 'a'.repeat(64) }, d);
+  addEvent({ event: 'smoke', site: 'ozo-fm', deploymentId: 'f643c60c', result: 'pass' }, d);
+  finish(true, undefined, d);
+  s = JSON.parse(readFileSync(join(d, 'status.json'), 'utf8'));
+  expect(s.running).toBeNull(); expect(s.live['ozo-fm'].smoke).toBe('pass'); expect(s.last.step).toBe('done');
+  expect(readFileSync(join(d, 'deploys.jsonl'), 'utf8').trim().split('\n')).toHaveLength(2);
+  expect(() => assertClean({ note: 'pbkdf2-sha256$100000$abc$def' })).toThrow();
+  expect(() => assertClean({ pin: '1234' })).toThrow();
+  expect(() => assertClean({ note: 'x'.repeat(50) })).toThrow();
+  step('ozo-site', 'preview', 'def5678', 'upload', 'fail', 'api error', d);
+  finish(false, 'api error', d);
+  const lines = readFileSync(join(d, 'deploys.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  expect(lines.at(-1)).toMatchObject({ event: 'fail', site: 'ozo-site', step: 'upload' });
+});

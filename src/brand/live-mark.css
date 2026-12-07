@@ -1,0 +1,100 @@
+/* LiveMark: the ozo logo, alive. The frame loop sets these variables (never React):
+   --lm-a1/--lm-a2 reel angles (deg), --lm-run tape dash offset, --lm-rms level, --lm-low/--lm-hi bands,
+   --lm-hit onset, --lm-tint sheen strength, --lm-charge the meter (overload or a held Charge). */
+.live-mark {
+  --lm-a1: 0; --lm-a2: 0; --lm-run: 0; --lm-rms: 0; --lm-low: 0; --lm-hi: 0; --lm-hit: 0; --lm-tint: .2; --lm-charge: 0;
+  position: relative; display: block; width: 100%; line-height: 0; cursor: grab; touch-action: none;
+  user-select: none; -webkit-user-select: none; border-radius: 10px; outline: none;
+}
+.live-mark:active { cursor: grabbing; }
+.live-mark:focus-visible { box-shadow: 0 0 0 2px #0b0b10, 0 0 0 4px color-mix(in oklab, #a99bff 70%, transparent); }
+.live-mark .lm-svg { display: block; transform: scale(calc(1 + var(--lm-hit) * .025)); transform-origin: 50% 55%; }
+.live-mark svg { display: block; width: 100%; height: auto; overflow: visible; }
+.live-mark .oz-reel, .live-mark .oz-pack { transform-box: fill-box; transform-origin: center; }
+.live-mark .oz-full { transform: rotate(calc(var(--lm-a1) * 1deg)); }
+.live-mark .oz-empty { transform: rotate(calc(var(--lm-a2) * 1deg)); }
+/* the packs breathe with the low end */
+.live-mark .oz-pack-l { transform: scale(calc(1 + var(--lm-low) * .07)); }
+.live-mark .oz-pack-r { transform: scale(calc(.34 * (1 + var(--lm-low) * .12))); }
+.live-mark .oz-run { opacity: 0; stroke-dashoffset: calc(var(--lm-run) * 1px); transition: opacity .4s; }
+.live-mark.lm-live .oz-run { opacity: calc(.5 + var(--lm-hi) * .5); }
+/* the tape shimmers with the highs: the thin-film strength and a faint scanline glint over the strokes */
+.live-mark .lm-scan { opacity: calc(.04 + var(--lm-hi) * .22); mix-blend-mode: screen; pointer-events: none; }
+.live-mark .lm-scan-r { animation: lm-scan 5s linear infinite; }
+.live-mark:not(.lm-live):not(:hover) .lm-scan-r { animation-play-state: paused; }
+/* a hit: the tiniest chromatic split */
+.live-mark.lm-split .lm-svg { filter: drop-shadow(.8px 0 0 color-mix(in oklab, #ff8fd6 55%, transparent)) drop-shadow(-.8px 0 0 color-mix(in oklab, #7cf3ff 55%, transparent)); }
+
+/* the meter: a thin glow under the mark, filling with rapid clicks (overload) or a held Charge */
+.live-mark .lm-meter { position: absolute; left: 12%; right: 12%; bottom: -5px; height: 2px; border-radius: 2px; pointer-events: none; opacity: calc(var(--lm-charge) * 1.4); transition: opacity .3s; }
+.live-mark .lm-meter i { display: block; height: 100%; width: calc(var(--lm-charge) * 100%); border-radius: inherit; background: linear-gradient(90deg, #7cf3ff, #a99bff, #ff8fd6, #ffd59a); box-shadow: 0 0 8px color-mix(in oklab, #a99bff 70%, transparent); }
+
+/* Silent: hover or focus plays, the way the idle mark used to. */
+.live-mark:not(.lm-live):hover .oz-full, .live-mark:not(.lm-live):focus-visible .oz-full { animation: lm-spin 16s linear infinite; }
+.live-mark:not(.lm-live):hover .oz-empty, .live-mark:not(.lm-live):focus-visible .oz-empty { animation: lm-spin 7s linear infinite; }
+.live-mark:not(.lm-live):hover .oz-run, .live-mark:not(.lm-live):focus-visible .oz-run { opacity: 1; animation: lm-run 2.4s linear infinite; }
+
+/* Idle tricks (only while silent). Fast-forward: reels whizz, the tape races, the tape moves reel to reel and back. */
+.live-mark--ff .oz-full, .live-mark--ff .oz-empty { animation: lm-ff-spin 2.6s cubic-bezier(.5, 0, .3, 1) both; }
+.live-mark--ff .oz-pack-l { animation: lm-pack-l 2.6s ease-in-out both; }
+.live-mark--ff .oz-pack-r { animation: lm-pack-r 2.6s ease-in-out both; }
+.live-mark--ff .oz-run { opacity: 1; animation: lm-run 0.35s linear infinite; }
+.live-mark--rew .oz-full, .live-mark--rew .oz-empty { animation: lm-rew-spin 2.2s cubic-bezier(.5, 0, .3, 1) both; }
+.live-mark--rew .oz-run { opacity: 1; animation: lm-run 0.35s linear infinite reverse; }
+.live-mark--wobble .oz-full { animation: lm-wobble 1.6s cubic-bezier(.3, 1.6, .5, 1) both; }
+.live-mark--wobble .oz-empty { animation: lm-wobble 1.6s cubic-bezier(.3, 1.6, .5, 1) .12s both; }
+
+/* Powers: a short visual for each (classes come and go). */
+.live-mark.lm-p-rewind .oz-full, .live-mark.lm-p-rewind .oz-empty { animation: lm-back .9s cubic-bezier(.2, .7, .3, 1) both; }
+.live-mark.lm-p-warp .oz-full { animation: lm-wobble .9s cubic-bezier(.3, 1.6, .5, 1) both; }
+.live-mark.lm-p-warp .oz-empty { animation: lm-wobble .9s cubic-bezier(.3, 1.6, .5, 1) .08s both; }
+.live-mark.lm-p-spark .lm-svg { animation: lm-spark .45s ease-out both; }
+.live-mark.lm-p-summon .lm-svg { animation: lm-summon .9s ease-in-out both; }
+.live-mark.lm-p-overload .lm-svg { animation: lm-overload 4.2s ease-in-out both; }
+
+@keyframes lm-spin { to { transform: rotate(-360deg); } }
+@keyframes lm-run { to { stroke-dashoffset: -40; } }
+@keyframes lm-scan { to { transform: translateY(30px); } }
+@keyframes lm-ff-spin { 0% { transform: rotate(0); } 100% { transform: rotate(-1800deg); } }
+@keyframes lm-rew-spin { 0% { transform: rotate(0); } 100% { transform: rotate(1440deg); } }
+@keyframes lm-back { 0% { transform: rotate(0); } 100% { transform: rotate(900deg); } }
+@keyframes lm-pack-l { 0%, 100% { transform: scale(1); } 45%, 55% { transform: scale(.34); } }
+@keyframes lm-pack-r { 0%, 100% { transform: scale(.34); } 45%, 55% { transform: scale(1); } }
+@keyframes lm-wobble { 0% { transform: rotate(0); } 25% { transform: rotate(25deg); } 100% { transform: rotate(-360deg); } }
+@keyframes lm-spark { 0% { filter: drop-shadow(1.2px 0 0 #ff8fd6) drop-shadow(-1.2px 0 0 #7cf3ff) brightness(1.15); } 100% { filter: none; } }
+@keyframes lm-summon { 0%, 100% { filter: none; } 50% { filter: drop-shadow(0 0 6px color-mix(in oklab, #a99bff 70%, transparent)); } }
+/* overload: a slow hue turn and a glow (a turn of colour, never a strobe: well under 3 changes a second) */
+@keyframes lm-overload { 0% { filter: none; } 15% { filter: hue-rotate(0deg) drop-shadow(0 0 8px color-mix(in oklab, #ff8fd6 70%, transparent)); } 85% { filter: hue-rotate(300deg) drop-shadow(0 0 8px color-mix(in oklab, #7cf3ff 70%, transparent)); } 100% { filter: none; } }
+
+/* the legend in the long-hover tooltip */
+.lm-legend { display: grid; gap: 4px; min-width: 220px; max-width: 280px; line-height: 1.3; text-align: left; white-space: normal; }
+.lm-legend b { font-weight: 600; margin-bottom: 2px; }
+.lm-power { display: grid; grid-template-columns: 86px 1fr; gap: 8px; opacity: .55; }
+.lm-power.known { opacity: 1; }
+.lm-power-name { font-weight: 600; }
+.lm-power.known .lm-power-name { background: linear-gradient(90deg, #7cf3ff, #a99bff, #ff8fd6, #ffd59a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lm-power-how { opacity: .85; }
+.lm-legend small { opacity: .6; margin-top: 2px; }
+
+/* Reduce Motion: nothing moves; the sheen stays still; the level shows as a gentle change of opacity. */
+@media (prefers-reduced-motion: reduce) {
+  .live-mark *, .live-mark .lm-svg { animation: none !important; }
+  .live-mark .oz-full, .live-mark .oz-empty, .live-mark .oz-pack-l, .live-mark .lm-svg { transform: none; }
+  .live-mark .oz-pack-r { transform: scale(.34); }
+  .live-mark .oz-run { display: none; }
+  .live-mark.lm-split .lm-svg { filter: none; }
+  .live-mark .lm-svg { opacity: calc(.72 + var(--lm-rms) * .28); transition: opacity .6s; }
+  .live-mark .lm-meter, .live-mark .lm-meter i { transition: none; }
+}
+
+/* The same when Reduce motion is on in the comfort menu (maia-ui writes data-motion on <html>). */
+html[data-motion="reduce"] .live-mark *, html[data-motion="reduce"] .live-mark .lm-svg { animation: none !important; }
+html[data-motion="reduce"] .live-mark .oz-full, html[data-motion="reduce"] .live-mark .oz-empty, html[data-motion="reduce"] .live-mark .oz-pack-l, html[data-motion="reduce"] .live-mark .lm-svg { transform: none; }
+html[data-motion="reduce"] .live-mark .oz-pack-r { transform: scale(.34); }
+html[data-motion="reduce"] .live-mark .oz-run { display: none; }
+html[data-motion="reduce"] .live-mark.lm-split .lm-svg { filter: none; }
+html[data-motion="reduce"] .live-mark .lm-svg { opacity: calc(.72 + var(--lm-rms) * .28); }
+
+/* the legend opens from the logo's left edge (the rail sits at the window's edge, so centred it would clip) */
+.tooltip-anchor:has(> .live-mark) { display: block; width: 100%; }
+.tooltip-anchor:has(> .live-mark) > .tooltip-bubble { left: 0; right: auto; transform: none; max-width: 300px; }

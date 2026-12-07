@@ -1,0 +1,23 @@
+/* The performance HUD: small, dense, mono numbers; tones from the theme's status colours. */
+.dock-panel.hud { width: min(300px, calc(100vw - 16px)); z-index: 85; }
+.dock-panel.hud[data-state="tab"] { max-width: min(520px, calc(100vw - 16px)); }
+.hud .dock-title { display: inline-flex; align-items: center; gap: 6px; }
+.hud .dock-body { padding: 8px var(--dock-pad, 14px); }
+.hud-grid { display: grid; gap: 10px; }
+.hud-grid h4 { margin: 0 0 3px; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; }
+.hud-row { display: grid; grid-template-columns: 10px auto 1fr; align-items: center; gap: 6px; min-height: 18px; font-size: 11px; }
+.hud-k { color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+.hud-v { font-family: var(--mono); font-size: 10.5px; text-align: right; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud .meter { margin: 2px 0 4px 16px; width: auto; height: 3px; min-height: 0; }
+.hud-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-faint); flex: none; }
+.hud-dot.hud-ok { background: var(--live); }
+.hud-dot.hud-warn { background: var(--warn); }
+.hud-dot.hud-bad { background: var(--error); box-shadow: 0 0 6px var(--error); }
+.hud-note { margin: 0; color: var(--ink-faint); font-size: 11px; }
+@media (max-width: 640px) { .dock-panel.hud:not([data-state="tab"]) { width: calc(100vw - 16px); } }
+/* The phone's way in (the rail is hidden under 700 px): a small menu button in the bottom-left corner. */
+.phone-helpers { display: none; }
+@media (max-width: 700px) { .phone-helpers { display: block; position: fixed; left: 10px; bottom: 10px; z-index: 80; } .phone-helpers .popover-menu { bottom: calc(100% + 6px); top: auto; } }
+
+/* The power-user readout (maia-ui AudioStatsReadout) spans the grid. */
+.hud .hud-wide { grid-column: 1 / -1; }

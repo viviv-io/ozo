@@ -1,0 +1,753 @@
+{
+ "about": "ozo fm's own playlists (format v1: see playlists.md). Built from the owner's taste catalogue.",
+ "playlists": [
+  {
+   "v": 1,
+   "id": "garage-nights",
+   "title": "Garage nights",
+   "subtitle": "From the liked UK garage moment through future garage, deep house and speed garage, some atmosphere.",
+   "keywords": [
+    "uk garage",
+    "future garage",
+    "deep house",
+    "liked"
+   ],
+   "stops": [
+    {
+     "moment": "liked-2026-12-06-ukg",
+     "bars": 32,
+     "atmos": 1,
+     "meld": null,
+     "look": {
+      "look": "foil-smear",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "future-garage": 0.7,
+      "uk-garage-2-step": 0.3
+     },
+     "bars": 32,
+     "atmos": 1,
+     "look": {
+      "look": "iridescent-fluid",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "house-deep-house": 0.6,
+      "uk-garage-2-step": 0.4
+     },
+     "bars": 32,
+     "atmos": 1
+    },
+    {
+     "genres": {
+      "speed-garage": 0.6,
+      "uk-garage-2-step": 0.4
+     },
+     "bars": 24,
+     "atmos": 1,
+     "look": {
+      "look": "tape-wake",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "future-garage": 1
+     },
+     "bars": 32,
+     "atmos": 2,
+     "look": {
+      "look": "foil-smear",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "deep-and-dubby",
+   "title": "Deep and dubby",
+   "subtitle": "Deep house, dub techno and deep dubstep, lots of atmosphere and long reverb.",
+   "keywords": [
+    "deep house",
+    "dub techno",
+    "deep dubstep"
+   ],
+   "stops": [
+    {
+     "genres": {
+      "house-deep-house": 1
+     },
+     "bars": 32,
+     "atmos": 2,
+     "look": {
+      "look": "sl-tide",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "dub-techno": 1
+     },
+     "bars": 48,
+     "atmos": 2,
+     "look": {
+      "look": "sl-eddies",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "deep-dubstep": 0.7,
+      "dub-techno": 0.3
+     },
+     "bars": 32,
+     "atmos": 2
+    },
+    {
+     "genres": {
+      "future-garage": 0.6,
+      "house-deep-house": 0.4
+     },
+     "bars": 32,
+     "atmos": 2,
+     "look": {
+      "look": "iris-nocturne",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "hyper-bloom",
+   "title": "Hyper bloom",
+   "subtitle": "Liked 2 and its play-on, then future bass and melodic dubstep.",
+   "keywords": [
+    "hyperpop",
+    "future bass",
+    "melodic dubstep",
+    "liked"
+   ],
+   "stops": [
+    {
+     "moment": "liked-2026-12-06-hyperpop",
+     "bars": 24,
+     "atmos": 1,
+     "look": {
+      "look": "prism-beam",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "moment": "liked-2026-12-06-hyperpop-38",
+     "bars": 24,
+     "atmos": 1
+    },
+    {
+     "genres": {
+      "future-bass": 1
+     },
+     "bars": 32,
+     "atmos": 1,
+     "look": {
+      "look": "dichroic-wall",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "melodic-dubstep": 0.7,
+      "future-bass": 0.3
+     },
+     "bars": 32,
+     "atmos": 2,
+     "look": {
+      "look": "iridescent-fluid",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "warp-field",
+   "title": "Warp field",
+   "subtitle": "From Liked 2 into glitch / experimental bass and ambient glitch: smeared, mangled, half-time, lots of air.",
+   "keywords": [
+    "glitch",
+    "experimental bass",
+    "ambient glitch",
+    "warp",
+    "liked"
+   ],
+   "stops": [
+    {
+     "moment": "liked-2026-12-06-hyperpop",
+     "bars": 16,
+     "atmos": 1,
+     "look": {
+      "look": "prism-beam",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "glitch-experimental-bass": 0.6,
+      "hyperpop": 0.4
+     },
+     "bars": 24,
+     "atmos": 2,
+     "look": {
+      "look": "datamosh",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "glitch-experimental-bass": 1
+     },
+     "bars": 48,
+     "atmos": 2,
+     "look": {
+      "look": "aberration-shards",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "ambient-glitch": 1
+     },
+     "bars": 48,
+     "atmos": 2,
+     "look": {
+      "look": "sl-warp",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "glitch-experimental-bass": 0.5,
+      "ambient-glitch": 0.5
+     },
+     "bars": 32,
+     "atmos": 2,
+     "look": {
+      "look": "foil-smear",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "amen-rinse",
+   "title": "Amen rinse",
+   "subtitle": "Jungle and drum & bass: amen breaks, rolling and liquid DnB, jump-up.",
+   "keywords": [
+    "jungle",
+    "drum and bass",
+    "liquid dnb"
+   ],
+   "stops": [
+    {
+     "zone": {
+      "x": 0.846,
+      "y": 0.553
+     },
+     "bars": 32,
+     "atmos": 1,
+     "look": {
+      "look": "prism-beam",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "rolling-dnb": 1
+     },
+     "bars": 32,
+     "atmos": 1
+    },
+    {
+     "genres": {
+      "liquid-dnb": 1
+     },
+     "bars": 32,
+     "atmos": 2,
+     "look": {
+      "look": "iridescent-fluid",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "autonomic-minimal-dnb": 0.5,
+      "jump-up": 0.5
+     },
+     "bars": 24,
+     "atmos": 1
+    }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "footwork-circle",
+   "title": "Footwork circle",
+   "subtitle": "Footwork and juke: chopped, fast and skippy.",
+   "keywords": [
+    "footwork",
+    "juke"
+   ],
+   "stops": [
+    {
+     "genres": {
+      "footwork": 1
+     },
+     "bars": 32,
+     "atmos": 1,
+     "look": {
+      "look": "dichroic-wall",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "zone": {
+      "x": 0.8,
+      "y": 0.6
+     },
+     "bars": 32,
+     "atmos": 1
+    },
+    {
+     "zone": {
+      "x": 0.8,
+      "y": 0.74
+     },
+     "bars": 24,
+     "atmos": 1
+    }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "slow-tide",
+   "title": "Slow tide",
+   "subtitle": "Ambient drone, dub reggae and trip-hop, slow and wide.",
+   "keywords": [
+    "ambient",
+    "drone",
+    "dub",
+    "trip-hop"
+   ],
+   "stops": [
+    {
+     "genres": {
+      "ambient-drone": 1
+     },
+     "bars": 48,
+     "atmos": 2,
+     "look": {
+      "look": "sl-tide",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "dub-reggae": 1
+     },
+     "bars": 32,
+     "atmos": 2
+    },
+    {
+     "zone": {
+      "x": 0.1,
+      "y": 0.36
+     },
+     "bars": 32,
+     "atmos": 2,
+     "look": {
+      "look": "iris-nocturne",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "trip-hop": 1
+     },
+     "bars": 32,
+     "atmos": 2
+    }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "dust-and-tape",
+   "title": "Dust and tape",
+   "subtitle": "Lo-fi hip-hop, beat scene and nu-jazz.",
+   "keywords": [
+    "lofi",
+    "lo-fi hip-hop",
+    "beat scene",
+    "nu-jazz"
+   ],
+   "stops": [
+    {
+     "genres": {
+      "lo-fi-hip-hop": 1
+     },
+     "bars": 32,
+     "atmos": 1,
+     "look": {
+      "look": "tape-wake",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "zone": {
+      "x": 0.14,
+      "y": 0.61
+     },
+     "bars": 32,
+     "atmos": 1
+    },
+    {
+     "genres": {
+      "beat-scene-wonky": 1
+     },
+     "bars": 32,
+     "atmos": 1
+    },
+    {
+     "zone": {
+      "x": 0.25,
+      "y": 0.609
+     },
+     "bars": 32,
+     "atmos": 1
+    }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "sunday-house",
+   "title": "Sunday house",
+   "subtitle": "Amapiano, afro house, tech house and deep house.",
+   "keywords": [
+    "house",
+    "amapiano",
+    "afro house",
+    "deep house"
+   ],
+   "stops": [
+    {
+     "zone": {
+      "x": 0.41,
+      "y": 0.56
+     },
+     "bars": 32,
+     "atmos": 1,
+     "look": {
+      "look": "foil-smear",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "zone": {
+      "x": 0.429,
+      "y": 0.45
+     },
+     "bars": 32,
+     "atmos": 1
+    },
+    {
+     "genres": {
+      "tech-house": 1
+     },
+     "bars": 32,
+     "atmos": 1
+    },
+    {
+     "genres": {
+      "house-deep-house": 1
+     },
+     "bars": 32,
+     "atmos": 1,
+     "look": {
+      "look": "iridescent-fluid",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "night-shift",
+   "title": "Night shift",
+   "subtitle": "Minimal and peak techno, 303 acid lines and gqom.",
+   "keywords": [
+    "techno",
+    "minimal",
+    "acid",
+    "gqom"
+   ],
+   "stops": [
+    {
+     "zone": {
+      "x": 0.52,
+      "y": 0.426
+     },
+     "bars": 32,
+     "atmos": 1,
+     "look": {
+      "look": "sl-eddies",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "zone": {
+      "x": 0.556,
+      "y": 0.362
+     },
+     "bars": 32,
+     "atmos": 1
+    },
+    {
+     "genres": {
+      "acid-lines": 1
+     },
+     "bars": 32,
+     "atmos": 1
+    },
+    {
+     "zone": {
+      "x": 0.52,
+      "y": 0.35
+     },
+     "bars": 24,
+     "atmos": 1
+    },
+    {
+     "genres": {
+      "gqom": 1
+     },
+     "bars": 24,
+     "atmos": 1
+    }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "broken-glass",
+   "title": "Broken glass",
+   "subtitle": "Breaks: glitch hop, broken beat and IDM.",
+   "keywords": [
+    "breaks",
+    "glitch hop",
+    "broken beat",
+    "idm"
+   ],
+   "stops": [
+    {
+     "zone": {
+      "x": 0.345,
+      "y": 0.43
+     },
+     "bars": 32,
+     "atmos": 1,
+     "look": {
+      "look": "prism-beam",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "zone": {
+      "x": 0.454,
+      "y": 0.666
+     },
+     "bars": 32,
+     "atmos": 1
+    },
+    {
+     "zone": {
+      "x": 0.213,
+      "y": 0.678
+     },
+     "bars": 32,
+     "atmos": 1
+    }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "pixel-pop",
+   "title": "Pixel pop",
+   "subtitle": "Chiptune on pipip, the chip synth, into hyperpop.",
+   "keywords": [
+    "chiptune",
+    "pipip",
+    "hyperpop"
+   ],
+   "stops": [
+    {
+     "zone": {
+      "x": 0.52,
+      "y": 0.74
+     },
+     "bars": 32,
+     "atmos": 1,
+     "look": {
+      "look": "dichroic-wall",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "zone": {
+      "x": 0.77,
+      "y": 0.72
+     },
+     "bars": 24,
+     "atmos": 1
+    },
+    {
+     "zone": {
+      "x": 0.52,
+      "y": 0.72
+     },
+     "bars": 32,
+     "atmos": 1
+    },
+    {
+     "zone": {
+      "x": 0.78,
+      "y": 0.75
+     },
+     "bars": 24,
+     "atmos": 1
+    }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "low-pressure",
+   "title": "Low pressure",
+   "subtitle": "Deep dubstep, psybass, dark halftime and riddim.",
+   "keywords": [
+    "dubstep",
+    "halftime",
+    "psybass",
+    "riddim"
+   ],
+   "stops": [
+    {
+     "zone": {
+      "x": 0.629,
+      "y": 0.389
+     },
+     "bars": 32,
+     "atmos": 2,
+     "look": {
+      "look": "iris-nocturne",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "zone": {
+      "x": 0.685,
+      "y": 0.358
+     },
+     "bars": 32,
+     "atmos": 2
+    },
+    {
+     "zone": {
+      "x": 0.703,
+      "y": 0.248
+     },
+     "bars": 32,
+     "atmos": 2
+    },
+    {
+     "zone": {
+      "x": 0.683,
+      "y": 0.395
+     },
+     "bars": 24,
+     "atmos": 1
+    }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "neon-dusk",
+   "title": "Neon dusk",
+   "subtitle": "Synthwave, darksynth and witch house.",
+   "keywords": [
+    "synthwave",
+    "darksynth",
+    "witch house"
+   ],
+   "stops": [
+    {
+     "genres": {
+      "synthwave-darksynth": 1
+     },
+     "bars": 32,
+     "atmos": 1,
+     "look": {
+      "look": "foil-smear",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "witch-house": 1
+     },
+     "bars": 32,
+     "atmos": 2
+    },
+    {
+     "zone": {
+      "x": 0.12,
+      "y": 0.2
+     },
+     "bars": 32,
+     "atmos": 1
+    }
+   ]
+  }
+ ]
+}

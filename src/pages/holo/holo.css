@@ -1,0 +1,67 @@
+/* Holo page: library grid, player panels, credits table, and the hidden-controls mode.
+   Spacing and type come from maia-ui's scale (--space-1..6, --text-xs..xl); the fallbacks only apply until that
+   scale is in the linked maia-ui. Nothing below sets a one-off pixel size except layout widths. */
+.holo-page {
+  --holo-gap: var(--space-6, 32px);     /* between sections */
+  --holo-gap-m: var(--space-5, 24px);   /* inside a section, between groups */
+  --holo-gap-s: var(--space-3, 12px);   /* between a heading, its note and its controls */
+  --holo-pad: var(--space-6, 32px);     /* card padding */
+  --holo-cards: var(--group-gap, 28px); /* between cards */
+  --holo-text: var(--text-lg, 15px);
+  --holo-text-s: var(--text-md, 13px);
+  --holo-text-h: var(--text-xl, 18px);
+  display: flex; flex-direction: column; gap: var(--holo-gap-m);
+  font-size: var(--holo-text); line-height: 1.5;
+}
+.holo-stack { display: flex; flex-direction: column; gap: var(--holo-cards); }
+.holo-section { display: flex; flex-direction: column; gap: var(--holo-gap-s); }
+.holo-page .card { padding: var(--holo-pad); border-radius: var(--radius-card, 16px); }
+.holo-page .card + .card { margin-top: 0; }
+.holo-page h2 { font-size: calc(var(--holo-text-h) * 1.2); margin: 0; }
+.holo-page h3, .holo-page .card h3 { font-size: var(--holo-text-h); font-weight: 600; margin: 0 0 var(--holo-gap-s); }
+.holo-section > h3 { margin: 0; }
+.holo-note { margin: 0; color: var(--ink-dim); font-size: var(--holo-text-s); }
+.holo-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--holo-gap-s); }
+.holo-foot { color: var(--ink-faint); font-size: var(--holo-text-s); padding-top: var(--holo-gap-s); border-top: 1px solid var(--hairline-soft); }
+.holo-tabs { display: flex; justify-content: flex-start; }
+
+/* maia-ui controls at a readable size on this page */
+.holo-page .slider-label, .holo-page .toggle-label, .holo-page .select-row > label { font-size: var(--holo-text); }
+.holo-page .slider-value { font-family: var(--font); font-size: var(--holo-text-s); color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.holo-page .toggle-description { font-size: calc(var(--holo-text-s) * 0.9); }
+
+/* sliders: three columns on wide screens, two, then one */
+.holo-sliders { padding: var(--holo-pad); }
+
+/* library */
+.holo-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--holo-gap-s) var(--holo-gap-m); }
+.holo-tools .search-field { min-width: 280px; }
+.holo-toggles { display: flex; gap: var(--holo-gap-s) var(--holo-gap-m); flex-wrap: wrap; }
+.holo-toggles .toggle-row { width: 260px; flex: 0 0 auto; }
+.holo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: var(--holo-gap-m); }
+.holo-card { border: 1px solid var(--hairline-soft); border-radius: var(--radius-card, 16px); overflow: hidden; background: var(--glass); display: flex; flex-direction: column; }
+.holo-card:focus-visible { outline: 2px solid var(--hairline); outline-offset: 2px; }
+.holo-card canvas { width: 100%; aspect-ratio: 16 / 9; display: block; background: #050507; cursor: pointer; }
+.holo-card-body { padding: var(--holo-gap-m); display: flex; flex-direction: column; gap: var(--holo-gap-s); }
+.holo-card-head { display: flex; justify-content: space-between; align-items: center; gap: var(--holo-gap-s); font-size: calc(var(--holo-text) * 1.05); }
+.holo-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--holo-gap-s); }
+.holo-card .chip-row { flex-wrap: wrap; }
+.holo-blurb { margin: 0; font-size: var(--holo-text-s); color: var(--ink-dim); }
+.holo-credit { margin: 0; font-size: calc(var(--holo-text-s) * 0.92); color: var(--ink-dim); overflow-wrap: anywhere; }
+
+/* player */
+.holo-now { display: flex; flex-direction: column; gap: var(--space-5, 24px); }
+.holo-now-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--holo-gap-m); }
+.holo-now h2 + .holo-line { margin-top: 11px; }
+.holo-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--holo-cards); }
+.holo-cols > .card { display: flex; flex-direction: column; gap: var(--holo-gap-s); }
+
+/* credits */
+.holo-table-card { padding: var(--holo-pad); }
+.holo-table-card .maia-table { font-size: var(--holo-text-s); }
+
+/* H: every control hidden, the player alone behind ozo */
+body.holo-immersive .shell, body.holo-immersive .nowbar { opacity: 0; pointer-events: none; transition: opacity .4s var(--ease); }
+.holo-show { position: fixed; left: 18px; bottom: 18px; z-index: 50; opacity: .55; }
+.holo-show:hover, .holo-show:focus-visible { opacity: 1; }
+.holo-folof { width: 100%; aspect-ratio: 16 / 9; display: block; border-radius: 12px; background: #000; }

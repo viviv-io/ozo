@@ -1,0 +1,48 @@
+/* Progress page (dev build only): dense, at-a-glance rows. Loaded with the page, so no built flavour carries it. */
+.pg-stats { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 14px; }
+.pg-stats .card + .card { margin-top: 0; }
+.pg-stats .stat { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 4px; }
+.pg-stats .stat small { flex-basis: 100%; }
+.pg-cols { display: grid; gap: 14px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); margin: 14px 0; }
+.pg-cols .card + .card, .pg-side .card + .card { margin-top: 0; }
+.pg-sub { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-faint); margin: 12px 0 4px; }
+.pg-foot { font-size: 11.5px; margin: 10px 0 0; }
+
+.pg-agent { display: grid; grid-template-columns: 14px minmax(0, 1fr) 84px 84px 92px 130px; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--hairline-soft); font-size: 13px; }
+.pg-agent:last-of-type { border-bottom: 0; }
+.pg-agent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-agent-name small { display: block; font-size: 11px; }
+.pg-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pg-num small { display: block; font-size: 10.5px; color: var(--ink-faint); }
+.pg-share { position: relative; height: 16px; border-radius: 5px; background: rgba(255,255,255,.06); overflow: hidden; }
+.pg-share i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, rgba(143,179,255,.55), rgba(199,155,255,.55)); }
+.pg-share span { position: relative; font-size: 11px; padding-left: 6px; line-height: 16px; font-variant-numeric: tabular-nums; }
+
+.pg-merge { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; padding: 4px 0; font-size: 12.5px; border-bottom: 1px solid var(--hairline-soft); }
+.pg-merge:last-child { border-bottom: 0; }
+.pg-merge > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-when { font-variant-numeric: tabular-nums; }
+.pg-engine { display: flex; align-items: center; gap: 2px; padding: 3px 0; font-size: 12.5px; }
+.pg-engine small { margin-left: auto; }
+.pg-waiting ul { margin: 0; padding-left: 18px; font-size: 12.5px; }
+.pg-waiting li { margin: 3px 0; }
+.card h3 small { font-weight: 400; font-size: 11.5px; margin-left: 6px; }
+
+.pg-sections { display: grid; gap: 4px 18px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.pg-section { display: grid; grid-template-columns: minmax(0, 1fr) 90px 40px; align-items: center; gap: 8px; font-size: 12.5px; }
+.pg-section-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-section small { text-align: right; font-variant-numeric: tabular-nums; }
+.pg-bar { display: flex; height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
+.pg-bar i.done { background: #8fb3ff; }
+.pg-bar i.building { background: var(--live); }
+.pg-open .pg-item { display: flex; align-items: baseline; font-size: 12.5px; padding: 2px 0; color: var(--ink-dim); }
+
+.pg-songs { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.pg-song { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--hairline-soft); background: rgba(255,255,255,.03); min-width: 0; }
+.pg-song .row { flex-wrap: nowrap; }
+.pg-song-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-nopreview { display: inline-grid; place-items: center; width: 26px; }
+.pg-more { font-size: 12px; font-weight: 400; margin-left: 8px; }
+
+@media (max-width: 900px) { .pg-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pg-cols { grid-template-columns: minmax(0, 1fr); } .pg-agent { grid-template-columns: 14px minmax(0, 1fr) 92px 110px; } .pg-agent .pg-num:nth-of-type(2), .pg-agent .pg-num:nth-of-type(3) { display: none; } }
+.pg-songs-card { margin-bottom: 14px; }

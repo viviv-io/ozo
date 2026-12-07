@@ -1,0 +1,160 @@
+# Broadcast: the station
+
+ozo's 24/7 station puts Holo and your own music on air: on YouTube, on Twitch, on both at once, or in a local file, and as audio-only HLS radio for fm. It runs on the dev server and in station mode, never in a public flavour.
+
+- **Output:** `#/broadcast` is a 1920×1080 canvas with nothing to click. All overlays are drawn into the frame itself.
+- **Dashboard:** `#/command/broadcast`, with a card on the Command center. Every control is there.
+
+## How it works
+
+1. **The page:**
+   - plays the queue: your songs from the feed, with Generate filling the gaps;
+   - renders Holo and the overlays into the output canvas;
+   - records canvas and audio with MediaRecorder: H.264/AAC MP4 where the browser has it, otherwise WebM;
+   - sends the chunks over a WebSocket to `/api/broadcast/ingest`.
+2. **The server** pipes the chunks into ffmpeg:
+   - **MP4 input:** the video is copied, not re-encoded.
+   - **WebM input:** the video is re-encoded with `h264_videotoolbox`.
+   - **Output:** FLV to RTMP(S), with 2-second keyframes, about 6000 kb/s of video and 160 kb/s AAC. Twitch is CBR.
+   - **Both at once:** the two destinations go through ffmpeg's tee muxer, and one failing doesn't stop the other.
+3. **Watchdog:** when chunks stop, it reconnects with backoff (1 s up to 60 s). After three watchdog periods it reloads the page.
+4. **Scheduled reload:** the page reloads at a track boundary every `reloadHours`.
+
+**Keep the output window visible.** Browsers slow hidden tabs to a few frames a second. `bun run station` opens its own window with throttling turned off.
+
+## Running a station
+
+```sh
+bun run station            # builds dist/station if needed, starts the server (--station), opens #/broadcast
+bun run station --build    # rebuild first
+tools/station-login-item.sh print     # the login item that keeps it running (KeepAlive)
+tools/station-login-item.sh install   # only when you want it; uninstall removes it
+```
+
+## Stream keys
+
+Stream keys live only in the macOS Keychain. Add each one yourself in Terminal. The command asks for the value, so the key never shows on screen or lands in a file.
+
+```sh
+security add-generic-password -a "$USER" -s ozo-youtube-stream-key -w
+security add-generic-password -a "$USER" -s ozo-twitch-stream-key -w
+security add-generic-password -a "$USER" -s ozo-station-token -w        # optional: Stop from another machine
+```
+
+The station reads a key only at Go live and keeps it in memory. It shows the key as `****` everywhere: in logs, status, events and errors.
+
+One caveat: a key is part of ffmpeg's arguments, so another program on the same Mac running as you can see it in `ps`.
+
+## Machine settings: `~/.config/ozo/station.json`
+
+This file sits outside every repo. Every field is optional:
+
+```json
+{
+  "remote": { "enabled": false, "listen": "127.0.0.1", "port": 47139, "allow": ["127.0.0.1/32"] },
+  "stations": [{ "name": "studio", "url": "http://<address>:47139" }],
+  "youtube": { "url": "rtmp://a.rtmp.youtube.com/live2" },
+  "twitch": { "url": "rtmps://ingest.global-contribute.live-video.net/app" },
+  "uploadMbps": 20,
+  "radio": { "enabled": false, "dir": "data/broadcast/radio", "r2": { "enabled": false, "bucket": "", "prefix": "" } },
+  "watchdogSeconds": 10,
+  "reloadHours": 4,
+  "chrome": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+}
+```
+
+**Remote watching** is off by default.
+- When it's on, other machines in `allow` can read the station's status.
+- Stopping the station from another machine needs the station token, sent as a Bearer token.
+- Nothing else can be changed remotely.
+
+## Your music: the feed
+
+The station catalog lives in `Broadcast/catalog.json` at the project root. That folder ignores itself in git.
+
+**Where tracks come from:**
+- `Broadcast/Inbox/`: anything you drop there counts as yours.
+- Song renders.
+- Opt-in watches of `Songs/*/Export/` and `Songs/*/Demo/`. Demos stay off air until you tick them.
+
+**Measuring:** ffprobe and ebur128 measure each track's duration, loudness and true peak. The station stores a playback gain that brings the track to -14 LUFS with a -1 dBTP ceiling. Your files are never changed.
+
+**Rights:**
+- Anything matching `Docs/never-distribute.txt` is refused.
+- A song whose provenance lists samples that aren't yours is held as "check rights" until you tick it.
+
+**Rotation:**
+- one of your songs at least every N minutes, with Generate in between;
+- no repeat within X hours;
+- favourites weighted.
+
+**On screen:** only a song's title and "viviv". Never a path or a file name.
+
+## Looks
+
+Every Holo look carries a licence class:
+- **original:** ours.
+- **open:** MIT, Apache, CC0, or CC-BY with credit.
+- **needs-ok:** non-commercial, share-alike or otherwise restricted. These start off.
+- **none:** no licence, or an unclear one. These are excluded and can't be turned on.
+
+Non-commercial looks never play while the stream is monetised.
+
+Every third-party look carries a credit watermark while it plays, and it can't be turned off. `data/broadcast/credits.md` keeps a running credits list for the stream description.
+
+## Space (headphone 3D)
+
+Space is off by default.
+- Generate's textures get slow HRTF panning. Songs get gentle widening.
+- Everything below about 120 Hz stays mono and centred.
+- The dashboard shows a mono-compatibility (correlation) meter.
+- The stream stays stereo. Atmos and multichannel come later.
+
+## Chat
+
+- **Platforms:** YouTube Live Chat and Twitch (anonymous IRC). A simulator on the dashboard lets you test without either.
+- **Commands:** `!look`, `!vibe`, `!vowel`, `!next` and `!vote`, with rate limits.
+- **Reactions** follow the chat's activity, emoji and mood.
+- **Polls** take over when the crowd grows. Winners apply at track boundaries.
+- **Off switch:** one switch turns all of it off.
+- **Logging:** the change log keeps hashes only, never names or messages.
+
+### Owner commands
+
+The channel owner steers from chat at once: genre, look, theme, drops, builds, tempo, key, rewind, and fun visuals (hyperspace, confetti, emoji rain, spotlight, blackout). Who the owner is comes from the platform (Twitch broadcaster tags, YouTube isChatOwner), never a name; moderators only with `"chat": { "ownerMods": true }` in station.json. Every command is in `chat/registry.ts`, which also makes the cheat sheets: the dashboard's "Your commands" card (`!help` opens it), the private stream-commands Parcel and the Twitch Commands panel (`bun tools/stream-commands.ts --parcels <folder>`). Flashes are capped at 3 a second.
+
+Music commands go to Generate's voices layer through its station API (`modules/generate/voices/api`, one per Generate, set to stream caps): its 19 genres, drop, build, breakdown, bpm, key, slow-mo, double, pipip chip and keygen tunes, and vovov's `!sing` and `!vox`, each landing on a bar line. Its answers go to the station log. Without it (no Generate playing), genres fall back to Generate's own moods, crossfaded.
+
+## Overlay themes
+
+Six themes (A Glass, B Minimal mono, C Tape deck, D Terminal / scope, E Broadcast TV, F Spectrum rail) drawn by one renderer from `src/pages/broadcast/themes.ts`. D is the default. Lockups L1 to L4 (L3 by default). Pick and customise them (accent, panel opacity, corners) on the dashboard's Overlay tab. The viewer count reads Twitch (Keychain `ozo-twitch-api`, "client_id:token") and YouTube (`ozo-youtube-api-key`) every 60 s; local tests show a SIM count.
+
+## Stream audio
+
+**Silent by default:** the station's browsers (its window and every headless stream) start muted, with no audio device opened (`localAudio` in station.json, default `"muted"`). The stream still carries the sound. Set `"localAudio": "on"` to hear the window here, or for the BlackHole path below.
+
+The stream mix plays to its own output device, BlackHole 2ch by default (for a screen capture such as the quick stream), picked by name and saved per machine. "Hear it here" stays on the default output. Device names need a one-time "Allow audio devices" on the output page (or `#/broadcast?devices=1` in a window that grants it).
+
+## Radio (fm's broadcast stations)
+
+The station's audio goes out as HLS: AAC at 128 kb/s in 6-second segments, a rolling playlist (`live.m3u8`), segment numbers taken from the clock so a restart never reuses a name.
+
+- **ozo live:** a virtual stream with `"radio": "ozo-live"` (station-virtual) tees its audio into `data/broadcast/radio/ozo-live/` while the video goes to Twitch.
+- **Songs-only stations:** `bun station-virtual/radio.ts <station>` plays only the feed's cleared songs (the rights gate above), each at its playback gain, through one encoder into `data/broadcast/radio/<station>/`. `--list` shows what is on air for it.
+- **R2 upload** (`radio.ts`): new segments first, then the playlist, and the playlist only once every segment it names is up. Segments are cached for a day (immutable), the playlist for 1 s. Objects go to `<bucket>/<prefix>/<station>/`.
+  - Off unless station.json has `"radio": { "r2": { "enabled": true, "bucket": "<bucket>", "prefix": "live" } }` and the Keychain holds `ozo-r2-credentials` (the old `ava-r2-credentials` is still read) (JSON `{accountId, accessKeyId, secretAccessKey}`: an R2 token with write access to that one bucket).
+  - Only in live mode, after the owner types `live <build hash>`. Test runs never upload.
+  - Old segments: a bucket lifecycle rule deletes anything under the prefix after a day (`lifecycleRule()`). The one-bucket token can't set it, so the owner applies it once in Cloudflare.
+
+## Files
+
+- **Under `data/broadcast/`** (git-ignored):
+  - the event log (`events.jsonl`, rotated at 5 MB);
+  - the running credits;
+  - local recordings (`out/`);
+  - the radio segments;
+  - the station browser's profile.
+- **Where the code lives:**
+  - `modules/broadcast/` is the server side;
+  - `src/pages/broadcast/` is the output page;
+  - `src/pages/command/BroadcastDash.tsx` and `BroadcastCard.tsx` are the dashboard and its card.

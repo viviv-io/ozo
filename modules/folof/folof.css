@@ -1,0 +1,43 @@
+/* folof page. Dark only; maia-ui tokens. */
+.folof-page { display: grid; gap: 14px; }
+.folof-head { display: grid; gap: 4px; }
+.folof-line { color: var(--fg-dim, #9aa3b5); margin: 0; max-width: 70ch; }
+.folof-main { display: grid; gap: 12px; }
+.folof-stage { position: relative; aspect-ratio: 16 / 9; width: 100%; border-radius: 14px; overflow: hidden; background: #000; border: 1px solid var(--border, rgba(255,255,255,.08)); }
+.folof-canvas { width: 100%; height: 100%; display: block; }
+.folof-error { position: absolute; inset: auto 12px 12px 12px; color: var(--bad, #ff8a8a); font-size: 13px; }
+.folof-marks { position: absolute; top: 10px; left: 10px; display: flex; gap: 8px; }
+.folof-mark { display: inline-flex; gap: 6px; align-items: center; background: rgba(0,0,0,.6); border-radius: 999px; padding: 2px 4px 2px 2px; }
+.folof-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.folof-strength { min-width: 220px; flex: 0 1 300px; }
+.folof-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.folof-preset { display: grid; gap: 4px; text-align: left; padding: 12px; border-radius: 12px; border: 1px solid var(--border, rgba(255,255,255,.08)); background: var(--bg-2, #0c0f16); color: inherit; font: inherit; cursor: pointer; }
+.folof-preset[aria-pressed='true'] { border-color: var(--accent, #7cf3ff); box-shadow: 0 0 0 1px var(--accent, #7cf3ff) inset; }
+.folof-preset:focus-visible { outline: 2px solid var(--accent, #7cf3ff); outline-offset: 2px; }
+.folof-preset-name { font-weight: 650; }
+.folof-preset-line { font-size: 13px; color: var(--fg-dim, #9aa3b5); }
+.folof-preset-from { font-size: 12px; color: var(--fg-dim, #9aa3b5); opacity: .8; }
+.folof-love { color: var(--accent-2, #a99bff); }
+.folof-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.folof-dim { color: var(--fg-dim, #9aa3b5); font-size: 12px; }
+.folof-controls, .folof-feeds, .folof-signals { display: grid; gap: 8px; min-width: 260px; max-height: 70vh; overflow: auto; padding-right: 4px; }
+.folof-map { display: grid; gap: 4px; padding: 8px; border-radius: 10px; border: 1px solid var(--border, rgba(255,255,255,.08)); }
+.folof-snaps { display: flex; flex-wrap: wrap; gap: 6px; }
+.folof-snap { display: inline-flex; gap: 2px; }
+.folof-strip { font-size: 12px; color: var(--fg-dim, #9aa3b5); }
+.folof-signal { display: grid; grid-template-columns: 120px 1fr; gap: 8px; align-items: center; font-size: 12px; }
+.folof-spectrum { display: flex; align-items: flex-end; gap: 2px; height: 48px; }
+.folof-spectrum span { flex: 1; background: var(--accent, #7cf3ff); opacity: .7; border-radius: 2px 2px 0 0; min-height: 1px; }
+.folof-signal-meta { font-size: 12px; color: var(--fg-dim, #9aa3b5); margin: 0; }
+.folof-feed-head { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.folof-noise { display: grid; gap: 10px; }
+.folof-noise-list, .folof-nodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.folof-noise-list p { margin: 4px 0; font-size: 13px; }
+.folof-noise-list a { color: var(--accent, #7cf3ff); }
+.folof-graph { display: grid; gap: 10px; }
+.folof-node { display: grid; gap: 6px; }
+.folof-node.on { outline: 1px solid var(--accent, #7cf3ff); outline-offset: 6px; border-radius: 8px; }
+.folof-node.loose { opacity: .7; }
+.folof-node-name { all: unset; cursor: pointer; font-weight: 650; }
+.folof-node-name:focus-visible { outline: 2px solid var(--accent, #7cf3ff); }
+.folof-err { white-space: pre-wrap; font-size: 11px; color: var(--bad, #ff8a8a); max-height: 120px; overflow: auto; margin: 0; }

@@ -1,0 +1,50 @@
+{
+  "_note": "Recorded shapes of Cloudflare API v4 answers (fields as the API docs list them), with made-up ids. Includes fields the module must drop (env_vars, build_config tokens, site_token, snippet).",
+  "GET /accounts/0123456789abcdef0123456789abcdef/pages/projects": {
+    "success": true, "errors": [], "messages": [],
+    "result": [
+      { "name": "other-thing", "subdomain": "other-thing.pages.dev", "domains": ["other-thing.pages.dev"], "production_branch": "main", "created_on": "2026-10-01T10:00:00Z",
+        "canonical_deployment": { "id": "99999999-0000-4000-8000-000000000001", "short_id": "99999999", "environment": "production", "url": "https://99999999.other-thing.pages.dev", "created_on": "2026-10-01T10:00:00Z", "latest_stage": { "name": "deploy", "status": "success" }, "deployment_trigger": { "type": "ad_hoc", "metadata": { "branch": "main", "commit_hash": "", "commit_message": "" } } } },
+      { "name": "ozo-fm", "subdomain": "ozo-fm.pages.dev", "domains": ["ozo-fm.pages.dev", "fm.viviv.io"], "production_branch": "main", "created_on": "2026-12-01T10:00:00Z",
+        "canonical_deployment": { "id": "aaaaaaaa-1111-4111-8111-111111111111", "short_id": "aaaaaaaa", "environment": "production", "url": "https://aaaaaaaa.ozo-fm.pages.dev", "created_on": "2026-12-06T18:00:00Z", "latest_stage": { "name": "deploy", "status": "success" }, "deployment_trigger": { "type": "ad_hoc", "metadata": { "branch": "main", "commit_hash": "d982acf0123456789abcdef0123456789abcdef0", "commit_message": "ozo fm: new pipip patterns\n\nbody" } } } }
+    ]
+  },
+  "GET /accounts/0123456789abcdef0123456789abcdef/pages/projects/ozo-fm/deployments?per_page=15&page=1": {
+    "success": true, "errors": [], "messages": [], "result_info": { "page": 1, "per_page": 15, "count": 3, "total_count": 3 },
+    "result": [
+      { "id": "cccccccc-3333-4333-8333-333333333333", "short_id": "cccccccc", "project_name": "ozo-fm", "environment": "preview", "url": "https://cccccccc.ozo-fm.pages.dev", "aliases": ["https://next.ozo-fm.pages.dev"], "created_on": "2026-12-07T01:00:00Z",
+        "latest_stage": { "name": "deploy", "status": "success" }, "deployment_trigger": { "type": "ad_hoc", "metadata": { "branch": "next", "commit_hash": "e1e1e1e1e1e1e1e1e1e1", "commit_message": "preview" } },
+        "env_vars": { "SOMETHING": { "type": "secret_text", "value": "" } }, "build_config": { "web_analytics_tag": "x", "web_analytics_token": "should-never-leave" } },
+      { "id": "dddddddd-4444-4444-8444-444444444444", "short_id": "dddddddd", "project_name": "ozo-fm", "environment": "preview", "url": "https://dddddddd.ozo-fm.pages.dev", "aliases": null, "created_on": "2026-12-06T20:00:00Z",
+        "latest_stage": { "name": "deploy", "status": "success" }, "deployment_trigger": { "type": "ad_hoc", "metadata": { "branch": "next", "commit_hash": "f2f2f2f2f2f2f2f2", "commit_message": "older preview" } } },
+      { "id": "aaaaaaaa-1111-4111-8111-111111111111", "short_id": "aaaaaaaa", "project_name": "ozo-fm", "environment": "production", "url": "https://aaaaaaaa.ozo-fm.pages.dev", "aliases": null, "created_on": "2026-12-06T18:00:00Z",
+        "latest_stage": { "name": "deploy", "status": "success" }, "deployment_trigger": { "type": "ad_hoc", "metadata": { "branch": "main", "commit_hash": "d982acf0123456789abcdef0123456789abcdef0", "commit_message": "ozo fm: new pipip patterns" } } },
+      { "id": "bbbbbbbb-2222-4222-8222-222222222222", "short_id": "bbbbbbbb", "project_name": "ozo-fm", "environment": "production", "url": "https://bbbbbbbb.ozo-fm.pages.dev", "aliases": null, "created_on": "2026-12-05T12:00:00Z",
+        "latest_stage": { "name": "deploy", "status": "success" }, "deployment_trigger": { "type": "ad_hoc", "metadata": { "branch": "main", "commit_hash": "7a7a7a7a7a7a7a7a", "commit_message": "ozo fm: first" } } }
+    ]
+  },
+  "GET /accounts/0123456789abcdef0123456789abcdef/pages/projects/ozo-fm/domains": {
+    "success": true, "errors": [], "messages": [],
+    "result": [ { "id": "dom-1", "name": "fm.viviv.io", "status": "active", "validation_data": { "status": "active", "method": "http" }, "verification_data": { "status": "active" }, "created_on": "2026-12-02T10:00:00Z", "zone_tag": "z" } ]
+  },
+  "GET /accounts/0123456789abcdef0123456789abcdef/pages/projects/other-thing/deployments?per_page=15&page=1": { "success": false, "errors": [{ "code": 8000000, "message": "An unknown error occurred" }], "messages": [], "result": null },
+  "GET /accounts/0123456789abcdef0123456789abcdef/pages/projects/other-thing/domains": { "success": true, "errors": [], "messages": [], "result": [] },
+  "GET /zones?name=viviv.io": { "success": true, "errors": [], "messages": [], "result": [ { "id": "zone0000000000000000000000000001", "name": "viviv.io", "status": "active" } ] },
+  "GET /zones/zone0000000000000000000000000001/dns_records?per_page=100": {
+    "success": true, "errors": [], "messages": [],
+    "result": [
+      { "id": "r2", "type": "CNAME", "name": "fm.viviv.io", "content": "ozo-fm.pages.dev", "proxied": true, "ttl": 1 },
+      { "id": "r1", "type": "A", "name": "viviv.io", "content": "192.0.2.1", "proxied": true, "ttl": 1, "comment": "apex" }
+    ]
+  },
+  "GET /accounts/0123456789abcdef0123456789abcdef/rum/site_info/list": {
+    "success": true, "errors": [], "messages": [],
+    "result": [ { "site_tag": "0123456789abcdef0123456789abcdee", "site_token": "never-sent", "snippet": "<script>never-sent</script>", "auto_install": true, "created": "2026-11-01T00:00:00Z",
+      "ruleset": { "id": "rs", "enabled": true, "zone_name": "viviv.io", "zone_tag": "zone0000000000000000000000000001" }, "rules": [ { "id": "rule", "host": "viviv.io", "inclusive": true, "is_paused": false, "paths": ["*"], "priority": 1 } ] } ]
+  },
+  "GET /accounts/0123456789abcdef0123456789abcdef/r2/buckets": { "success": true, "errors": [], "messages": [], "result": { "buckets": [ { "name": "ozo-radio", "creation_date": "2026-11-20T00:00:00Z", "location": "WEUR", "storage_class": "Standard" } ] } },
+  "GET /accounts/0123456789abcdef0123456789abcdef/r2/buckets/ozo-radio/lifecycle": {
+    "success": true, "errors": [], "messages": [],
+    "result": { "rules": [ { "id": "old-takes", "enabled": true, "conditions": { "prefix": "takes/" }, "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 2592000 } }, "abortMultipartUploadsTransition": { "condition": { "type": "Age", "maxAge": 604800 } }, "storageClassTransitions": [] } ] }
+  }
+}

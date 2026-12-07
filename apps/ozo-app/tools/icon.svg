@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0d18"/><stop offset="1" stop-color="#05050a"/></linearGradient></defs>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#g)"/>
+<rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="3"/>
+<g transform="translate(167.5 167.5) scale(21.5)"><g class="oz-reel oz-full"><path d="M13.4,12.2 A5,5 0 1 0 3.4,12.2 A5,5 0 1 0 13.4,12.2" fill="none" stroke="#ffffff" stroke-width="2.5"/><circle cx="8.4" cy="12.2" r="1.3" fill="#ffffff"/></g><g class="oz-reel oz-empty"><path d="M28.6,19.8 A5,5 0 1 0 18.6,19.8 A5,5 0 1 0 28.6,19.8" fill="none" stroke="#ffffff" stroke-width="2.5"/><circle cx="23.6" cy="19.8" r="1.3" fill="#ffffff"/></g><path class="oz-tape" d="M8.4,7.2 L25.2,7.2 L6.8,24.8 L23.6,24.8" fill="none" stroke="#ffffff" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"/><path class="oz-run" d="M8.4,7.2 L25.2,7.2 L6.8,24.8 L23.6,24.8" fill="none" stroke="#05050a" stroke-opacity="0.45" stroke-width="0.94" stroke-linecap="round" stroke-dasharray="0.96 7.04"/></g>
+</svg>

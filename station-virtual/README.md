@@ -1,0 +1,89 @@
+# Virtual station
+
+Several ozo streams at once, each with its own look and music, and no windows. Each stream runs the broadcast page in its own headless browser. The page's own recorder captures the 1920x1080 canvas and the stream mix, and sends the chunks over a loopback WebSocket to one ffmpeg per stream. There is no screen capture and no audio device.
+
+```sh
+cd ozo
+bun run dev                                     # ozo must be running
+bun station-virtual/run.ts plan                 # what would run; starts nothing
+bun station-virtual/run.ts test --seconds 60    # every stream, into local files
+bun station-virtual/run.ts test ozo-d           # one stream, until Ctrl-C
+bun station-virtual/run.ts test --encode        # encode as live would (platform caps) into the file
+bun station-virtual/run.ts scan                 # every look on air, headless: does each one draw?
+```
+
+- **Test files:** `data/broadcast/virtual/<id>-<time>.flv`. Open one in QuickTime or VLC (or `ffplay`) while it records.
+- **Status:** the Command center's Broadcast card shows each stream's state and health (fps, bitrate, audio level, CPU and memory, and the whole machine's GPU). The runner writes it to `data/broadcast/virtual.json`.
+- **Config:** `~/.config/ozo/virtual.json`. Copy `streams.example.json` there. Each stream sets:
+  - `id`;
+  - `dest` (`twitch`, `youtube` or `file`);
+  - `key`, the name of the Keychain item that holds its stream key (never the key itself);
+  - `theme` (A to F), `lockup` (L1 to L4) and `genre`;
+  - optionally `look`, a Holo look id to hold instead of the rotation;
+  - optionally `hide`, the overlay pieces this stream leaves out, a comma list (`nowPlaying`, `badge`, `viewers`, `poll`,
+    `steering`, `bursts`; `modules/broadcast/overlayPick.ts`). The Streams page sets it with one switch per piece; the
+    page gets it as `?hide=` and a running stream changes at once. The maker credit and a look's credit always show;
+  - optionally `url`, an RTMP(S) base address without the key;
+  - optionally `radio`, an fm station slug (`ozo-live`): the stream's audio also goes out as HLS radio (see `modules/broadcast/README.md`, Radio).
+- **Browser:** Chrome, Chromium, Brave or Edge, whichever is installed first; `"browser"` in the config overrides it. Each stream gets a throwaway profile, which is deleted when the run ends.
+- **Silent on this Mac:** every stream browser starts with `--mute-audio --disable-audio-output`, so it opens no audio device: nothing plays out of the speakers, however many streams run. The page's recorder still carries the sound into the stream. `"localAudio": "on"` in `~/.config/ozo/station.json` is the only way to hear them here (default `"muted"`). `station-virtual/mute.test.ts` fails if a launch path starts unmuted, and the privacy check (claim 7) watches CoreAudio's list of processes playing sound during its rehearsal.
+- **Live** (`run.ts live --live`) sends to the platforms. It is never run without the owner's yes on that exact build, and asks him to type `live <build hash>` at a terminal. `--bandwidth-test` uses Twitch's test mode (the channel never shows it): use it for the first real test. Keys are read from the Keychain at start, are never printed, and ffmpeg's output is redacted.
+- **The key relay** (`modules/broadcast/relay.ts`): ffmpeg never holds a key. It publishes to `rtmp://127.0.0.1:<port>/app/<stand-in>`, a stand-in of the key's length; the relay, inside the runner, takes that one connection, swaps the stand-in for the key in the RTMP publish commands and carries the stream on over TLS. `ps` shows only the stand-in.
+- **Loopback only:** the stream's browser gets no proxy and no name lookups except loopback (`LOOPBACK_ONLY` in config.ts): headless Brave otherwise reaches its own servers.
+- **Privacy check before every go-live:** `bun station-virtual/privacy-check.ts` (`--quick`, `--static`). It rehearses the live path into a fake RTMP server on this Mac with a made-up key, tours every theme, lockup, owner command and look, reads a frame a second with macOS Vision, scans with Umbra, and records every argv and connection. Report: `data/broadcast/privacy/<time>/report.md`.
+
+**What a stream costs**, measured on a 10-core Apple silicon Mac with 32 GB (6 Dec 2026):
+
+| | 1 stream | 2 streams |
+| --- | --- | --- |
+| CPU per stream (browser and ffmpeg; 100% is one core) | 44% | 41% |
+| Memory per stream | 1.0 GB | 0.85 GB |
+| GPU, whole machine (idle about 16%) | 36% average | 45 to 58% average (two runs) |
+
+The page renders at 60 fps. In test runs the video is copied (H.264 from the page), at the recorder's own rate of about 7-8 Mb/s. The GPU fills first, at roughly 4 streams.
+
+**Live encode.** Live always re-encodes with the Mac's hardware encoder (h264_videotoolbox), so each stream keeps under its platform's limits: Twitch 5800k video plus 160k audio (5.96 Mb/s, under its 6000 kbps cap), YouTube 6000k plus 160k, constant bitrate, 2 s keyframes, 1080p at 30 fps. `plan` shows the encode for each stream; `test --encode` writes that same encode to the file, so the bitrate can be checked without going live.
+
+**Picture check.** The page reports each look's picture (mean luma and spread of the Holo layer) every 2 s; the Command center card warns when the Holo layer stays near black. `scan` steps one headless page through every look on air and lists the ones that draw next to nothing (`data/broadcast/virtual-scan.json`).
+
+## Radio stations and standby
+
+- `bun station-virtual/radio.ts void-token [--seconds N] [--list] [--live]`: a songs-only station (no browser), your cleared songs only, AAC 128k HLS into `data/broadcast/radio/void-token/`; `--live` also uploads to R2 behind the go-live phrase.
+- `tools/station-standby.sh print|install|uninstall`: the always-on login item. It runs ozo's server in station mode (no window) and the stream manager, idle, with crash back-off and logs rotated under `~/Library/Logs/ozo-station`. It never goes live.
+
+## The stream manager and the Streams page
+
+`bun station-virtual/run.ts serve` runs the stream manager on `127.0.0.1:5849` (loopback only). It holds each stream's
+headless browser and ffmpeg, so streams keep going when the dev server restarts. The Streams page
+(`#/command/streams`, dev server and station only) drives it through ozo's `/api/streams` routes, and its
+"Start the manager" button starts it the same way. The manager refuses any request carrying an Origin header, so
+browsers never reach it directly.
+
+Per stream, the page has:
+- a thumbnail: the page sends a 480×270 JPEG every 3 s over its ingest socket;
+- pickers for theme, lockup, look, genre and mood, and a switch per overlay piece, which apply live and are saved to `~/.config/ozo/virtual.json`
+  (a page that reloads is sent them again);
+- start, stop and restart for a test (always a local file);
+- health: fps, bitrate against the 6000 kbps cap, audio, the picture check, CPU, memory and the Mac's GPU;
+- the last log lines, and owner commands for that stream alone (the chat parser, applied on that page only);
+- add, duplicate and remove.
+
+**Go live is gated** (`core/gate.ts`):
+1. Ask for a challenge. It holds the exact frame it is tied to (shown in the dialog) and the build hash.
+2. The owner types `live <hash>` himself within two minutes.
+
+A new build, a stale frame, a used or wrong challenge, or a file-only stream all refuse. Restarting a live stream brings
+it back as a test.
+
+**Layout:**
+- `core/` has no app imports (node and bun only; a test checks this). It holds the Stream run, the Manager and its HTTP
+  API, the gate, the list edits and the types.
+- `ozo.ts` is ozo's adapter: the broadcast page, the ffmpeg encode with platform caps, Keychain keys, the picture floor
+  and the stream list file.
+
+**Tailnet:** off by default. `"streams": { "tailnet": true }` in `~/.config/ozo/station.json` lets the routes answer on
+this Mac's tailnet name or address as well. The page shows the link, read from `tailscale status --json` when asked;
+it is never written down.
+
+**Load:** each stream is a full browser plus an encoder (about 45% of a core, about 0.9 GB, and GPU share). Keep test
+runs short and few on a busy Mac.

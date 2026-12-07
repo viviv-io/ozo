@@ -1,0 +1,10 @@
+/* dusud · binaural's pop and the shared beat controls. Dark only, theme tokens. */
+.bin-pop, .dil-pop { display: grid; gap: 10px; min-width: 260px; max-width: 340px; }
+.bin-row, .dil-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bin-dim, .dil-dim { margin: 0; color: var(--ink-dim); font-size: 12px; line-height: 1.4; }
+.bin-msg, .dil-msg { margin: 0; color: var(--warn, var(--ink)); font-size: 12px; }
+.bin-h { margin: 6px 0 0; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-dim); }
+.bin-beats { display: grid; gap: 8px; }
+.bin-strip, .dil-strip { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-dim); white-space: nowrap; }
+.bin-tab { display: grid; gap: 10px; padding-top: 8px; }
+.bin-pop .orbit-view, .bin-tab > canvas { justify-self: center; }

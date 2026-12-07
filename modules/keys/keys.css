@@ -1,0 +1,95 @@
+/* Keys: the piano, MIDI in, live chord and key, and the progression strip. Uses maia-ui's tokens. */
+.keys { position: relative; max-width: 1180px; }
+.keys-standalone { padding: 28px 34px 60px; box-sizing: border-box; margin: 0 auto; }
+.keys-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.keys-top h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+.keys-line { margin: 6px 0 0; color: var(--ink-dim); max-width: 680px; }
+.keys-badge { font: 11px var(--mono, ui-monospace, monospace); padding: 3px 8px; border-radius: 99px; border: 1px solid var(--hairline); color: var(--ink-dim); white-space: nowrap; }
+.keys-row { display: grid; grid-template-columns: 1.1fr 1fr 1.3fr; gap: 14px; margin-top: 18px; }
+@media (max-width: 900px) { .keys-row { grid-template-columns: 1fr; } }
+.keys-card { background: var(--glass); backdrop-filter: var(--blur-glass); border: 1px solid var(--hairline-soft, var(--hairline)); border-radius: 16px; padding: 14px 18px; }
+.keys-card h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+.keys-card h3 { margin: 14px 0 6px; font-size: 12.5px; font-weight: 500; }
+.keys-dim { color: var(--ink-dim); }
+.keys-small { font-size: 12px; }
+.keys-warn { color: #f0c27a; }
+.keys-btn { padding: 7px 14px; border-radius: 99px; border: 0; background: var(--ink-solid, #eee); color: var(--ink-on-solid, #111); font: inherit; font-weight: 600; cursor: pointer; }
+.keys-btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--hairline); font-weight: 500; padding: 5px 12px; }
+.keys-btn:disabled { opacity: .45; cursor: default; }
+.keys-link { background: none; border: 0; padding: 0; color: var(--ink-dim); text-decoration: underline; font: inherit; cursor: pointer; }
+.keys-devices { list-style: none; margin: 0 0 8px; padding: 0; font-size: 13px; }
+.keys-devices li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.keys-devices li.gone { opacity: .5; }
+.keys-light { width: 8px; height: 8px; border-radius: 50%; background: var(--hairline); flex: none; transition: background .15s; }
+.keys-light.on { background: #7cf0b4; box-shadow: 0 0 8px #7cf0b4; }
+.keys-chord { font-size: 40px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.1; min-height: 44px; }
+.keys-notes { margin-top: 8px; font: 12.5px var(--mono, ui-monospace, monospace); color: var(--ink-dim); }
+.keys-detected { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.keys-meter { height: 4px; border-radius: 4px; background: var(--hairline); margin: 8px 0 10px; overflow: hidden; }
+.keys-meter i { display: block; height: 100%; background: var(--ink-dim); transition: width .3s; }
+.keys-keyset { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.keys select, .keys input.keys-roman { background: var(--glass-strong, var(--glass)); color: var(--ink); border: 1px solid var(--hairline); border-radius: 8px; padding: 4px 8px; font: inherit; font-size: 13px; }
+/* Touch: 16 px, so iOS doesn't zoom the page when a menu or the numerals field takes focus; 44 px tall. */
+@media (pointer: coarse) { .keys select, .keys input.keys-roman { font-size: 16px; min-height: 44px; } }
+.keys-check { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--ink-dim); }
+.keys-vol { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--ink-dim); }
+.keys-vol input { width: 110px; }
+
+/* The piano: dark keys, nothing white on screen (matches the Instruments page). */
+.kp { position: relative; height: 150px; margin-top: 18px; user-select: none; touch-action: none; border-radius: 0 0 10px 10px; overflow: hidden; }
+.kp-key { position: absolute; top: 0; box-sizing: border-box; cursor: pointer; }
+.kp-key.white { height: 100%; background: #2b2b33; border: 1px solid #15151a; border-radius: 0 0 6px 6px; z-index: 1; }
+.kp-key.black { height: 62%; background: #0b0b0e; border: 1px solid #000; border-radius: 0 0 4px 4px; z-index: 2; }
+.kp-key.white.in-scale { background: #34405c; }
+.kp-key.black.in-scale { background: #222c45; }
+.kp-key.tonic::after { content: ''; position: absolute; left: 50%; bottom: 10px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #6a7fd0; }
+.kp-key.black.tonic::after { bottom: 7px; background: #9fb3ff; }
+.kp-key.focus { box-shadow: inset 0 -6px 0 #c49bff; }
+.kp-key.held.white { background: #3d6f8f; }
+.kp-key.held.black { background: #2f7fb8; }
+.kp-c { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font: 10px var(--mono, ui-monospace, monospace); color: var(--ink-faint, #8a8794); pointer-events: none; }
+.kp-key.tonic .kp-c { bottom: 22px; }
+.keys-pianobar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; font-size: 12.5px; }
+
+/* The progression strip */
+.keys-prog { margin-top: 18px; }
+.keys-progtop { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+.keys-progtop h2 { margin: 0 8px 0 0; }
+.keys-progtop h2 small { font-weight: 400; margin-left: 4px; }
+.keys-roman { min-width: 180px; }
+.keys-strip { display: flex; gap: 10px; flex-wrap: wrap; }
+.keys-chordcard { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 110px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--hairline); background: transparent; color: var(--ink); font: inherit; cursor: pointer; text-align: left; transition: border-color .15s, box-shadow .15s; }
+.keys-chordcard b { font-size: 20px; font-weight: 600; }
+.keys-chordcard.small { min-width: 64px; padding: 6px 10px; }
+.keys-chordcard.small b { font-size: 15px; }
+.keys-chordcard.focus { border-color: #c49bff; }
+.keys-chordcard.match { border-color: #7cf0b4; box-shadow: 0 0 0 1px #7cf0b4, 0 0 14px rgba(124, 240, 180, .35); }
+.keys-chordcard.borrowed .keys-roman-label::after { content: ' ·borrowed'; color: #f0c27a; }
+.keys-roman-label { font: 11px var(--mono, ui-monospace, monospace); color: var(--ink-dim); }
+@media (prefers-reduced-motion: reduce) { .keys-light, .keys-meter i, .keys-chordcard { transition: none; } }
+
+/* Progressions: library, player, mix and MIDI files */
+.keys-progs { margin-top: 18px; }
+.kp-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+.kp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.kp-chips button, .kp-seg button { padding: 4px 10px; border-radius: 99px; border: 1px solid var(--hairline); background: transparent; color: var(--ink-dim); font: inherit; font-size: 12.5px; cursor: pointer; }
+.kp-chips button.on, .kp-seg button.on { color: var(--ink); border-color: #c49bff; background: rgba(196, 155, 255, .12); }
+.kp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; max-height: 260px; overflow: auto; padding: 2px; }
+.kp-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--hairline); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.kp-item b { font-size: 13.5px; font-weight: 600; }
+.kp-item.on { border-color: #c49bff; box-shadow: 0 0 0 1px #c49bff; }
+.kp-player { margin-top: 14px; border-top: 1px solid var(--hairline); padding-top: 12px; display: grid; gap: 10px; }
+.kp-now { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; justify-content: space-between; }
+.kp-feel { margin: 4px 0 0; max-width: 520px; font-size: 13px; }
+.kp-controls, .kp-mix, .kp-files { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.kp-seg { display: inline-flex; gap: 4px; align-items: center; font-size: 12.5px; margin-right: 8px; }
+.kp-seg > span { margin-right: 2px; }
+.kp-file { padding: 4px 10px; border-radius: 8px; border: 1px dashed var(--hairline); color: var(--ink); text-decoration: none; font-size: 12.5px; cursor: grab; }
+.kp-file.all { border-style: solid; }
+.kp-file:hover { border-color: #c49bff; }
+@media (prefers-reduced-motion: reduce) { .kp-item, .kp-file { transition: none; } }
+/* The chosen engine's icon beside the Sound picker (src/brand/engine-icons). */
+.keys-engine-icon { margin-right: -4px; }
+
+/* Full screen (maia-ui FullscreenStage): the keys fill the stage. */
+.fs-stage .kp { height: 100%; margin-top: 0; border-radius: 12px; }

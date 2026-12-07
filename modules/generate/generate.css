@@ -1,0 +1,37 @@
+/* Generate: Holo full-bleed behind, the credit ticker and a now-bar on glass. Uses maia-ui's tokens. */
+.gen { position: relative; min-height: calc(100vh - 120px); }
+.gen-holo { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; display: block; }
+.gen-standalone { min-height: 100vh; padding: 28px 34px 110px; box-sizing: border-box; }
+.gen-standalone .gen-holo { z-index: 0; }
+.gen-standalone > :not(.gen-holo):not(.gen-nowbar) { position: relative; z-index: 1; }
+.gen-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; max-width: 980px; }
+.gen-top h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+.gen-line { margin: 6px 0 0; color: var(--ink-dim); max-width: 640px; }
+.gen-badge { font: 11px var(--mono, ui-monospace, monospace); padding: 3px 8px; border-radius: 99px; border: 1px solid var(--hairline); color: var(--ink-dim); }
+.gen-card, .gen-ticker { background: var(--glass); backdrop-filter: var(--blur-glass); border: 1px solid var(--hairline-soft); border-radius: 16px; padding: 14px 18px; margin-top: 18px; max-width: 760px; }
+.gen-error { color: #ffb3b3; }
+.gen-dim { color: var(--ink-faint, var(--ink-dim)); }
+.gen-ticker h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.gen-ticker h2 small { font-weight: 400; color: var(--ink-dim); margin-left: 6px; }
+.gen-ticker ul { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow-y: auto; }
+.gen-ticker li { font-size: 12.5px; padding: 3px 0; color: var(--ink-dim); display: flex; gap: 8px; align-items: baseline; }
+.gen-ticker li.fresh { color: var(--ink); animation: gen-in .6s ease-out; }
+.gen-role { font: 10.5px var(--mono, ui-monospace, monospace); text-transform: uppercase; color: var(--ink-faint, var(--ink-dim)); min-width: 40px; }
+@keyframes gen-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.gen-nowbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 6; display: flex; align-items: center; gap: 14px; padding: 8px 16px 8px 8px; border-radius: 99px; background: var(--glass-strong, var(--glass)); backdrop-filter: var(--blur-glass); border: 1px solid var(--hairline); font-size: 13px; white-space: nowrap; }
+.gen-play { min-width: 64px; padding: 7px 14px; border-radius: 99px; border: 0; background: var(--ink-solid, #eee); color: var(--ink-on-solid, #111); font: inherit; font-weight: 600; cursor: pointer; }
+.gen-play:disabled { opacity: .45; cursor: default; }
+.gen-energy { display: flex; align-items: center; gap: 8px; color: var(--ink-dim); }
+.gen-energy input { width: 150px; }
+.gen-stat b { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .gen-ticker li.fresh { animation: none; } }
+.gen-steer { background: var(--glass); backdrop-filter: var(--blur-glass); border: 1px solid var(--hairline-soft); border-radius: 16px; padding: 14px 18px; margin-top: 14px; max-width: 760px; }
+.gen-steer h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+.gen-steer h2 small { font-weight: 400; color: var(--ink-dim); margin-left: 6px; }
+.gen-moods { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.gen-mood { padding: 5px 11px; border-radius: 99px; border: 1px solid var(--hairline); background: rgba(255,255,255,.04); color: var(--ink-dim); font: inherit; font-size: 12.5px; cursor: pointer; }
+.gen-mood:hover:not(:disabled) { color: var(--ink); border-color: var(--hairline-hover, var(--hairline)); }
+.gen-mood.on { color: var(--ink); border-color: var(--live, var(--ink)); }
+.gen-dial { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-dim); text-transform: capitalize; padding: 2px 0; }
+.gen-dial input { width: 100%; }
+.gen-ticker ul { max-height: 30vh; }

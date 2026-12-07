@@ -1,0 +1,4 @@
+{
+  "about": "Where ozo fm's broadcast stations (/live/<id>) read their HLS: <base>/<id>/index.m3u8. '/hls' is this origin (the dev server serves FM_HLS_DIR there). For Nova's stream, set base to the R2 bucket's public address ending in /live (no keys here: the page only reads). An outside host is added to the page's CSP and to check-dist's allowed hosts by the build.",
+  "base": "/hls"
+}

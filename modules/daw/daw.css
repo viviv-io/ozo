@@ -1,0 +1,82 @@
+/* senes (code name daw): the focused view. Dark only. Three looks on data-look (glass = default, console, ecto); every
+   control is maia-ui's, skinned here through its variables. Motion: none of its own beyond maia-ui's (Reduce Motion
+   handled there and by the page's redraw rate). */
+.daw {
+  --daw-bg: rgba(6, 7, 10, var(--panel-opacity, 0.8)); /* follows maia-ui's Panel opacity comfort setting */
+  --daw-panel: var(--glass-strong);
+  --daw-blur: var(--blur-sheet);
+  --daw-accent: var(--live);
+  --daw-radius: 14px;
+  position: fixed; inset: 0; z-index: 15;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  color: var(--ink);
+  background: var(--daw-bg);
+  backdrop-filter: var(--daw-blur);
+  outline: none;
+}
+.daw-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--daw-panel);
+}
+.daw-title { display: grid; line-height: 1.1; min-width: 96px; }
+.daw-title strong { font-size: 18px; letter-spacing: 0.02em; }
+.daw-title span { font-size: var(--text-xs); color: var(--ink-dim); }
+.daw-transport { display: flex; align-items: center; gap: 12px; }
+.daw-transport .number-field, .daw-transport label { max-width: 150px; }
+.daw-pos { font-family: var(--mono); font-size: 15px; min-width: 76px; color: var(--daw-accent); font-variant-numeric: tabular-nums; }
+.daw-recdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-faint); margin-right: 4px; vertical-align: middle; }
+.daw-rec[aria-pressed="true"] { border-color: var(--error); }
+.daw-rec[aria-pressed="true"] .daw-recdot { background: var(--error); }
+.daw-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.daw-tools kbd { font-family: var(--mono); font-size: 10px; color: var(--ink-faint); margin-left: 4px; }
+.daw-main { min-height: 0; overflow: auto; padding: 18px; }
+.daw-session { display: grid; gap: 18px; justify-content: start; }
+.daw-mix { display: grid; grid-template-columns: 112px repeat(4, 168px); gap: 4px; } /* columns set inline per song */
+.daw-mix > :first-child { grid-column: 2; }
+.daw-arrangement { display: grid; gap: 12px; }
+.daw-arrbar { display: flex; align-items: center; gap: 10px; }
+.daw-zoom { width: 260px; }
+.daw-foot { display: flex; justify-content: space-between; gap: 12px; padding: 8px 18px; font-size: var(--text-xs); color: var(--ink-faint); border-top: 1px solid var(--hairline-soft); }
+
+/* Look: console — flat near-black, tight hairlines, mono numbers, square-ish corners */
+.daw[data-look="console"] {
+  --daw-bg: #050506; --daw-panel: #0b0b0d; --daw-blur: none; --daw-accent: var(--warn);
+}
+.daw[data-look="console"] .clip-slot, .daw[data-look="console"] .sg-scene, .daw[data-look="console"] .sg-stop,
+.daw[data-look="console"] .sg-stopall, .daw[data-look="console"] .track-header, .daw[data-look="console"] .cl-clip { border-radius: 3px; }
+.daw[data-look="console"] .clip-slot { font-family: var(--mono); }
+.daw[data-look="console"] .session-grid, .daw[data-look="console"] .sg-row { gap: 1px; }
+.daw[data-look="console"] .clip-lanes { border-radius: 3px; background: #08080a; }
+.daw[data-look="console"] .cl-playhead { background: var(--warn); }
+
+/* Look: ecto — viviv's ecto blue for the transport, playhead and brace; playing clips glow in their own colour */
+.daw[data-look="ecto"] { --daw-accent: var(--viviv-ecto, #7cf3ff); --daw-bg: rgba(3, 8, 12, var(--panel-opacity, 0.8)); }
+.daw[data-look="ecto"] .clip-slot[data-state="playing"], .daw[data-look="ecto"] .clip-slot[data-state="stopping"] {
+  box-shadow: 0 0 18px -4px var(--slot), inset 0 0 0 1px var(--slot);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--slot) 40%, var(--field)), color-mix(in srgb, var(--slot) 16%, var(--field)));
+}
+.daw[data-look="ecto"] .cl-playhead { background: var(--daw-accent); box-shadow: 0 0 10px var(--daw-accent); }
+.daw[data-look="ecto"] .cl-loop { background: color-mix(in srgb, var(--daw-accent) 12%, transparent); border-color: var(--daw-accent); }
+.daw[data-look="ecto"] .sg-scene[data-state="playing"] { border-color: var(--daw-accent); background: color-mix(in srgb, var(--daw-accent) 14%, var(--field)); }
+
+html[data-motion="reduce"] .daw[data-look="ecto"] .cl-playhead { box-shadow: none; }
+@media (max-width: 900px) { .daw-tools { margin-left: 0; } }
+.daw[data-embedded] { position: absolute; }
+
+/* Split, panes and the detail area */
+.daw-layout { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.daw-main:has(> .split-pane), .daw-main:has(> .daw-pane) { display: grid; }
+.daw-pane { min-width: 0; min-height: 0; height: 100%; overflow: auto; padding: 2px; border-radius: var(--daw-radius); outline: none; }
+.daw-pane[data-focus] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--daw-accent) 55%, transparent); }
+.daw-pane:focus-visible { box-shadow: inset 0 0 0 2px var(--info); }
+.daw .split-pane-a > .daw-pane, .daw .split-pane-b > .daw-pane { padding: 8px; }
+.daw-detail { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; padding: 12px 8px; border-top: 1px solid var(--hairline-soft); height: 100%; }
+.daw-device { display: grid; gap: 12px; align-content: start; }
+.daw-clipview { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+.daw-cliphead { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-dim); }
+.daw-cliphead strong { color: var(--ink); font-size: 13px; }
+.daw-hint, .daw-wait { color: var(--ink-dim); font-size: var(--text-sm); }
+.daw-wait { place-self: center; grid-row: 1 / -1; }
+.daw[data-look="console"] .daw-pane { border-radius: 3px; }

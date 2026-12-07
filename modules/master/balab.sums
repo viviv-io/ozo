@@ -1,0 +1,6 @@
+# balab-1.0.0: edit the original in ozo (modules/master) and run its sync; never edit a copy
+9d83684137b34d0c30211a9f55c82c4865b78964ceb31602f9881af723ff8542  balab.ts
+6c6aa43fb01aafcf12af89aaf3ce5790893f5f23866274803d8b934b8466b537  balab.worklet.js
+f87a326c7bf3a73bda54e9b8fefb6d95c8e6a6e5fb2b34ae26d73ab0f2b277c1  balab.worklet.d.ts
+2e91b13d7524ae7c42c5181b2598a5e922247ec6af57dc1fb777fcc0f3e0e836  balab.test.ts
+8341116e2166e1aed95e5d96248fabe81fdfd4870a00d9325f1e3b140b8f27e0  README.md

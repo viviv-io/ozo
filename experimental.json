@@ -1,0 +1,37 @@
+{
+  "about": "New experimental pieces behind ozo's Experimental switch (maia-ui). Any surface may read this list (the starfield's attention events, the HUD). 'seen' turns true once the owner has opened the piece (the page also keeps that per device).",
+  "items": [
+    {
+      "id": "folof",
+      "name": "folof shaders",
+      "where": "#/folof",
+      "note": "Noise library, feed graph and 22 audio-reactive looks, with dockable controls",
+      "added_at": "2026-12-06T18:40:00Z",
+      "seen": false
+    },
+    {
+      "id": "folof-sacred",
+      "name": "Sacred geometry scenes",
+      "where": "#/folof, Presets",
+      "note": "Flower of Life, Metatron, Sri Yantra, Platonic solids, tesseract and KIFS in thin film, chrome and glass",
+      "added_at": "2026-12-06T19:30:00Z",
+      "seen": false
+    },
+    {
+      "id": "folof-holo",
+      "name": "folof looks in Holo",
+      "where": "#/holo, Background",
+      "note": "Preview any folof preset as a background, reacting to what ozo plays",
+      "added_at": "2026-12-06T19:40:00Z",
+      "seen": true
+    },
+    {
+      "id": "folof-renders",
+      "name": "Canvas loops and music videos",
+      "where": "Tools/ozo/modules/folof/render",
+      "note": "Offline, frame-exact renders: Spotify Canvas, 16:9 video, square and 4:5, into Staging/Visuals",
+      "added_at": "2026-12-06T19:30:00Z",
+      "seen": false
+    }
+  ]
+}

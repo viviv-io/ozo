@@ -1,0 +1,7 @@
+/* Push 2 panel (inside maia-ui's Dialog). Dark only, theme tokens. */
+.push2-panel { display: grid; gap: 10px; font-size: 13px; color: var(--ink); }
+.push2-line { margin: 0; }
+.push2-note { margin: 0; color: var(--ink-dim); }
+.push2-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.push2-help-head { margin: 4px 0 0; font-weight: 600; }
+.push2-help ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; color: var(--ink-dim); }

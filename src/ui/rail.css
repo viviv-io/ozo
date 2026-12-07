@@ -1,0 +1,37 @@
+/* The rail made controllable (src/ui/RailNav.tsx): its width from --rail-w (set on <html> by RailEdge, saved per
+   machine), the edge handle, folding headings, pin buttons and the Pinned group. Loaded after app.css. */
+.shell { grid-template-columns: var(--rail-w, 216px) minmax(0, 1fr) 0; }
+.shell.with-console { grid-template-columns: var(--rail-w, 216px) minmax(0, 1fr) 360px; }
+html[data-rail-drag] .shell { transition: none; }
+html[data-rail-drag], html[data-rail-drag] * { cursor: col-resize !important; user-select: none; }
+@media (max-width: 700px) { .shell, .shell.with-console { grid-template-columns: minmax(0, 1fr) 0 0; } .shell > .rail-edge { display: none; } }
+
+/* the edge handle sits over the rail's right border, full height */
+.shell > .rail-edge { position: absolute; top: 0; bottom: 0; left: calc(var(--rail-w, 216px) - 5px); z-index: 3; }
+
+/* rows: the link and, beside it, the pin that shows on hover */
+.rail-row { position: relative; }
+.rail-row .rail-item { padding-right: 28px; }
+.rail-row .rail-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-row .pin-button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+.rail-row .rail-item .soon { flex: none; }
+.rail-row:hover .rail-item .soon, .rail-row:focus-within .rail-item .soon { visibility: hidden; }
+.rail-group .fold-group-head { padding: 6px 10px 4px; }
+.rail-pinned .reorder-item { cursor: grab; }
+.rail-pinned .reorder-item[data-dragging] { cursor: grabbing; }
+
+/* icons only: glyphs in a column, no headings or labels; the page names come as tooltips */
+html[data-rail="icons"] .rail { padding-left: 6px; padding-right: 6px; }
+html[data-rail="icons"] .rail-scroll > .scroll-view { padding: 0 6px; }
+html[data-rail="icons"] .rail-item { justify-content: center; padding: 8px 0; }
+html[data-rail="icons"] .rail-row .rail-item { padding-right: 0; }
+html[data-rail="icons"] .rail-label, html[data-rail="icons"] .rail-item .soon { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html[data-rail="icons"] .rail-group { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--hairline-soft); }
+html[data-rail="icons"] .brand-row .mode-badge { display: none; }
+html[data-rail="icons"] .brand-row { padding-bottom: 8px; }
+html[data-rail="icons"] .rail-foot > * { max-width: 100%; overflow: hidden; }
+html[data-rail="icons"] .rail-foot .rail-chip { justify-content: center; padding-left: 0; padding-right: 0; font-size: 0; }
+html[data-rail="icons"] .rail-foot .rail-chip > :is(svg, .dot, .glyph) { font-size: 12px; }
+html[data-rail="icons"] .rail-foot .rail-chip kbd { display: none; }
+/* chips with only a word (punup, Radio, kekek, lopol) keep its first letters, clipped */
+html[data-rail="icons"] .rail-foot .rail-chip:not(:has(svg, .dot)) { font-size: 11px; justify-content: flex-start; padding-left: 8px; white-space: nowrap; text-overflow: clip; }

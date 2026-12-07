@@ -1,0 +1,19 @@
+/* starfield's frame (StationApp.tsx). Dark from the first frame (command.html sets the ground too). */
+html, body { background: #05050a; }
+.st-shell { min-height: 100vh; display: flex; flex-direction: column; }
+.st-head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: var(--space-5); flex-wrap: wrap; padding: max(var(--space-3), env(safe-area-inset-top)) max(var(--space-6), env(safe-area-inset-right)) var(--space-3) max(var(--space-6), env(safe-area-inset-left)); background: var(--glass-strong); backdrop-filter: var(--blur-glass); border-bottom: 1px solid var(--hairline-soft); }
+.st-brand { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--ink); text-decoration: none; font-weight: 600; letter-spacing: .01em; white-space: nowrap; }
+.st-brand img { display: block; }
+.st-tabs { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+.st-main { flex: 1; padding: var(--space-5) max(var(--space-6), env(safe-area-inset-right)) var(--space-7) max(var(--space-6), env(safe-area-inset-left)); }
+.st-loading { padding: var(--space-6); }
+.st-runs { position: fixed; right: var(--space-5); bottom: var(--space-5); width: min(560px, calc(100vw - 2 * var(--space-5))); max-height: 50vh; overflow: auto; z-index: 20; }
+.st-runs-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
+@media (max-width: 720px) {
+  .st-head { gap: var(--space-3); padding-left: max(var(--space-4), env(safe-area-inset-left)); padding-right: max(var(--space-4), env(safe-area-inset-right)); }
+  .st-tabs { order: 3; flex-basis: 100%; }
+  .st-main { padding: var(--space-3) max(var(--space-3), env(safe-area-inset-right)) var(--space-6) max(var(--space-3), env(safe-area-inset-left)); }
+}
+/* The viviv spectrum on the brand's ground. */
+.st-brand span { background: linear-gradient(90deg, #7cf3ff, #a99bff 35%, #ff8fd6 65%, #ffd59a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.st-shell.in-app .st-main { padding-top: var(--space-3); }

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "name": "starfield classic",
+  "mode": "gravity",
+  "speed": 0.5,
+  "intensity": 0.9,
+  "hue": 0.2,
+  "movement": 1,
+  "ripple": 0.7,
+  "comets": 0.5,
+  "haze": 0.7,
+  "bodies": 2,
+  "gravity": 1,
+  "mergeRate": 1,
+  "emission": 0.6,
+  "quasars": 0.4,
+  "ground": "#05050a",
+  "maxFps": 30,
+  "maxScale": 1.5,
+  "pixelBudget": 1300000
+}

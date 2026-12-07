@@ -1,0 +1,8 @@
+/* The Command center's Site PIN card. Layout only; the controls are maia-ui's. */
+.sp-card { margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px; }
+.sp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sp-line { margin: 2px 0 0; font-size: 13px; }
+.sp-pin { min-width: 5ch; padding: 4px 12px; border-radius: 10px; border: 1px solid var(--hairline, rgba(255,255,255,.12));
+  font: 600 18px/1.2 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .3em; text-align: center; }
+.sp-pushes { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+.sp-err { margin: 0; font-size: 13px; color: var(--danger, #ff8a8a); }

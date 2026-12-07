@@ -1,0 +1,5 @@
+/* The top rail's place on the page: sticky at the top of the scrolling main area, above the page. The look is maia-ui's
+   ContextRail; the glow is the starfield ecto from the design pass. */
+.top-rail { position: sticky; top: 0; z-index: 6; display: flex; justify-content: center; margin: calc(var(--space-6) * -1 + 8px) 0 var(--space-3); padding-top: 0; pointer-events: none; --context-rail-glow: #7cf3ff; }
+.top-rail > .context-rail { pointer-events: auto; top: 8px; margin-bottom: 0; }
+@media (max-width: 700px) { .top-rail { margin-top: -8px; } }

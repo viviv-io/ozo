@@ -1,0 +1,5 @@
+/* The Mixer page's bus views (BusViews.tsx). Layout only; the controls are maia-ui's. */
+.bus-console { display: flex; gap: var(--space-2); overflow-x: auto; padding-bottom: var(--space-2); align-items: flex-start; }
+.bus-inserts { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.bus-inserts .select, .channel-strip [data-slot="output"] select { max-width: 92px; }
+.bus-readouts { gap: var(--space-4); flex-wrap: wrap; font-size: var(--text-xs); color: var(--ink-dim); margin: var(--space-2) 0 var(--space-3); }

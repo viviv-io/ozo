@@ -1,0 +1,16 @@
+.DS_Store
+node_modules/
+dist/
+*.tsbuildinfo
+src-tauri/target/
+src-tauri/gen/
+data/
+__pycache__/
+vendor-src/
+.wrangler/
+*.log
+*.pid
+settings.local.json
+out/
+cache/
+.env

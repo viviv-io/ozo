@@ -1,0 +1,17 @@
+/* Broadcast (#/broadcast): its own mode. The output canvas fills the window (fitted, 16:9, black bars) and nothing
+   of ozo's chrome shows; the controls live on the dashboard (#/command/broadcast). */
+body.bc-on .shell, body.bc-on .nowbar, body.bc-on .holo-canvas { display: none !important; }
+body.bc-on { background: #000; overflow: hidden; }
+.bc-stage { position: fixed; inset: 0; z-index: 2147483000; background: #000; display: grid; place-items: center; cursor: none; }
+.bc-stage canvas { width: 100vw; height: 100vh; object-fit: contain; display: block; }
+.bc-start { position: fixed; inset: 0; z-index: 2147483001; display: grid; place-items: center; cursor: pointer; background: rgba(0,0,0,.55); color: #e8eef8; font: 500 15px/1.5 system-ui, sans-serif; text-align: center; }
+.bc-start b { display: block; font-size: 20px; margin-bottom: 6px; }
+.bc-start small { display: block; opacity: .7; margin-top: 10px; max-width: 46ch; }
+/* "Hear it here": a small switch in the window's corner, quiet until hovered. It is page chrome, never in the picture. */
+.bc-hear { position: fixed; right: 14px; bottom: 12px; z-index: 2147483002; max-width: 300px; padding: 4px 10px; border-radius: 12px; background: rgba(6, 8, 14, .7); opacity: .35; transition: opacity .2s; cursor: default; }
+.bc-hear:hover, .bc-hear:focus-within { opacity: 1; }
+
+/* the stream's output device, beside "Hear it here" (outside the picture) */
+.bc-hear .bc-out { display: grid; gap: 6px; margin-top: 8px; max-width: 320px; }
+.bc-hear .bc-out small { font-size: 12px; opacity: 0.8; }
+.bc-hear .bc-warn { color: var(--warn, #ffd59a); }

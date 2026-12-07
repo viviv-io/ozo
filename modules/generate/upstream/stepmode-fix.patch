@@ -1,0 +1,119 @@
+From: viviv-io <viviv-io@users.noreply.github.com>
+Subject: [PATCH] flow: stepMode can no longer hang the scheduler on a mode off the ladder
+
+stepMode returned MODE_LADDER[-1] (undefined) when a mode was off the ladder, and planModulation('fixed') then looped forever
+inside the scheduler. Off-ladder modes now jump straight to the target, and the fixed walk is capped at one step per rung
+with a final jump under a dip. New test: every pair of modes (plus two off-ladder stand-ins) in every style.
+Found while forking src/flow into ozo's Generate (fork of c73002e). Apply with: git apply stepmode-fix.patch
+
+---
+--- a/src/flow/scales.ts
++++ b/src/flow/scales.ts
+@@ -33,13 +33,16 @@
+ /** Modes from bright to dark; neighbours differ by one note. */
+ export const MODE_LADDER: readonly ModeName[] = ['lydian', 'major', 'mixolydian', 'dorian', 'minor', 'phrygian'];
+ 
+-/** Move one rung along the ladder toward `target`; pentatonic modes jump directly. */
++/**
++ * Move one rung along the ladder toward `target`. A mode off the ladder (the
++ * pentatonics, or any mode added later) jumps straight to the target, so a
++ * walk always ends: it never returns undefined and never steps away.
++ */
+ export function stepMode(current: ModeName, target: ModeName): ModeName {
+   if (current === target) return target;
+-  if (current === 'pentatonic' || current === 'minorPentatonic') return target;
+-  if (target === 'pentatonic' || target === 'minorPentatonic') return target;
+   const from = MODE_LADDER.indexOf(current);
+   const to = MODE_LADDER.indexOf(target);
++  if (from < 0 || to < 0) return target;
+   return MODE_LADDER[from + Math.sign(to - from)];
+ }
+ 
+--- a/src/flow/harmony.ts
++++ b/src/flow/harmony.ts
+@@ -246,11 +246,13 @@
+     case 'fixed': {
+       const out: ModStep[] = [];
+       let k = start;
+-      while (k.mode !== target.mode) {
++      // At most one step per rung; whatever is left lands as one jump under a dip (belt and braces for new modes).
++      for (let guard = 0; k.mode !== target.mode && guard <= MODE_LADDER.length; guard += 1) {
+         const n = { tonic: k.tonic, mode: stepMode(k.mode, target.mode) };
+         out.push(step(k, n, false));
+         k = n;
+       }
++      if (k.mode !== target.mode) out.push(step(k, target, true));
+       return out;
+     }
+     case 'drift': {
+--- /dev/null
++++ b/src/flow/stepmode.test.ts
+@@ -0,0 +1,68 @@
++// The stepMode fix (fork change, see FORK.md): a mode off the ladder can never make a key walk loop forever.
++import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
++import { planModulation } from './harmony';
++import { MODES, MODE_LADDER, stepMode } from './scales';
++import type { ModeName, ModStyle } from './types';
++
++const REAL = Object.keys(MODES) as ModeName[];
++// Modes a later phase may add (harmonic and melodic minor) are off the ladder; stand-ins test the same path.
++const OFF = ['harmonicMinor', 'melodicMinor'] as unknown as ModeName[];
++const ALL = [...REAL, ...OFF];
++const STYLES: ModStyle[] = ['fixed', 'drift', 'functional', 'mediant', 'interchange'];
++
++beforeAll(() => {
++  (MODES as Record<string, number[]>).harmonicMinor = [0, 2, 3, 5, 7, 8, 11];
++  (MODES as Record<string, number[]>).melodicMinor = [0, 2, 3, 5, 7, 9, 11];
++});
++afterAll(() => {
++  delete (MODES as Record<string, number[]>).harmonicMinor;
++  delete (MODES as Record<string, number[]>).melodicMinor;
++});
++
++describe('stepMode', () => {
++  test('every pair of modes reaches its target in at most one step per rung', () => {
++    for (const from of ALL) {
++      for (const to of ALL) {
++        let m = from;
++        let n = 0;
++        while (m !== to) {
++          const next = stepMode(m, to);
++          expect(typeof next).toBe('string');
++          expect(ALL).toContain(next);
++          m = next;
++          n += 1;
++          expect(n).toBeLessThanOrEqual(MODE_LADDER.length);
++        }
++      }
++    }
++  });
++
++  test('ladder neighbours still walk one rung at a time', () => {
++    expect(stepMode('lydian', 'phrygian')).toBe('major');
++    expect(stepMode('phrygian', 'lydian')).toBe('minor');
++    expect(stepMode('minor', 'harmonicMinor' as ModeName)).toBe('harmonicMinor');
++    expect(stepMode('harmonicMinor' as ModeName, 'dorian')).toBe('dorian');
++  });
++});
++
++describe('planModulation ends for every mode pair and style', () => {
++  test('fixed, drift, functional, mediant and interchange plans are finite and land on the target', () => {
++    for (const style of STYLES) {
++      for (const a of ALL) {
++        for (const b of ALL) {
++          for (const tonic of [0, 11]) {
++            const from = { tonic: 11, mode: a };
++            const to = { tonic, mode: b };
++            const plan = planModulation(style, from, to);
++            expect(plan.length).toBeLessThan(40);
++            if (plan.length) {
++              const end = plan[plan.length - 1].key;
++              expect(end.mode).toBe(b);
++              if (style !== 'fixed') expect(end.tonic).toBe(tonic);
++            }
++          }
++        }
++      }
++    }
++  });
++});
