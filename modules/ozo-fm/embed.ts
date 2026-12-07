@@ -6,6 +6,7 @@ import { FmRadio } from './engine';
 import { PlaylistPlayer, SHIPPED_PLAYLISTS } from './playlists';
 import { StationDriver, nowLine, stationSchedule } from './stations';
 import type { Balab } from '../master/balab';
+import type { HeadroomMode } from './headroom';
 
 export interface Now { genre: string; blend: string; key: string; bpm: number; bar: number; layers: string }
 
@@ -31,6 +32,9 @@ export interface Player {
   stationNow(): string | null;
   /** The master (balab): its meter() gives loudness and true peak. */
   readonly balab: Balab | null;
+  /** The scheduler's headroom (how far ahead it writes notes; headroom.ts): set the listener's mode, read what it is doing. */
+  setHeadroom(mode: HeadroomMode): void;
+  headroom(): { mode: HeadroomMode; ahead: number; level: number; steps: number; late: number; behind: number };
 }
 
 export interface StartOptions {
@@ -94,6 +98,8 @@ export async function start(ctx: AudioContext, out: AudioNode, o: StartOptions =
     playStation,
     stationNow: () => (station ? nowLine(station.position()) : null),
     balab: radio.audio().balab,
+    setHeadroom: (m) => radio.setHeadroomMode(m),
+    headroom: () => { const h = radio.headroom; return { mode: h.mode, ahead: h.ahead, level: h.level, steps: h.steps, late: h.late, behind: radio.stats().behind }; },
     setVolume: (v) => radio.setVolume(v),
     onNow: (cb) => { subs.add(cb); cb(now()); return () => subs.delete(cb); },
     analyser: radio.output!,
