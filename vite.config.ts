@@ -36,7 +36,7 @@ export default FLAVOUR === 'fm' ? defineConfig(fmConfig()) : FLAVOUR === 'studio
   define: { ...FLAGS, __OZO_DEV__: String(command === 'serve') },
   resolve: { dedupe: ['react', 'react-dom'], alias: [{ find: /^holo-arsenal$/, replacement: resolve(ARSENAL, 'src/index.ts') }, { find: /^theory$/, replacement: resolve(THEORY, 'src/index.ts') }, { find: /^@quasar\/push-mapper$/, replacement: resolve(PUSH_MAPPER, 'src/index.ts') }] },
   clearScreen: false,
-  build: { outDir: `dist/${STATION ? 'station' : FLAVOUR}`, emptyOutDir: true, rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), lab: resolve(import.meta.dirname, 'holo-lab.html'), generate: resolve(import.meta.dirname, 'modules/generate/demo.html'), create: resolve(import.meta.dirname, 'modules/create/demo.html'), keys: resolve(import.meta.dirname, 'modules/keys/demo.html') } } },
+  build: { outDir: `dist/${STATION ? 'station' : FLAVOUR}`, emptyOutDir: true, rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), lab: resolve(import.meta.dirname, 'holo-lab.html'), generate: resolve(import.meta.dirname, 'modules/generate/demo.html'), create: resolve(import.meta.dirname, 'modules/create/demo.html'), keys: resolve(import.meta.dirname, 'modules/keys/demo.html'), folofOverlay: resolve(import.meta.dirname, 'folof-overlay.html') } } },
   server: {
     host: '127.0.0.1', port: 5847, strictPort: true,
     allowedHosts: ['.ts.net'], // your phone over `tailscale serve` (tailnet only; still bound to 127.0.0.1; HMR rides the same https port)

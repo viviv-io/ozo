@@ -1,13 +1,14 @@
 #!/usr/bin/env bun
 // folof offline renders: a song in, a frame-exact video out, drawn by one headless Brave and encoded by ffmpeg.
 //
-//   bun render.ts <song> --format canvas|video|square|vertical [--preset sacred-flower-bloom] [--midi song.mid]
+//   bun render.ts <song> --format canvas|video|square|vertical|portrait|story [--preset sacred-flower-bloom] [--midi song.mid]
 //                 [--als song.als] [--start 0] [--seconds N] [--bars N] [--fps 30] [--4k] [--strength 1] [--out dir]
 //
 // canvas   Spotify Canvas: 608x1080 (9:16), a whole number of bars between 3 and 8 s, no audio, a seamless loop
 //          (an extra half second is drawn and crossfaded into the start), with a loop check printed at the end.
 // video    music video: 1920x1080 (3840x2160 with --4k), the whole song (or --seconds), audio muxed; sections morph the form.
 // square   social cut 1080x1080, audio muxed.   vertical  social cut 1080x1350 (4:5), audio muxed.
+// portrait 1080x1440 (3:4), audio muxed.        story     1080x1920 (9:16, a story or a short), audio muxed.
 //
 // Writes to <project>/Staging/Visuals/<date>/<song - format - preset>/ with a PROVENANCE.md beside it. Prints each step.
 import { spawn, spawnSync } from 'bun';
@@ -21,8 +22,8 @@ const PY = '/opt/homebrew/bin/python3.11';
 const SCRATCH = process.env.FOLOF_SCRATCH ?? '/private/tmp/folof-render';
 const step = (m: string) => console.log(`▸ ${m}`);
 
-type Format = 'canvas' | 'video' | 'square' | 'vertical';
-const SIZES: Record<Format, [number, number]> = { canvas: [608, 1080], video: [1920, 1080], square: [1080, 1080], vertical: [1080, 1350] };
+type Format = 'canvas' | 'video' | 'square' | 'vertical' | 'portrait' | 'story';
+const SIZES: Record<Format, [number, number]> = { canvas: [608, 1080], video: [1920, 1080], square: [1080, 1080], vertical: [1080, 1350], portrait: [1080, 1440], story: [1080, 1920] };
 
 function args() {
   const a = process.argv.slice(2);
@@ -34,7 +35,7 @@ function args() {
     else if (k.startsWith('--')) o[k.slice(2)] = a[++i]!;
     else pos.push(k);
   }
-  if (!pos[0] || !o.format) { console.log(readFileSync(import.meta.path, 'utf8').split('\n').slice(1, 13).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); process.exit(1); }
+  if (!pos[0] || !o.format) { console.log(readFileSync(import.meta.path, 'utf8').split('\n').slice(1, 14).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); process.exit(1); }
   return { song: resolve(pos[0]), ...o } as { song: string; format: Format; preset?: string; midi?: string; als?: string; start?: string; seconds?: string; bars?: string; fps?: string; '4k'?: boolean; strength?: string; out?: string };
 }
 

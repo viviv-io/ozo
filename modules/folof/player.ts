@@ -16,6 +16,34 @@ export interface PlayerOptions extends RunnerOptions, FeedOptions {
   clock?: () => number;
   /** Called after each frame with the signals (meters, readouts). */
   onFrame?: (sig: SignalFrame) => void;
+  /** Step the render size down when frames run slow, and back up when there is room (default on). */
+  autoQuality?: boolean;
+}
+
+/** Automatic quality: a slow-frame watcher that steps the runner's render scale down (to a floor) and back up.
+ *  Pure, so the tests can drive it with made-up frame times. */
+export class QualityGovernor {
+  private avg = 1 / 60;
+  private slow = 0;
+  private fast = 0;
+  private sinceUp = Infinity;
+  /** Set once a step back up ran slow again: the scale then stays where it is. */
+  held = false;
+  constructor(readonly base: number, readonly floor = 0.2, readonly target = 1 / 55) {}
+  /** Feed one frame's gap in seconds; returns the scale to use (the same as before unless it steps). */
+  step(dt: number, scale: number): number {
+    if (dt <= 0 || dt > 0.25) return scale; // a hidden tab or a hitch, not a trend
+    this.avg += (dt - this.avg) * 0.08;
+    this.sinceUp += dt;
+    if (this.avg > this.target && dt > this.target) { this.slow += dt; this.fast = 0; } else if (dt <= this.target) { this.fast += dt; this.slow = 0; }
+    if (this.slow > 0.75 && scale > this.floor) {
+      this.slow = 0; this.avg = this.target; // judge the new size on its own frames
+      if (this.sinceUp < 3) this.held = true;
+      return Math.max(this.floor, +(scale * 0.8).toFixed(3));
+    }
+    if (!this.held && this.fast > 8 && scale < this.base) { this.fast = 0; this.sinceUp = 0; return Math.min(this.base, +(scale * 1.12).toFixed(3)); }
+    return scale;
+  }
 }
 
 export class FolofPlayer {
@@ -29,11 +57,13 @@ export class FolofPlayer {
   private held = false;
   private offComfort: () => void;
   private running = false;
+  private governor: QualityGovernor | null;
 
   constructor(readonly canvas: HTMLCanvasElement, private opts: PlayerOptions) {
     this.runner = new FolofRunner(canvas, opts);
     this.runner.setGraph(opts.graph);
     this.strength = opts.strength ?? 0.7;
+    this.governor = opts.autoQuality === false ? null : new QualityGovernor(this.runner.scale);
     this.feed = new SignalFeed(opts.source ?? null, { transport: opts.transport, comfort: () => { const s = comfortState(); return { reduceMotion: s.reduceMotion, noFlashing: s.noFlashing }; } });
     this.offComfort = subscribeComfort(() => { this.held = false; this.fit(); });
     this.fit();
@@ -42,6 +72,8 @@ export class FolofPlayer {
   setGraph(g: Graph): void { this.runner.setGraph(g); this.held = false; }
   /** The picture's own time (seconds; slowed under Reduce Motion). Morphs run on it. */
   get time(): number { return this.t; }
+  /** The render scale now (after any automatic step-down), as a fraction of the base. */
+  get quality(): number { return this.governor ? this.runner.scale / this.governor.base : 1; }
   /** The clock signals and events run on (an AudioContext's currentTime once sound plays). */
   setClock(f: (() => number) | undefined): void { this.opts.clock = f; }
   setSource(s: AudioSource | null): void { this.feed.source?.dispose?.(); this.feed.source = s; }
@@ -66,6 +98,7 @@ export class FolofPlayer {
     if (s.calm && this.held) return; // Calm visuals: one frame drawn, then held
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 1 / 60;
     this.last = now;
+    if (this.governor && !s.performance) this.runner.scale = this.governor.step(dt, this.runner.scale);
     this.t += dt * (s.reduceMotion ? 0.25 : 1);
     this.fit();
     const clock = this.opts.clock ? this.opts.clock() : now / 1000;

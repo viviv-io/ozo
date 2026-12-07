@@ -8,6 +8,7 @@ import { noiseGlsl } from './glsl/noise';
 import { inputsOf, renderOrder, type Graph, type GraphNode } from './graph';
 import { onFolofEvent } from './events';
 import { nodeDef, type NodeDef } from './nodes';
+import { captionLines, fillCaption } from './caption';
 import { applyMap, mapValue, smoothTo, type SignalFrame } from './signals';
 
 interface Target { fb: WebGLFramebuffer; tex: WebGLTexture }
@@ -23,6 +24,8 @@ export interface RunnerOptions {
   pixelBudget?: number;
   /** Keep the drawing buffer for capture (offline renders). */
   preserve?: boolean;
+  /** See-through: the canvas keeps the output's alpha (a stream overlay over other video). Default opaque. */
+  transparent?: boolean;
   onError?: (nodeId: string, message: string) => void;
 }
 
@@ -55,13 +58,14 @@ export class FolofRunner {
   scale: number;
 
   constructor(readonly canvas: HTMLCanvasElement | OffscreenCanvas, private opts: RunnerOptions = {}) {
-    const gl = canvas.getContext('webgl2', { premultipliedAlpha: false, antialias: false, preserveDrawingBuffer: !!opts.preserve, alpha: false }) as WebGL2RenderingContext | null;
+    const gl = canvas.getContext('webgl2', { premultipliedAlpha: false, antialias: false, preserveDrawingBuffer: !!opts.preserve, alpha: !!opts.transparent }) as WebGL2RenderingContext | null;
     if (!gl) throw new Error('WebGL2 is not available here.');
     this.gl = gl;
     this.half = !!gl.getExtension('EXT_color_buffer_float');
     this.scale = opts.scale ?? 0.5;
     this.copy = this.compile('__copy', `#version 300 es
-precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; void main() { o = vec4(texture(uTex, vUv).rgb, 1.0); }`)!;
+precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform float uAlpha;
+void main() { vec4 c = texture(uTex, vUv); float a = mix(1.0, clamp(c.a, 0.0, 1.0), uAlpha); o = vec4(c.rgb, a); }`)!;
     this.black = this.dataTex(1, 1, new Uint8Array([0, 0, 0, 255]), true);
     this.specTex = this.dataTex(32, 1, this.specBytes, false);
     this.waveTex = this.dataTex(256, 1, this.waveBytes, false);
@@ -166,6 +170,8 @@ precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; void mai
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.useProgram(this.copy.p);
+    gl.uniform1f(this.loc(this.copy, 'uAlpha'), this.opts.transparent ? 1 : 0);
+    if (this.opts.transparent) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
     this.bindTex(this.copy, 'uTex', 0, last?.tex ?? this.black);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -249,13 +255,14 @@ precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; void mai
   }
 
   private textSource(st: NodeState, n: GraphNode) {
-    const text = n.text ?? 'ozo', key = `${text}|${n.font ?? 'sans'}|${this.w}x${this.h}`;
+    const raw = n.text ?? 'ozo', text = n.font === 'caption' ? fillCaption(raw) : raw, key = `${text}|${n.font ?? 'sans'}|${this.w}x${this.h}`;
     if (st.textKey === key || typeof document === 'undefined') return;
     const c = (st.textCanvas ??= document.createElement('canvas'));
     c.width = Math.max(64, this.w); c.height = Math.max(32, this.h);
     const g = c.getContext('2d')!;
     g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
     if (n.font === 'serif') titleCard(g, c.width, c.height, text);
+    else if (n.font === 'caption') captionCard(g, c.width, c.height, text);
     else {
       const size = Math.min(c.height * 0.32, (c.width * 1.6) / Math.max(3, text.length));
       g.font = `800 ${size}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
@@ -358,6 +365,31 @@ void main() {
 }
 
 function hash(s: string): string { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+
+/** ozo's own type (maia-ui's --font stack): captions use it. */
+export const CAPTION_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Inter", system-ui, sans-serif';
+/** A caption on black (the caption node keys it by brightness): a small title, then a big line and a sub line, centred.
+ *  Sizes follow the short side, so 3:4, 16:9 and 9:16 all read the same. */
+export function captionCard(g: CanvasRenderingContext2D, w: number, h: number, text: string): void {
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+  const [title, big, sub] = captionLines(text);
+  const m = Math.min(w, h);
+  const rows: [string, number, string, number][] = [[title, m * 0.034, '500', 0.04], [big, m * 0.085, '600', 0], [sub, m * 0.075, '600', 0]];
+  const used = rows.filter((r) => r[0]);
+  const total = used.reduce((a, r, i) => a + r[1] * (i === 0 ? 1 : 1.18), 0) + (title && (big || sub) ? m * 0.02 : 0);
+  let y = h / 2 - total / 2;
+  g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#fff';
+  for (const [line, size, weight, track] of rows) {
+    if (!line) continue;
+    g.font = `${weight} ${size}px ${CAPTION_FONT}`;
+    if ('letterSpacing' in g) (g as unknown as { letterSpacing: string }).letterSpacing = `${(size * track).toFixed(1)}px`;
+    const fit = Math.min(1, (w * 0.88) / Math.max(1, g.measureText(line).width));
+    if (fit < 1) g.font = `${weight} ${size * fit}px ${CAPTION_FONT}`;
+    g.fillText(line, w / 2, y);
+    y += size * fit * 1.18 + (line === title ? m * 0.02 : 0);
+  }
+  if ('letterSpacing' in g) (g as unknown as { letterSpacing: string }).letterSpacing = '0px';
+}
 
 /** A silent-era title card on a dark ground: a double rule frame, corner diamonds and centred lines in a period serif
  *  (the first line large, the rest smaller). Warm ivory ink, never a white ground. */
