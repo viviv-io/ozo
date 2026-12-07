@@ -31,6 +31,10 @@ export interface VirtualStream {
   /** The overlay pieces this stream hides, a comma list (modules/broadcast/overlayPick.ts; null: every piece shows).
    *  Picked on the Streams page before a launch (the owner, 7 Dec 2026), saved per stream, passed to the page as ?hide=. */
   hide?: string | null;
+  /** A folof preset as the stream's picture (null: Holo), passed to the page as ?folof=. It follows folof's control
+   *  channel (POST /api/folof/command) unless folofControl is false. */
+  folof?: string | null;
+  folofControl?: boolean;
 }
 export interface VirtualConfig {
   /** Where ozo serves the broadcast page (loopback). */
@@ -71,7 +75,10 @@ export function parseConfig(raw: unknown): { config: VirtualConfig; problems: st
     const radio = typeof s.radio === 'string' && /^[a-z0-9-]{1,32}$/.test(s.radio) ? s.radio : null;
     if (typeof s.radio === 'string' && s.radio && !radio) problems.push(`stream ${id}: radio must be a station slug (a-z, 0-9, -)`);
     const hide = typeof s.hide === 'string' ? hideParam(s.hide.split(',')) : Array.isArray(s.hide) ? hideParam(s.hide.map(String)) : null;
-    seen.add(id); streams.push({ id, dest, key, url, theme, lockup, genre, look, mood, ...(radio ? { radio } : {}), ...(hide ? { hide } : {}) });
+    const folof = typeof s.folof === 'string' && /^[a-z0-9-]{1,48}$/.test(s.folof) ? s.folof : null;
+    if (typeof s.folof === 'string' && s.folof && !folof) problems.push(`stream ${id}: folof must be a folof preset id`);
+    const folofControl = s.folofControl === false ? false : undefined;
+    seen.add(id); streams.push({ id, dest, key, url, theme, lockup, genre, look, mood, ...(radio ? { radio } : {}), ...(hide ? { hide } : {}), ...(folof ? { folof } : {}), ...(folofControl === false ? { folofControl } : {}) });
   }
   return { config: { ozo, browser, streams }, problems };
 }
@@ -101,6 +108,8 @@ export function savedStream(s: VirtualStream): Record<string, unknown> {
   if (s.mood) o.mood = s.mood;
   if (s.radio) o.radio = s.radio;
   if (s.hide) o.hide = s.hide;
+  if (s.folof) o.folof = s.folof;
+  if (s.folofControl === false) o.folofControl = false;
   return o;
 }
 
@@ -120,6 +129,8 @@ export function pageUrl(cfg: VirtualConfig, s: VirtualStream, port: number, extr
   if (s.look) q.set('look', s.look);
   if (s.mood) q.set('mood', s.mood);
   if (s.hide) q.set('hide', s.hide);
+  if (s.folof) q.set('folof', s.folof);
+  if (s.folof && s.folofControl === false) q.set('control', '0');
   for (const [k, v] of Object.entries(extra)) q.set(k, v);
   return `${cfg.ozo}/#/broadcast?${q}`;
 }

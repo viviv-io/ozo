@@ -56,6 +56,21 @@ Shell presets (`voxel-shell`, "Hacker shell") carry a director (`director.ts`). 
 - **Meld, not cut:** `preset <id>` dissolves the old picture into the new one over 2.5 s (`setGraph(g, meld)` in the runner). A shell preset keeps the running shell's history. Two lines in one frame both land: a new morph keeps the targets of one still running, and list params (shape, palette, finish) snap instead of passing through the options in between.
 - **Reduce Motion:** a rave is held and the script stops typing. Typed lines still run.
 
+## On the broadcast station
+
+A stream can show a folof preset as its picture (`station.ts`, loaded by the broadcast engine only when asked):
+
+- **Asking for it:**
+  - `#/broadcast?folof=voxel-shell` on the main station;
+  - `"folof": "voxel-shell"` on a stream in `~/.config/ozo/virtual.json`;
+  - the folof picker on a stream's card on the Streams page (`#/command/streams`), which applies while the stream runs.
+- **Drawing:** the layer draws into the 1920×1080 output canvas in the station's own frame, so the capture never stops. An opaque preset replaces Holo (Holo stops drawing, and the on-screen look credit becomes the folof preset, which is ours). A see-through preset (one with a node at Ground = See-through, such as `voxel-overlay`) lies over Holo, and Holo's look credit stays.
+- **Meld, never cut:** turning the layer on or off fades it over 2.5 s. `preset <id>` melds between presets, from any source: the shell, a curl, the starfield dashboard or the Streams picker.
+- **Steering:** the layer follows the control channel unless the stream sets `"folofControl": false` (`&control=0`). A curl to `/api/folof/command` reaches it on the next frame.
+- **Silent:** the layer adds no sound. It reads the station's own mix for its audio reaction.
+- **Reduce Motion:** the station's page follows the OS setting like every folof player: still frame, script held.
+- **Reports:** the page reports `folof` (preset, how far faded in, see-through). The picture check reads the folof layer while it covers the frame.
+
 ## Making a series shader (learned from Chrome voxels)
 
 1. **One node, plain name.** It defines `vec4 node(vec2 uv, vec2 p)` and registers with `registerNodes()`. Shape, palette and finish are list params, so the shell can switch them by name.

@@ -2,7 +2,9 @@
 //  - audio: two decks crossfading through the Space layers into a safety limiter, then a MediaStreamAudioDestination
 //    (what is captured), meters (peak, RMS, L/R correlation) and an optional monitor to the speakers;
 //  - picture: Holo (holo-arsenal Stage + Sequencer over the station's look pool) on its own WebGL canvas, drawn with the
-//    overlays into one 1920×1080 canvas every frame; that canvas is what is captured;
+//    overlays into one 1920×1080 canvas every frame; that canvas is what is captured. A stream may ask for a folof
+//    preset instead (?folof=<id>, modules/folof/station.ts): it fades in over Holo (or lies over it, when see-through),
+//    melds between presets and follows folof's control channel, all in the same frame loop;
 //  - capture: MediaRecorder over canvas.captureStream(30) + the audio, chunks over a WebSocket to the station server,
 //    restarted whenever the server asks (a new ffmpeg needs a new stream header);
 //  - reports to the server every 2 s, a small JPEG of the output every 3 s (the dashboard's clean-feed preview), and a
@@ -15,7 +17,8 @@ import type { LookRow } from '../../../modules/broadcast/looks';
 import type { NextSlot, PageReport } from '../../../modules/broadcast/types';
 import { bugAlpha, Bursts, drawOverlay, H, NO_OWNER, W, type OverlayState, type OwnerVisuals } from './overlay';
 import { OwnerFx, TAPE_WORKLET, type GenLike, type VoicesApi } from './ownerfx';
-import { ingestUrl, parseVirtual, seedFor, virtualSet, type VirtualOpts } from './virtual';
+import { ingestUrl, parseFolof, parseVirtual, seedFor, virtualSet, type VirtualOpts } from './virtual';
+import type { StationFolof } from '../../../modules/folof/station';
 import { applyHide } from '../../../modules/broadcast/overlayPick';
 import { parseOwner } from '../../../modules/broadcast/chat/owner';
 import { pickStreamOut, STREAM_OUT_KEY, type ScreenState, type StreamOut, type StreamOutPick } from '../../../modules/broadcast/layout';
@@ -45,6 +48,8 @@ export class BroadcastEngine {
   private holoHost: HTMLDivElement;
   private holoCanvas: HTMLCanvasElement;
   private stage: Stage | null = null;
+  /** The folof layer, when the stream asked for one (loaded on demand). */
+  private folof: StationFolof | null = null;
   private seq: Sequencer | null = null;
   readonly ctx: AudioContext;
   private master: GainNode; private monitor: GainNode; private dest: MediaStreamAudioDestinationNode;
@@ -170,6 +175,8 @@ export class BroadcastEngine {
       navigator.mediaDevices?.addEventListener?.('devicechange', () => void this.findStreamOut());
     }
     this.startHolo();
+    const fo = this.virtual ? { folof: this.virtual.folof, folofControl: this.virtual.folofControl } : parseFolof(new URLSearchParams(location.hash.split('?')[1] ?? ''));
+    if (fo.folof) void this.setFolof(fo.folof, fo.folofControl).then((say) => this.event('folof', say));
     await this.refresh();
     void this.playNext(2);
     this.raf = requestAnimationFrame(this.loop);
@@ -210,6 +217,30 @@ export class BroadcastEngine {
       this.seq = new Sequencer(this.stage, () => list().filter((d) => this.onAirIds.has(d.id)), prefs, { advance: 'both', seconds: 75, bars: 32, meldBars: 4, shuffle: true, favouritesOnly: false, meldMode: null, seed: seedFor(this.virtual, Date.now()) });
       this.seq.onChange = (id) => { this.sceneAt = performance.now(); this.send({ type: 'look', id }); this.emit(); };
     } catch (e) { this.event('warn', `Holo did not start: ${(e as Error).message}`); }
+  }
+
+  /** Show a folof preset as the picture (null: fade back to Holo). An already showing layer melds to the new preset;
+   *  `control` (follow folof's channel) is set when the layer starts. Returns what happened, for the log. */
+  async setFolof(preset: string | null, control = true): Promise<string> {
+    const f = this.folof;
+    if (!preset) { if (f && !f.leaving) { f.hide(); return 'folof: fading back to Holo'; } return 'folof: off'; }
+    const m = await import('../../../modules/folof/station');
+    if (this.disposed) return 'folof: the page has gone';
+    if (!m.knownPreset(preset)) return `folof: no preset ${preset}`;
+    if (this.folof && !this.folof.gone) {
+      this.folof.show();
+      if (this.folof.preset !== preset) this.folof.ask({ preset });
+      return `folof ${preset}: melding`;
+    }
+    this.folof?.dispose(); this.folof = null;
+    try {
+      const n = new m.StationFolof({ preset, control }, this.analyser, { w: W, h: H });
+      // the log gets the command word only, never the rest of a line
+      n.onLine = (line, from) => this.event('folof', `${from}: ${line.split(/\s/)[0]}`);
+      n.onPreset = () => { this.sceneAt = performance.now(); this.emit(); };
+      this.folof = n; this.sceneAt = performance.now(); this.emit();
+      return `folof ${preset}: fading in${control ? ', following the control channel' : ''}`;
+    } catch (e) { return `folof did not start: ${(e as Error).message}`; }
   }
 
   // ---------- server state ----------
@@ -406,12 +437,18 @@ export class BroadcastEngine {
     const g = this.g;
     this.ownerView = this.owner.tick(now);
     if (this.ownerView.frozen && this.frozen) g.drawImage(this.frozen, 0, 0, W, H);
-    else if (this.stage) {
+    else if (this.stage || this.folof) {
       try {
-        this.stage.frame(now); this.seq?.tick(this.stage.bus.features, now); g.drawImage(this.holoCanvas, 0, 0, W, H);
+        const fo = this.folof;
+        if (fo) fo.frame(now, dt);
+        // Holo draws unless an opaque folof preset covers the whole frame (then the GPU runs one picture)
+        if (this.stage && !fo?.covers) { this.stage.frame(now); this.seq?.tick(this.stage.bus.features, now); g.drawImage(this.holoCanvas, 0, 0, W, H); }
+        else { g.fillStyle = '#05060a'; g.fillRect(0, 0, W, H); }
+        if (fo && fo.mix > 0) { g.globalAlpha = fo.mix; g.drawImage(fo.canvas, 0, 0, W, H); g.globalAlpha = 1; }
+        if (fo?.gone) { fo.dispose(); this.folof = null; this.emit(); }
         // !freeze holds this picture (the music keeps going); kept small, scaled back up
         if (this.ownerView.frozen) { const f = (this.frozen ??= Object.assign(document.createElement('canvas'), { width: W / 2, height: H / 2 })); f.getContext('2d')!.drawImage(this.out, 0, 0, W / 2, H / 2); }
-      } catch { g.fillStyle = '#05060a'; g.fillRect(0, 0, W, H); }
+      } catch { g.globalAlpha = 1; g.fillStyle = '#05060a'; g.fillRect(0, 0, W, H); }
     } else { g.fillStyle = '#05060a'; g.fillRect(0, 0, W, H); }
     if (!this.ownerView.frozen) this.frozen = null;
     const layout = this.layout();
@@ -431,7 +468,9 @@ export class BroadcastEngine {
     const m = this.meter, level = Math.max(0, Math.min(1, (m.rms + 48) / 42));
     return {
       now: d ? { title: d.slot.title, kind: d.slot.kind, progress } : null,
-      look: row ? { name: row.name, original: row.cls === 'original', credit: row.cls === 'original' ? null : row.credit } : id ? { name: getLook(id)?.name ?? id, original: false, credit: null } : null,
+      // an opaque folof preset over most of the frame is the look (ours); a see-through one keeps Holo's credit on screen
+      look: this.folof && this.folof.mix >= 0.5 && !this.folof.seeThrough ? { name: this.folof.name, original: true, credit: null }
+        : row ? { name: row.name, original: row.cls === 'original', credit: row.cls === 'original' ? null : row.credit } : id ? { name: getLook(id)?.name ?? id, original: false, credit: null } : null,
       poll: this.fx?.overlay?.poll ?? null,
       steering: this.fx?.overlay?.text ?? null,
       upNext: this.fx?.queue?.name ?? this.screen.upNext,
@@ -534,6 +573,7 @@ export class BroadcastEngine {
       now: d ? { title: d.slot.title, kind: d.slot.kind, endsIn: Math.max(0, this.remaining(d)), gainDb: d.slot.kind === 'song' ? d.slot.gainDb ?? 0 : 0 } : null,
       next: null,
       look: row ? { id: row.id, name: row.name, licence: row.licence } : null,
+      folof: this.folof ? { preset: this.folof.preset, name: this.folof.name, mix: Math.round(this.folof.mix * 100) / 100, seeThrough: this.folof.seeThrough } : null,
       picture: this.picture(),
       space: this.settings?.space ?? { on: false, amount: 0.5 },
       loadedAt: this.loadedAt, reloadAt: this.loadedAt + this.reloadHours * 3600_000,
@@ -553,7 +593,8 @@ export class BroadcastEngine {
         for (let i = 0; i < d.length; i += 4) { const y = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; s += y; s2 += y * y; }
         const mean = s / n; return [Math.round(mean * 10) / 10, Math.round(Math.sqrt(Math.max(0, s2 / n - mean * mean)) * 10) / 10];
       };
-      const [holoLuma, holoSpread] = this.stage ? stat(this.holoCanvas) : [0, 0];
+      // the picture layer: folof's when it covers the frame (Holo isn't drawing then), else Holo's
+      const [holoLuma, holoSpread] = this.folof?.covers ? stat(this.folof.canvas) : this.stage ? stat(this.holoCanvas) : [0, 0];
       const [outLuma, outSpread] = stat(this.out);
       return { holoLuma, holoSpread, outLuma, outSpread };
     } catch { return undefined; }
@@ -569,6 +610,7 @@ export class BroadcastEngine {
     const ch = virtualSet(v, raw), said: string[] = [];
     if ('theme' in ch || 'lockup' in ch) said.push(`theme ${v.theme ?? 'station'} · ${v.lockup ?? 'station'}`);
     if ('hide' in ch) said.push(v.hide.length ? `overlays hidden: ${v.hide.join(', ')}` : 'every overlay shows');
+    if ('folof' in ch) void this.setFolof(v.folof, v.folofControl).then((say) => this.event('set', say));
     if ('look' in ch && this.seq && this.stage) {
       if (v.look && this.onAirIds.has(v.look)) { this.seq.go(v.look, 'virtual', this.stage.bus.features); said.push(`look ${v.look}`); }
       else if (v.look) said.push(`look ${v.look} is not on air: keeping the rotation`);
@@ -616,6 +658,7 @@ export class BroadcastEngine {
     for (const d of this.decks) d.dispose(); this.decks = [];
     const gl = this.stage?.gl; this.stage?.dispose(); try { gl?.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* gone */ }
     this.holoHost.remove();
+    this.folof?.dispose(); this.folof = null;
     try { this.outEl.pause(); this.outEl.srcObject = null; } catch { /* gone */ }
     // Generate's dispose may already have closed the shared context: close it once, quietly
     if (this.ctx.state !== 'closed') this.ctx.close().catch(() => { /* already closed */ });

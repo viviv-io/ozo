@@ -1,16 +1,16 @@
 import { describe, expect, test } from 'bun:test';
-import { ingestUrl, parseVirtual, seedFor, virtualSet } from './virtual';
+import { ingestUrl, parseFolof, parseVirtual, seedFor, virtualSet } from './virtual';
 
 test('a virtual stream page reads its id, port and look from the address', () => {
   expect(parseVirtual('monitor=0')).toBeNull();
   expect(parseVirtual('virtual=ozo-d&ingest=80')).toBeNull(); // no privileged ports
   expect(parseVirtual('virtual=../x&ingest=40000')).toBeNull();
   const v = parseVirtual('virtual=ozo-d&ingest=40000&theme=f&lockup=l4&genre=dnb')!;
-  expect(v).toEqual({ id: 'ozo-d', port: 40000, theme: 'F', lockup: 'L4', genre: 'dnb', look: null, mood: null, scan: false, token: null, hide: [] });
+  expect(v).toEqual({ id: 'ozo-d', port: 40000, theme: 'F', lockup: 'L4', genre: 'dnb', look: null, mood: null, scan: false, token: null, hide: [], folof: null, folofControl: true });
   expect(parseVirtual('virtual=a&ingest=40000&look=tape-wake&scan=1')).toMatchObject({ look: 'tape-wake', scan: true });
   expect(parseVirtual('virtual=a&ingest=40000&look=../x')!.look).toBeNull();
   expect(seedFor(v, 5)).not.toBe(seedFor({ ...v, id: 'ozo-f' }, 5));
-  expect(parseVirtual('virtual=a&ingest=40000&theme=Z&lockup=L9&genre=polka')).toEqual({ id: 'a', port: 40000, theme: null, lockup: null, genre: null, look: null, mood: null, scan: false, token: null, hide: [] });
+  expect(parseVirtual('virtual=a&ingest=40000&theme=Z&lockup=L9&genre=polka')).toEqual({ id: 'a', port: 40000, theme: null, lockup: null, genre: null, look: null, mood: null, scan: false, token: null, hide: [], folof: null, folofControl: true });
   // chunks only ever go to loopback
   expect(ingestUrl(v, 'p1')).toBe('ws://127.0.0.1:40000/ingest?page=p1&stream=ozo-d');
 });
@@ -41,4 +41,18 @@ test('a stream hides the overlay pieces picked for it (?hide=), and a picker cha
   expect(virtualSet(v, { hide: 'nowPlaying' })).toEqual({ hide: ['nowPlaying'] });
   expect(v.hide).toEqual(['nowPlaying']);
   expect(virtualSet(v, { hide: null })).toEqual({ hide: [] });
+});
+
+test('a stream may show a folof preset (?folof=), following the control channel unless control=0', () => {
+  expect(parseFolof(new URLSearchParams('folof=voxel-shell'))).toEqual({ folof: 'voxel-shell', folofControl: true });
+  expect(parseFolof(new URLSearchParams('folof=voxel-shell&control=0'))).toEqual({ folof: 'voxel-shell', folofControl: false });
+  expect(parseFolof(new URLSearchParams('folof=../x')).folof).toBeNull();
+  expect(parseFolof(new URLSearchParams('')).folof).toBeNull();
+  const v = parseVirtual('virtual=a&ingest=40000&folof=voxel-chrome')!;
+  expect(v).toMatchObject({ folof: 'voxel-chrome', folofControl: true });
+  // the Streams page's picker: another preset melds, empty goes back to Holo, a bad id is ignored
+  expect(virtualSet(v, { folof: 'voxel-shell' })).toEqual({ folof: 'voxel-shell' });
+  expect(virtualSet(v, { folof: 'Bad Id' })).toEqual({});
+  expect(virtualSet(v, { folof: null })).toEqual({ folof: null });
+  expect(v.folof).toBeNull();
 });

@@ -90,6 +90,10 @@ The station catalog lives in `Broadcast/catalog.json` at the project root. That 
 
 **On screen:** only a song's title and "viviv". Never a path or a file name.
 
+## folof as the picture
+
+A stream can show a folof preset (the Chrome voxels city, the Hacker shell) instead of Holo, or over it, and be steered on air: `?folof=<preset>` on `#/broadcast`, `"folof"` on a virtual stream, or the folof picker on the Streams page. Every change fades or melds, never cuts. A line sent to `POST /api/folof/command` (from a chat session, the starfield dashboard or the folof page's shell) changes it on the next frame. Details: `modules/folof/README.md`, On the broadcast station.
+
 ## Looks
 
 Every Holo look carries a licence class:

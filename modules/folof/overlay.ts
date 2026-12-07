@@ -12,8 +12,7 @@ import { FolofPlayer } from './player';
 import { DEFAULT_PRESET, directorFor, presetById, presetGraph } from './presets';
 import type { AudioSource } from './feed';
 import type { Graph } from './graph';
-import { MELD_SECONDS, followControl, runLine } from './remote';
-import type { HostAsk } from './director';
+import { steerPlayer } from './remote';
 
 export interface OverlayOptions { preset: string; strength: number; words: string | null; opaque: boolean; control: boolean }
 
@@ -61,19 +60,6 @@ export async function mountOverlay(canvas: HTMLCanvasElement, search = location.
   let p: FolofPlayer;
   try { p = new FolofPlayer(canvas, { graph: overlayGraph(o), strength: o.strength, transparent: !o.opaque, transport, clock, source: live ? liveSource(() => live.read()) : null, director: directorFor(o.preset) }); } catch { return null; }
   p.start();
-  if (o.control) {
-    const ask = (a: HostAsk) => {
-      if (a.strength !== undefined) p.strength = a.strength;
-      if (a.preset && presetById(a.preset)) {
-        Object.assign(o, { preset: a.preset });
-        p.setGraph(overlayGraph(o), MELD_SECONDS);
-        const keep = p.director, next = directorFor(a.preset);
-        p.setDirector(next && keep ? keep : next);
-        if (p.director) p.director.onAsk = ask;
-      }
-    };
-    if (p.director) p.director.onAsk = ask;
-    followControl((line) => runLine(p, line, ask));
-  }
+  steerPlayer(p, (id) => (presetById(id) ? overlayGraph(Object.assign(o, { preset: id })) : null), { follow: o.control });
   return p;
 }

@@ -5,7 +5,9 @@
 // a few seconds, so a stream never cuts. See control.ts for the server half.
 import { parseCommand } from './commands';
 import type { HostAsk } from './director';
+import type { Graph } from './graph';
 import type { FolofPlayer } from './player';
+import { directorFor } from './presets';
 
 export interface ControlLine { id: number; at: number; line: string; from: string }
 
@@ -39,4 +41,34 @@ export async function sendControl(line: string, from = 'shell', base = ''): Prom
     const j = (await r.json()) as { ok?: boolean; listening?: number; error?: string };
     return { ok: !!j.ok, listening: j.listening, error: j.error };
   } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+export interface SteerOptions {
+  /** Follow the server's channel (default true). Off: only the director's own lines steer. */
+  follow?: boolean;
+  /** Where the server is (default this page's origin). */
+  base?: string;
+  /** Called once a preset change has started melding. */
+  onPreset?: (id: string) => void;
+  /** Called for every line the channel sends, after it ran. */
+  onLine?: (line: string, from: string) => void;
+}
+
+/** What a host does with a player's asks: strength at once; a preset by a meld into `graphFor(id)` (null: not a preset
+ *  this host can show, ignored), keeping a running shell's director (and its history) when the new preset has one.
+ *  Follows the channel unless told not to. Shared by the overlay page and the broadcast station. */
+export function steerPlayer(p: FolofPlayer, graphFor: (id: string) => Graph | null, o: SteerOptions = {}): { ask: (a: HostAsk) => void; stop: () => void } {
+  const ask = (a: HostAsk) => {
+    if (a.strength !== undefined) p.strength = Math.min(1, Math.max(0, a.strength));
+    if (!a.preset) return;
+    const g = graphFor(a.preset); if (!g) return;
+    p.setGraph(g, MELD_SECONDS);
+    const keep = p.director, next = directorFor(a.preset);
+    p.setDirector(next && keep ? keep : next);
+    if (p.director) p.director.onAsk = ask;
+    o.onPreset?.(a.preset);
+  };
+  if (p.director) p.director.onAsk = ask;
+  const stop = o.follow === false ? () => {} : followControl((line, from) => { runLine(p, line, ask); o.onLine?.(line, from); }, o.base);
+  return { ask, stop };
 }

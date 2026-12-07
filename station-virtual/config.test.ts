@@ -109,3 +109,18 @@ test('a stream keeps the overlay pieces it hides, saves them and passes them to 
   expect(pageUrl(parseConfig({}).config, all.spec!, 41000)).not.toContain('hide=');
   expect(validateStream({ id: 'k', dest: 'file', hide: ['viewers'] }).spec!.hide).toBe('viewers');
 });
+
+test('a stream may show a folof preset: saved, passed to its page, control=0 only when turned off', async () => {
+  const { validateStream, savedStream } = await import('./config');
+  const v = validateStream({ id: 'f', dest: 'file', folof: 'voxel-shell' });
+  expect(v.spec!.folof).toBe('voxel-shell');
+  expect(savedStream(v.spec!)).toMatchObject({ folof: 'voxel-shell' });
+  expect(savedStream(v.spec!)).not.toHaveProperty('folofControl');
+  const u = pageUrl(parseConfig({}).config, v.spec!, 41000);
+  expect(u).toContain('folof=voxel-shell'); expect(u).not.toContain('control=');
+  const deaf = validateStream({ id: 'g', dest: 'file', folof: 'voxel-chrome', folofControl: false });
+  expect(savedStream(deaf.spec!)).toMatchObject({ folof: 'voxel-chrome', folofControl: false });
+  expect(pageUrl(parseConfig({}).config, deaf.spec!, 41000)).toContain('control=0');
+  expect(validateStream({ id: 'h', dest: 'file', folof: '../x' }).problem).toContain('folof');
+  expect(pageUrl(parseConfig({}).config, validateStream({ id: 'i', dest: 'file' }).spec!, 41000)).not.toContain('folof=');
+});

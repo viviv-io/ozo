@@ -25,6 +25,17 @@ export interface VirtualOpts {
   token: string | null;
   /** Overlay pieces this stream hides (?hide=poll,bursts; picked on the Streams page). */
   hide: OverlayPiece[];
+  /** A folof preset as the picture (?folof=voxel-shell; null: Holo). Checked against folof's presets when it loads. */
+  folof: string | null;
+  /** The folof layer follows folof's control channel (default on; ?control=0 keeps it deaf). */
+  folofControl: boolean;
+}
+
+/** ?folof=<preset id>&control=0|1 from a broadcast page's query (the main station's too). The id is only shape-checked
+ *  here; the folof layer refuses one that isn't a preset. */
+export function parseFolof(q: URLSearchParams): { folof: string | null; folofControl: boolean } {
+  const f = q.get('folof');
+  return { folof: f && /^[a-z0-9-]{1,48}$/.test(f) ? f : null, folofControl: q.get('control') !== '0' };
 }
 
 /** From the hash's query (after "?"): null unless it names a virtual stream with a valid port. */
@@ -40,7 +51,7 @@ export function parseVirtual(query: string): VirtualOpts | null {
   const lk = q.get('look'); const look = lk && /^[a-z0-9-]{1,48}$/.test(lk) ? lk : null;
   const md = q.get('mood'); const mood = md && /^[a-z-]{1,24}$/.test(md) ? md : null;
   const tk = q.get('t'); const token = tk && /^[0-9a-f]{16,64}$/.test(tk) ? tk : null;
-  return { id, port, theme, lockup, genre, look, mood, scan: q.get('scan') === '1', token, hide: parseHide(q.get('hide')) };
+  return { id, port, theme, lockup, genre, look, mood, scan: q.get('scan') === '1', token, hide: parseHide(q.get('hide')), ...parseFolof(q) };
 }
 
 /** Where a virtual page sends its chunks: the runner's loopback port, never another host. */
@@ -56,14 +67,15 @@ export const dark = (luma: number | null, spread: number | null) => luma !== nul
 
 /** A change from the stream manager (the Streams page's pickers), checked and applied to the stream's options; returns
  *  only the fields that changed. Unknown themes, lockups and genres are ignored; null puts the station's back. */
-export function virtualSet(v: VirtualOpts, raw: Record<string, unknown>): Partial<Pick<VirtualOpts, 'theme' | 'lockup' | 'genre' | 'look' | 'mood' | 'hide'>> {
-  const ch: Partial<Pick<VirtualOpts, 'theme' | 'lockup' | 'genre' | 'look' | 'mood' | 'hide'>> = {};
+export function virtualSet(v: VirtualOpts, raw: Record<string, unknown>): Partial<Pick<VirtualOpts, 'theme' | 'lockup' | 'genre' | 'look' | 'mood' | 'hide' | 'folof'>> {
+  const ch: Partial<Pick<VirtualOpts, 'theme' | 'lockup' | 'genre' | 'look' | 'mood' | 'hide' | 'folof'>> = {};
   const str = (k: string) => (typeof raw[k] === 'string' && raw[k] ? String(raw[k]) : null);
   if ('theme' in raw) { const t = THEMES.find((x) => x.id === str('theme')?.toUpperCase())?.id ?? null; if (t || raw.theme === null) ch.theme = t; }
   if ('lockup' in raw) { const l = LOCKS.find((x) => x.id === str('lockup')?.toUpperCase())?.id ?? null; if (l || raw.lockup === null) ch.lockup = l; }
   if ('genre' in raw) { const g = str('genre'); const id = g ? findGenre(g)?.id ?? null : null; if (id || raw.genre === null) ch.genre = id; }
   if ('look' in raw) { const k = str('look'); if (!k || /^[a-z0-9-]{1,48}$/.test(k)) ch.look = k; }
   if ('mood' in raw) { const m = str('mood'); if (!m || /^[a-z-]{1,24}$/.test(m)) ch.mood = m; }
+  if ('folof' in raw) { const f = str('folof'); if (!f || /^[a-z0-9-]{1,48}$/.test(f)) ch.folof = f; }
   if ('hide' in raw) { const h = parseHide(typeof raw.hide === 'string' ? raw.hide : null); if (h.join(',') !== v.hide.join(',')) ch.hide = h; }
   for (const k of Object.keys(ch) as (keyof typeof ch)[]) if (v[k] === ch[k]) delete ch[k];
   Object.assign(v, ch);

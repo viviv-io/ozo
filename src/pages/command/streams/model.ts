@@ -3,7 +3,7 @@
 import type { StreamStatus } from '../../../../station-virtual/core/types';
 import { dark } from '../../broadcast/virtual';
 
-export interface Spec { id: string; dest: 'twitch' | 'youtube' | 'file'; key: string | null; url: string | null; theme: string; lockup: string; genre: string | null; look: string | null; mood: string | null; hide?: string | null }
+export interface Spec { id: string; dest: 'twitch' | 'youtube' | 'file'; key: string | null; url: string | null; theme: string; lockup: string; genre: string | null; look: string | null; mood: string | null; hide?: string | null; folof?: string | null }
 export interface Row { spec: Spec; status: StreamStatus | null; log: string[] }
 export interface Streams { manager: boolean; rows: Row[]; problems: string[]; gpu: number | null; build: string; dirty: number; ready: string | null }
 export interface Prepared { nonce: string; build: string; frameAt: number; frame: string; dest: string; phrase: string; expiresAt: number }
