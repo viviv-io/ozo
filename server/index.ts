@@ -106,6 +106,11 @@ if (cloudflareRoutes) MODULES.push(cloudflareRoutes.routes);
 // this Mac only, behind a confirm. A public server never imports it.
 const batonRoutes: typeof import('../modules/baton/routes') | null = DEV ? await import('../modules/baton/routes') : null;
 if (batonRoutes) MODULES.push(batonRoutes.routes);
+// Station source (#/command/station-source): which ozo checkout the station Mac's standby runs, and moving it (over ssh,
+// tools/station-source.sh). Dev server only. Reads: this Mac or its owner on the tailnet; prepare, switch, back and
+// restart: the page on this Mac only, behind a confirm. A public server never imports it.
+const stationSourceRoutes: typeof import('../modules/station-source/routes') | null = DEV ? await import('../modules/station-source/routes') : null;
+if (stationSourceRoutes) MODULES.push(stationSourceRoutes.routes);
 const stationRoutes: typeof import('../modules/station/routes') | null = DEV ? await import('../modules/station/routes') : null;
 if (stationRoutes) MODULES.push(stationRoutes.routes);
 // fetef (#/command/fetef and the overlay): its server index (sounds, captures, fm, loves, passes, servers) and docs search;
