@@ -4,8 +4,8 @@
 // only; dark only.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  Badge, CommandLine, CopyButton, DOCK_ACCENTS, DockDeck, DockWindow, Dropzone, Experimental, ExperimentalBadge, ExperimentalToggle, GlassCard, Meter, Note,
-  PillButton, PrimaryButton, SectionHeading, Segmented, Select, Slider, StatusPill, Tabs, TextArea, TextField, XYPad, useComfort, useDockDeck,
+  Badge, CommandLine, comfortState, CopyButton, DOCK_ACCENTS, DockDeck, DockWindow, Dropzone, Experimental, ExperimentalBadge, ExperimentalToggle, GlassCard, Meter, Note,
+  PillButton, PrimaryButton, SectionHeading, Segmented, Select, Slider, StatusPill, Tabs, TextArea, TextField, Toggle, XYPad, useComfort, useDockDeck,
 } from 'maia-ui';
 import { addNode, connect, disconnect, inputsOf, removeNode, renderOrder, type Graph, type GraphNode } from './graph';
 import { NOISE } from './glsl/noise';
@@ -18,6 +18,8 @@ import { followMotionBus } from './events';
 import { imageFromFile, pageCanvases, startCamera, startScreen, videoFromFile, type MediaHandle } from './media';
 import { captionLines } from './caption';
 import { MELD_SECONDS, followControl, runLine, sendControl } from './remote';
+import { DEFAULT_DRIFT, Drift, applyDrift, runDrift, type DriftPatch, type DriftSettings } from './drift';
+import { onFolofEvent } from './events';
 import type { HostAsk } from './director';
 import { SIGNALS, type Curve, type SignalFrame, type SignalId, type SignalMap } from './signals';
 import { mutateParams, randomParams, loadSnaps, saveSnaps, type Snapshot } from './snapshots';
@@ -87,10 +89,24 @@ function Folof() {
     } catch (e) { setError((e as Error).message); }
     // the control channel: lines sent from a chat session or the starfield dashboard run here too
     const offControl = followControl((line) => { if (player.current) runLine(player.current, line, (a) => askRef.current(a)); });
+    // the drift: the looks evolve on their own (off until switched on; settings kept on this Mac)
+    const offDrift = runDrift({
+      drift: drift.current,
+      current: () => presetRef.current,
+      go: (id, meld) => goRef.current(id, meld),
+      field: () => {
+        const f = graph.current.nodes.find((n) => n.kind === 'voxel');
+        const base = presetGraph(presetRef.current)?.nodes.find((n) => n.kind === 'voxel')?.params;
+        return f && base ? { id: f.id, base } : null;
+      },
+      morph: (snap, sec) => { const p = player.current; if (p) p.runner.morphTo(snap, sec, p.time); },
+      reduce: () => comfortState().reduceMotion,
+      now: () => performance.now() / 1000,
+    }, (onSection) => onFolofEvent((e) => { if (e.type === 'section') onSection(); }));
     const meters = setInterval(() => setTick((t) => t + 1), 1000 / 12);
     let offMotion: (() => void) | null = null, gone = false;
     void followMotionBus().then((off) => { if (gone) off(); else offMotion = off; });
-    return () => { gone = true; offControl(); offMotion?.(); clearInterval(meters); player.current?.dispose(); player.current = null; demo.current?.stop(); };
+    return () => { gone = true; offControl(); offDrift(); offMotion?.(); clearInterval(meters); player.current?.dispose(); player.current = null; demo.current?.stop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => { if (player.current) player.current.strength = strength; }, [strength]);
@@ -107,12 +123,18 @@ function Folof() {
     p.setDirector(next && p.director ? p.director : next);
     if (p.director) p.director.onAsk = (a) => askRef.current(a);
   };
-  // what a shell command asks of the page: switch preset (a meld, never a cut), set strength
+  // what a shell command asks of the page: switch preset (a meld, never a cut), set strength, change the drift
   const askRef = useRef<(a: HostAsk) => void>(() => {});
   askRef.current = (a) => {
     if (a.strength !== undefined) setStrength(a.strength);
     if (a.preset && presetById(a.preset)) pickPreset(a.preset, MELD_SECONDS);
+    if (a.drift) patchDrift(a.drift);
   };
+  const presetRef = useRef(presetId); presetRef.current = presetId;
+  const goRef = useRef<(id: string, meld: number) => void>(() => {});
+  goRef.current = (id, meld) => { if (presetById(id)) pickPreset(id, meld); };
+  const drift = useRef(new Drift(loadDrift()));
+  const patchDrift = (p: DriftPatch) => { drift.current.update(p); saveDrift(drift.current.settings); bump(); };
   useEffect(() => { const d = player.current?.director; if (d) d.onAsk = (a) => askRef.current(a); }, []);
 
   const startSound = async (kind: 'demo' | 'bus' | 'off') => {
@@ -167,6 +189,10 @@ function Folof() {
           strip={<span className="folof-strip">{s ? `level ${Math.round(s.rms * 100)} · ${s.bpm ? `${s.bpm} BPM` : 'no tempo'}` : 'silent'}</span>}>
           <Signals s={s} />
         </DockWindow>
+        <DockWindow id="shaders-drift" title="Drift" defaultSide="right" accents={DOCK_ACCENTS}
+          strip={<span className="folof-strip">{drift.current.settings.on ? `Drifting · next in ${Math.round(drift.current.left(performance.now() / 1000) ?? 0)} s` : 'Drift off'}</span>}>
+          <DriftPanel drift={drift.current.settings} left={drift.current.left(performance.now() / 1000)} patch={patchDrift} current={presetId} />
+        </DockWindow>
         <DockWindow id="shaders-shell" title="Shell" defaultSide="bottom-right" accents={DOCK_ACCENTS}
           strip={<span className="folof-strip">{player.current?.director ? `${player.current.director.history.length} lines run` : 'Type preset voxel-shell'}</span>}>
           <Shell player={player} ask={(a) => askRef.current(a)} />
@@ -180,7 +206,48 @@ function Folof() {
   );
 }
 
-const DOCK_IDS = ['shaders-controls', 'shaders-signals', 'shaders-shell', 'shaders-feeds'];
+const DOCK_IDS = ['shaders-controls', 'shaders-signals', 'shaders-drift', 'shaders-shell', 'shaders-feeds'];
+
+// ---- drift panel ---------------------------------------------------------------------------------------------------
+
+const DRIFT_KEY = 'ozo.folof.drift';
+function loadDrift(): DriftSettings {
+  try { const s = JSON.parse(localStorage.getItem(DRIFT_KEY) ?? 'null') as Partial<DriftSettings> | null; return s ? applyDrift(DEFAULT_DRIFT, { ...s, weights: Object.fromEntries((s.looks ?? DEFAULT_DRIFT.looks).map((l) => [l.id, l.weight])), replace: true }) : DEFAULT_DRIFT; } catch { return DEFAULT_DRIFT; }
+}
+function saveDrift(s: DriftSettings) { localStorage.setItem(DRIFT_KEY, JSON.stringify(s)); }
+const secs = (v: number) => (v >= 120 ? `${Math.round(v / 60)} min` : `${Math.round(v)} s`);
+
+/** The looks evolving on their own: which presets, how much of each, how long each holds, how far the params wander. */
+function DriftPanel({ drift, left, patch, current }: { drift: DriftSettings; left: number | null; patch: (p: DriftPatch) => void; current: string }) {
+  const [add, setAdd] = useState('');
+  const options = PRESETS.filter((p) => !drift.looks.some((l) => l.id === p.id)).map((p) => ({ value: p.id, label: p.name }));
+  const total = drift.looks.reduce((a, l) => a + l.weight, 0) || 1;
+  return (
+    <div className="folof-drift">
+      <Toggle label="Drift" description={drift.on ? (left === null ? 'Starting' : `On: ${presetById(current)?.name ?? current} now, the next look in ${secs(left)}`) : 'Off: the look stays until you change it'} checked={drift.on} onChange={(on) => patch({ on })} />
+      <SectionHeading title="Looks and how much of each" />
+      {drift.looks.map((l) => (
+        <div key={l.id} className="folof-drift-look">
+          <Slider label={presetById(l.id)?.name ?? l.id} value={l.weight} min={0.5} max={10} step={0.5} display={`${Math.round((l.weight / total) * 100)}%`} onChange={(w) => patch({ weights: { [l.id]: w } })} defaultValue={1} />
+          <PillButton size="sm" onClick={() => patch({ weights: { [l.id]: 0 } })}>Take out</PillButton>
+        </div>
+      ))}
+      {options.length ? (
+        <div className="folof-row">
+          <Select label="Add a look" value={add} options={[{ value: '', label: 'Choose a preset' }, ...options]} onChange={setAdd} />
+          <PillButton size="sm" disabled={!add} onClick={() => { patch({ weights: { [add]: 1 } }); setAdd(''); }}>Add</PillButton>
+        </div>
+      ) : null}
+      <SectionHeading title="Timing" />
+      <Slider label="Hold" value={drift.hold} min={10} max={600} step={5} display={secs(drift.hold)} onChange={(hold) => patch({ hold })} defaultValue={DEFAULT_DRIFT.hold} />
+      <Slider label="Vary the hold" value={drift.vary} min={0} max={1} step={0.05} display={`±${Math.round(drift.vary * 100)}%`} onChange={(vary) => patch({ vary })} defaultValue={DEFAULT_DRIFT.vary} />
+      <Slider label="Meld" value={drift.meld} min={0} max={15} step={0.5} display={drift.meld ? `${drift.meld} s` : 'Cut'} onChange={(meld) => patch({ meld })} defaultValue={DEFAULT_DRIFT.meld} />
+      <Slider label="Wander inside a look" value={drift.wander} min={0} max={1} step={0.05} display={`${Math.round(drift.wander * 100)}%`} onChange={(wander) => patch({ wander })} defaultValue={DEFAULT_DRIFT.wander} />
+      <Toggle label="Move with the music" description={`A new section or genre moves to the next look (after ${secs(drift.min)})`} checked={drift.follow} onChange={(follow) => patch({ follow })} />
+      <Slider label="Shortest hold" value={drift.min} min={0} max={300} step={5} display={secs(drift.min)} onChange={(min) => patch({ min })} defaultValue={DEFAULT_DRIFT.min} />
+    </div>
+  );
+}
 
 // ---- shell panel ---------------------------------------------------------------------------------------------------
 
