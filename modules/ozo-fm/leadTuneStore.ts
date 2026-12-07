@@ -3,6 +3,7 @@
 import { defaultTune, isNeutral, readTune, type StationTune } from './leadTune';
 import { loadPools } from './leadPoolsStore';
 import type { LeadPools } from './leadPick';
+import REFS from './leadReferences.json';
 
 export const TUNE_KEY = 'ozo:fm:lead-tune:v1';
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -26,5 +27,5 @@ export function saveTune(station: string, t: StationTune, store: Store | undefin
 /** The notes file a later agent can read: every station's tune, notes and keep/drop, with the pool overrides. */
 export function notesJson(pools: LeadPools = loadPools(), store?: Store): string {
   const stations = loadAll(store);
-  return JSON.stringify({ v: 1, about: 'ozo fm instrument tuning: per station the chosen lead, macros (-1..1), mix (0..2), a note, and per voice a note and keep/drop; pools are per genre [voice, weight]', stations, pools }, null, 1);
+  return JSON.stringify({ v: 1, references: REFS.references, about: 'ozo fm instrument tuning: per station the chosen lead, macros (-1..1), mix (0..2), a note, and per voice a note and keep/drop; pools are per genre [voice, weight]', stations, pools }, null, 1);
 }
