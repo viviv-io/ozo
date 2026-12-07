@@ -3,6 +3,7 @@
 // keeps to the flash rule (hit signals are guarded in signals.ts).
 import './sacred';
 import './retro';
+import './voxel';
 import { makeNode, type Graph, type GraphNode } from './graph';
 import type { SignalMap } from './signals';
 
@@ -273,6 +274,37 @@ export const PRESETS: Preset[] = [
       n('prism', 'beam', { glow: 0.8, scan: 0.04, drift: 0.2 }, [{ param: 'width', source: 'low', amount: 0.15, smooth: 0.4, curve: 'ease' }]),
       n('latenight', 'look', { amount: 0.85 }),
     ], [['beam', 'look']], { vignette: 0.4 }),
+  },
+  // ---- chrome voxels (voxel.ts): the first shader made under the shaders rule (Parcel shaders-vs-engines) ----
+  {
+    id: 'voxel-chrome', name: 'Chrome voxels', strength: 0.7,
+    from: 'An isometric chrome voxel prototype the owner pasted (a description only; rebuilt from scratch)',
+    line: 'Chrome blocks under a violet sky, drifting past: the grid pulses on the beat, vines grow with the level, notes open blooms. A caption with the date, the time and a progress bar sits under it.',
+    graph: {
+      v: 1,
+      nodes: [
+        n('voxel', 'field', {}, [{ param: 'vine', source: 'rms', amount: 0.3, smooth: 0.6, curve: 'ease' }, { param: 'glow', source: 'low', amount: 0.15, smooth: 0.2 }]),
+        n('text', 'words', {}, [], { text: 'now playing\n{date}\n{time}', font: 'caption' }),
+        n('caption', 'cap', { progress: 1 }),
+        n('output', 'out', { vignette: 0.25, grain: 0.004 }),
+      ],
+      edges: [{ from: 'field', to: 'cap', port: 0 }, { from: 'words', to: 'cap', port: 1 }, { from: 'cap', to: 'out', port: 0 }],
+      out: 'out',
+    },
+  },
+  {
+    id: 'voxel-ecto-bloom', name: 'Ecto bloom city', strength: 0.75,
+    from: 'Chrome voxels in the ecto palette, no caption',
+    line: 'A taller ecto city seen lower down: vines race up with the level and flower on every note in the note\'s colour; the low end lifts the blocks a little.',
+    graph: solo(n('voxel', 'field', { palette: 1, height: 6, tilt: 0.5, zoom: 13, bloom: 0.9, lift: 0.4, growth: 1.2 }, [
+      { param: 'vine', source: 'rms', amount: 0.35, smooth: 0.5, curve: 'ease' }, { param: 'pulse', source: 'kick', amount: 0.2, smooth: 0.05 },
+    ]), { vignette: 0.3 }),
+  },
+  {
+    id: 'voxel-overlay', name: 'Voxel overlay (see-through)', strength: 0.7,
+    from: 'Chrome voxels with the ground dropped, for a stream overlay',
+    line: 'Only the blocks, vines, grid and soft shadows, on a see-through ground: lay it over a camera or a game in a stream (folof-overlay.html?preset=voxel-overlay). Opaque black anywhere else.',
+    graph: solo(n('voxel', 'field', { ground: 1, density: 0.35, zoom: 14, haze: 0 }, [{ param: 'vine', source: 'rms', amount: 0.3, smooth: 0.6, curve: 'ease' }]), { vignette: 0, grain: 0 }),
   },
 ];
 

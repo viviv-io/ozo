@@ -16,6 +16,7 @@ import { busSource } from './feed';
 import { playDemo } from './demo';
 import { followMotionBus } from './events';
 import { imageFromFile, pageCanvases, startCamera, startScreen, videoFromFile, type MediaHandle } from './media';
+import { captionLines } from './caption';
 import { SIGNALS, type Curve, type SignalFrame, type SignalId, type SignalMap } from './signals';
 import { mutateParams, randomParams, loadSnaps, saveSnaps, type Snapshot } from './snapshots';
 import './folof.css';
@@ -124,6 +125,7 @@ function Folof() {
         <Segmented label="Sound" value={sound} onChange={(v) => void startSound(v)} options={[{ value: 'off', label: 'Silent' }, { value: 'demo', label: 'Demo loop' }, { value: 'bus', label: 'What ozo plays' }]} />
         <div className="folof-strength"><Slider label="Strength" value={strength} min={0} max={1} step={0.01} display={`${Math.round(strength * 100)}%`} onChange={setStrength} defaultValue={preset?.strength ?? 0.7} /></div>
         {comfort.reduceMotion || comfort.performance || comfort.calm ? <Badge tone="info">{comfort.calm ? 'Calm: one frame held' : comfort.performance ? 'Performance: 8 fps, half size' : 'Reduce motion: slowed'}</Badge> : null}
+        {player.current && player.current.quality < 0.99 ? <Badge tone="info" variant="outline">{`Quality stepped down to ${Math.round(player.current.quality * 100)}%`}</Badge> : null}
         <PillButton size="sm" onClick={() => DOCK_IDS.forEach((id) => deck?.open(id))}>Show panels</PillButton>
       </div>
       <Tabs label="folof" value={tab} onChange={setTab} tabs={[{ value: 'presets', label: 'Presets', meta: PRESETS.length }, { value: 'noise', label: 'Noise gallery', meta: NOISE.length - 1 }, { value: 'graph', label: 'Graph', meta: graph.current.nodes.length }]} />
@@ -295,10 +297,25 @@ function FeedRow({ node, player, handles, setGraph, graph }: { node: GraphNode; 
       {node.kind === 'camera' ? (h ? <PrimaryButton danger onClick={() => use(null)}>Stop camera</PrimaryButton> : <PrimaryButton onClick={() => run(() => startCamera(() => use(null)))}>Start camera</PrimaryButton>) : null}
       {node.kind === 'screen' ? (h ? <PrimaryButton danger onClick={() => use(null)}>Stop sharing</PrimaryButton> : <PrimaryButton onClick={() => run(() => startScreen(() => use(null)))}>Share a screen or window</PrimaryButton>) : null}
       {node.kind === 'canvas' ? <CanvasPick onPick={(c, label) => use({ el: c, live: true, label, stop: () => undefined })} /> : null}
-      {node.kind === 'text' ? <TextField label="Words" value={node.text ?? 'ozo'} onChange={(v) => { node.text = v; setGraph({ ...graph }); }} /> : null}
+      {node.kind === 'text' && node.font !== 'caption' ? <TextField label="Words" value={node.text ?? 'ozo'} onChange={(v) => { node.text = v; setGraph({ ...graph }); }} /> : null}
+      {node.kind === 'text' && node.font === 'caption' ? <CaptionFields node={node} onChange={() => setGraph({ ...graph })} /> : null}
       {err ? <Note>{err}</Note> : null}
       <PillButton size="sm" danger onClick={() => { use(null); setGraph(removeNode(graph, node.id)); }}>Remove</PillButton>
     </GlassCard>
+  );
+}
+
+/** A caption feed's three lines. {date} and {time} read the clock; leave a line empty to drop it. */
+function CaptionFields({ node, onChange }: { node: GraphNode; onChange: () => void }) {
+  const lines = captionLines(node.text ?? '');
+  const set = (i: number, v: string) => { const l = [...lines]; l[i] = v.replace(/\n/g, ' '); node.text = l.join('\n'); onChange(); };
+  return (
+    <div className="folof-caption-fields">
+      <TextField label="Title" value={lines[0]} onChange={(v) => set(0, v)} />
+      <TextField label="Big line" value={lines[1]} onChange={(v) => set(1, v)} />
+      <TextField label="Sub line" value={lines[2]} onChange={(v) => set(2, v)} />
+      <Note>{'{date}'} and {'{time}'} fill in from the clock. Its ink, place, glow and progress bar are on the Caption node's controls.</Note>
+    </div>
   );
 }
 

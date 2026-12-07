@@ -436,10 +436,12 @@ const output: NodeDef = {
   params: [P('level', 'Level', 0, 1.5, 1), P('grain', 'Grain', 0, 0.05, 0.006), P('vignette', 'Vignette', 0, 1, 0.35)],
   glsl: /* glsl */ `
 vec4 node(vec2 uv, vec2 p) {
-  vec3 c = texture(uIn0, uv).rgb * p_level;
+  vec4 i = texture(uIn0, uv);
+  vec3 c = i.rgb * p_level;
   c *= 1.0 - smoothstep(0.5, 1.6, length(p)) * p_vignette;
   c += grain(gl_FragCoord.xy, uTime) * p_grain;
-  return vec4(clamp(c, 0.0, 1.0), 1.0);
+  // alpha passes through: shown only when the runner is see-through (a stream overlay); otherwise the screen is opaque
+  return vec4(clamp(c, 0.0, 1.0), clamp(i.a, 0.0, 1.0));
 }`,
 };
 
