@@ -13,6 +13,15 @@ pop, Shift+H is the clean view). Pops open with a short pop and dissolve when cl
   `decodeAudio` for a dropped file.
 - Demo: `/modules/pops/demo.html`. Tests: `bun test modules/pops modules/binaural modules/dilid modules/fxpops`.
 
+## Effect categories (7 Dec 2026)
+
+The panel's Effects are collapsible groups, one per kerek family (`modules/fx/effects` FAMILIES is the one place that
+sorts effects; `modules/fxpops/register.ts` gives each effect pop its `category`). Chips under the search (maia-ui Chip
+and ChipRow) narrow the effects by category and combine with the search; chip counts follow the search. Collapsed groups
+and chosen chips are kept per machine (`ozo.pops.collapsed.v1`, `ozo.pops.categories.v1`); a search opens every group
+that has a match. Tools and Pinned are not narrowed by the chips. Logic is pure in `library.ts` (`popSections`,
+`categoryChips`). Claude Code (claude-sonnet-5-5); no model output besides.
+
 ## Who made what
 
 Built 6 Dec 2026 by Claude Code (claude-opus-5-5): the registry, dusud · binaural (`modules/binaural`), the dilid pop

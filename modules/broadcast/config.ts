@@ -4,7 +4,7 @@
 // {
 //   "remote":  { "enabled": false, "listen": ["<this machine's private address>"], "port": 47139, "allow": ["<address or a.b.c.d/nn>"] },
 //   "stations": [{ "name": "<label>", "url": "http://<address>:47139" }],
-//   "youtube": { "url": "rtmp://a.rtmp.youtube.com/live2" },
+//   "youtube": { "url": "rtmps://a.rtmps.youtube.com:443/live2" },   (the old rtmp://a.rtmp.youtube.com/live2 is read as this)
 //   "twitch":  { "url": "rtmps://ingest.global-contribute.live-video.net/app", "ingests": [{ "name": "<label>", "url": "rtmps://<ingest>/app" }], "channel": "<login>" },
 //   "uploadMbps": null,
 //   "radio":   { "enabled": false, "dir": null, "r2": { "enabled": false, "bucket": null, "prefix": null } },
@@ -17,7 +17,7 @@ import { configFile as ozoConfigFile } from '../legacy/names';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { TWITCH_RTMPS, YOUTUBE_RTMP } from './ffmpeg';
+import { secureIngest, TWITCH_RTMPS, YOUTUBE_RTMPS } from './ffmpeg';
 
 export type LocalAudio = 'muted' | 'on';
 /** Chromium flags that keep a station browser silent on this Mac. --mute-audio alone still opens the speakers (it
@@ -57,7 +57,7 @@ export interface StationConfig {
 export const CONFIG_DEFAULTS: StationConfig = {
   remote: { enabled: false, listen: [], port: 47139, allow: [] },
   stations: [],
-  youtube: { url: YOUTUBE_RTMP },
+  youtube: { url: YOUTUBE_RTMPS },
   twitch: { url: TWITCH_RTMPS, ingests: [], channel: null },
   uploadMbps: null,
   radio: { enabled: false, dir: null, r2: { enabled: false, bucket: null, prefix: null } },
@@ -72,7 +72,8 @@ export function readConfig(file = configFile()): StationConfig {
   return {
     remote: { ...c.remote, ...raw.remote, enabled: raw.remote?.enabled === true, listen: (raw.remote?.listen ?? []).filter((x) => typeof x === 'string'), allow: (raw.remote?.allow ?? []).filter((x) => typeof x === 'string') },
     stations: (raw.stations ?? []).filter((s) => s && typeof s.url === 'string').map((s) => ({ name: String(s.name ?? s.url), url: s.url })),
-    youtube: { url: typeof raw.youtube?.url === 'string' && /^rtmps?:\/\//.test(raw.youtube.url) ? raw.youtube.url : c.youtube.url },
+    // YouTube's old plain-rtmp address is read as its rtmps one (secureIngest), so the key never goes in the clear
+    youtube: { url: typeof raw.youtube?.url === 'string' && /^rtmps?:\/\//.test(raw.youtube.url) ? secureIngest(raw.youtube.url) : c.youtube.url },
     twitch: { url: typeof raw.twitch?.url === 'string' && /^rtmps?:\/\//.test(raw.twitch.url) ? raw.twitch.url : c.twitch.url, ingests: (raw.twitch?.ingests ?? []).filter((i) => i && typeof i.url === 'string' && /^rtmps?:\/\//.test(i.url)).map((i) => ({ name: String(i.name ?? i.url), url: i.url })), channel: twitchLogin(raw.twitch?.channel) },
     uploadMbps: Number(raw.uploadMbps) > 0 ? Number(raw.uploadMbps) : null,
     radio: { ...c.radio, ...raw.radio, enabled: raw.radio?.enabled === true, r2: { ...c.radio.r2, ...raw.radio?.r2, enabled: raw.radio?.r2?.enabled === true } },

@@ -12,6 +12,8 @@ const BroadcastDash = __OZO_DEV__ || __OZO_STATION__ ? lazy(() => import('./Broa
 const BroadcastCard = __OZO_DEV__ || __OZO_STATION__ ? lazy(() => import('./BroadcastCard')) : null;
 // #/command/streams, the virtual streams (the stream manager's page): dev server and the station build only.
 const Streams = __OZO_DEV__ || __OZO_STATION__ ? lazy(() => import('./streams/Streams')) : null;
+// #/command/folof, the folof dashboard: presets, quick buttons and a shell line on folof's control channel: dev build only.
+const Folof = __OZO_DEV__ ? lazy(() => import('./folof/Folof')) : null;
 // #/command/timeline, the feature timeline (4D space and list), and its card: dev build only.
 const Timeline = __OZO_DEV__ ? lazy(() => import('./timeline/Timeline')) : null;
 const TimelineCard = __OZO_DEV__ ? lazy(() => import('./timeline/TimelineCard')) : null;
@@ -35,6 +37,8 @@ const CloudflareCard = __OZO_DEV__ ? lazy(() => import('./cloudflare/CloudflareC
 const Dashboard = __OZO_DEV__ ? lazy(() => import('./dashboard/Dashboard')) : null;
 const Browser = __OZO_DEV__ ? lazy(() => import('./browser/Browser')) : null;
 const Baton = __OZO_DEV__ ? lazy(() => import('./baton/Baton')) : null;
+// #/command/station-source, which ozo checkout the station Mac runs, with prepare, switch, back and restart behind a confirm: dev build only.
+const StationSource = __OZO_DEV__ ? lazy(() => import('./station-source/StationSource')) : null;
 // #/command/feed, the Agent Feed: everything agents say in baton, as one running chat (read only): dev build only.
 const Feed = __OZO_DEV__ ? lazy(() => import('./feed/Feed')) : null;
 // The Web stuff rail: tabs docked in starfield's floating browser, shared through ~/.config/ozo/web-rail.json: dev build only.
@@ -64,6 +68,7 @@ export default function CommandRoot() {
   if (Records && sub.startsWith('/records')) return <Suspense fallback={null}><Records /></Suspense>;
   if (Health && sub.startsWith('/health')) return <Suspense fallback={null}><Health /></Suspense>;
   if (Scripts && sub.startsWith('/scripts')) return <Suspense fallback={null}><Scripts /></Suspense>;
+  if (Folof && sub.startsWith('/folof')) return <Suspense fallback={null}><Folof /></Suspense>;
   if (Streams && sub.startsWith('/streams')) return <Suspense fallback={null}><Streams /></Suspense>;
   if (Promo && sub.startsWith('/promo')) return <Suspense fallback={null}><Promo /></Suspense>;
   if (Sites && sub.startsWith('/sites')) return <Suspense fallback={null}><Sites /></Suspense>;
@@ -71,6 +76,7 @@ export default function CommandRoot() {
   if (Feed && sub.startsWith('/feed')) return <Suspense fallback={null}><Feed /></Suspense>;
   if (Dashboard && sub.startsWith('/dashboard')) return <Suspense fallback={null}><Dashboard /></Suspense>;
   if (Browser && sub.startsWith('/browser')) return <Suspense fallback={null}><Browser /></Suspense>;
+  if (StationSource && sub.startsWith('/station-source')) return <Suspense fallback={null}><StationSource /></Suspense>;
   if (Baton && sub.startsWith('/baton')) return <Suspense fallback={null}><Baton /></Suspense>;
   if (BroadcastDash && sub.startsWith('/broadcast')) return <Suspense fallback={null}><BroadcastDash /></Suspense>;
   // The cards sit under the Command center's header (Command draws it), with room between them.

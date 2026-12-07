@@ -42,6 +42,7 @@ if (cmd === 'show') {
   process.exit(report(await push(undefined, undefined, projects)) ? 0 : 1);
 } else if (cmd === 'guest') {
   const hours = Number(args[0]);
+  if (process.stdin.isTTY) console.error('Type the guest code, then Return and Ctrl-D (nothing is echoed to a file or the history).');
   const code = (await Bun.stdin.text()).trim();
   console.log(`Guest code for ${hours} h: Keychain first, then GUEST_PIN_HASH and GUEST_EXPIRES to ${projects.join(', ')}…`);
   process.exit(report(await guest(code, hours, undefined, undefined, projects)) ? 0 : 1);

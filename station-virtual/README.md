@@ -16,14 +16,20 @@ bun station-virtual/run.ts scan                 # every look on air, headless: d
 - **Status:** the Command center's Broadcast card shows each stream's state and health (fps, bitrate, audio level, CPU and memory, and the whole machine's GPU). The runner writes it to `data/broadcast/virtual.json`.
 - **Config:** `~/.config/ozo/virtual.json`. Copy `streams.example.json` there. Each stream sets:
   - `id`;
-  - `dest` (`twitch`, `youtube` or `file`);
-  - `key`, the name of the Keychain item that holds its stream key (never the key itself);
+  - `dest` (`twitch`, `youtube`, `kick` or `file`);
+  - `key`, the name of the Keychain item that holds its stream key (never the key itself; defaults `ozo-twitch-stream-key`, `ozo-youtube-stream-key`, `ozo-kick-stream-key`);
   - `theme` (A to F), `lockup` (L1 to L4) and `genre`;
   - optionally `look`, a Holo look id to hold instead of the rotation;
   - optionally `hide`, the overlay pieces this stream leaves out, a comma list (`nowPlaying`, `badge`, `viewers`, `poll`,
     `steering`, `bursts`; `modules/broadcast/overlayPick.ts`). The Streams page sets it with one switch per piece; the
     page gets it as `?hide=` and a running stream changes at once. The maker credit and a look's credit always show;
-  - optionally `url`, an RTMP(S) base address without the key;
+  - optionally `folof`, a folof preset id (`voxel-shell`) as the stream's picture, steered through folof's control channel
+    (`"folofControl": false` keeps it deaf). The Streams page sets it with its folof picker, live, with a fade;
+  - optionally `drift`, folof's drift in one line, in the overlay's terms: `"voxel-shell:3,voxel-ecto-bloom:2 hold=90 meld=4"`.
+    The looks evolve on their own, and a drift alone starts folof on its first look. The Streams card's folof drift field
+    changes it live;
+  - `url`, an RTMP(S) base address without the key: optional for Twitch and YouTube (their default ingests, both RTMPS: YouTube's is `rtmps://a.rtmps.youtube.com:443/live2`; YouTube's old plain `rtmp://a.rtmp.youtube.com/live2` is read as that, and `plan` warns about any other plain `rtmp://` address), **required for Kick**, which gives each account its own ingest server. Copy the dashboard's Stream URL (`rtmps://<id>.global-contribute.live-video.net/app`) into `url` and only the Stream Key into the Keychain (`security add-generic-password -a "$USER" -s ozo-kick-stream-key -w`). A kick stream without `url` is reported as a config problem and left out;
+  - optionally `also`, more platforms for the same show: a list of `{ "dest", "key", "url" }`, each `dest` `twitch`, `youtube` or `kick`. `key` defaults to the platform's Keychain name; `url` follows the same rules as the stream's own (required for Kick, never a key in it). An entry with the same platform, address and key as the stream's own destination or another entry is refused, as is `also` on a `file` stream; a bad entry leaves the whole stream out, so it never goes live to fewer places than written. A second channel on the same platform is fine with its own `key`. Live, the page is encoded **once**, at the lowest cap among the destinations (with Twitch in the list: 5800k + 160k), and ffmpeg's tee muxer sends it to every one, each through its own key relay. Every key is read when the stream starts, and a missing one stops the start before anything goes out. If one platform fails, the others keep going (`onfail=ignore`): the stream's log names the destination that dropped (`✗ youtube (destination 2 of 3): …`), and it stays off until the stream restarts. `test` still writes one local file; `plan` lists every destination; `--bandwidth-test` covers only the Twitch ones and says which would go out for real. A key carries one show at a time: don't run a stream with `also` beside a single stream on the same key. Each destination keeps its own platform in the stream (`also[].dest`), ready for a chat per platform later. The Streams page doesn't edit `also` yet (it keeps it when it saves the stream);
   - optionally `radio`, an fm station slug (`ozo-live`): the stream's audio also goes out as HLS radio (see `modules/broadcast/README.md`, Radio).
 - **Browser:** Chrome, Chromium, Brave or Edge, whichever is installed first; `"browser"` in the config overrides it. Each stream gets a throwaway profile, which is deleted when the run ends.
 - **Silent on this Mac:** every stream browser starts with `--mute-audio --disable-audio-output`, so it opens no audio device: nothing plays out of the speakers, however many streams run. The page's recorder still carries the sound into the stream. `"localAudio": "on"` in `~/.config/ozo/station.json` is the only way to hear them here (default `"muted"`). `station-virtual/mute.test.ts` fails if a launch path starts unmuted, and the privacy check (claim 7) watches CoreAudio's list of processes playing sound during its rehearsal.
@@ -42,14 +48,15 @@ bun station-virtual/run.ts scan                 # every look on air, headless: d
 
 The page renders at 60 fps. In test runs the video is copied (H.264 from the page), at the recorder's own rate of about 7-8 Mb/s. The GPU fills first, at roughly 4 streams.
 
-**Live encode.** Live always re-encodes with the Mac's hardware encoder (h264_videotoolbox), so each stream keeps under its platform's limits: Twitch 5800k video plus 160k audio (5.96 Mb/s, under its 6000 kbps cap), YouTube 6000k plus 160k, constant bitrate, 2 s keyframes, 1080p at 30 fps. `plan` shows the encode for each stream; `test --encode` writes that same encode to the file, so the bitrate can be checked without going live.
+**Live encode.** Live always re-encodes with the Mac's hardware encoder (h264_videotoolbox), so each stream keeps under its platform's limits: Twitch 5800k video plus 160k audio (5.96 Mb/s, under its 6000 kbps cap), YouTube and Kick 6000k plus 160k, constant bitrate, 2 s keyframes, 1080p at 30 fps. `plan` shows the encode for each stream; `test --encode` writes that same encode to the file, so the bitrate can be checked without going live.
 
 **Picture check.** The page reports each look's picture (mean luma and spread of the Holo layer) every 2 s; the Command center card warns when the Holo layer stays near black. `scan` steps one headless page through every look on air and lists the ones that draw next to nothing (`data/broadcast/virtual-scan.json`).
 
 ## Radio stations and standby
 
-- `bun station-virtual/radio.ts void-token [--seconds N] [--list] [--live]`: a songs-only station (no browser), your cleared songs only, AAC 128k HLS into `data/broadcast/radio/void-token/`; `--live` also uploads to R2 behind the go-live phrase.
+- `bun station-virtual/radio.ts void-token [--seconds N] [--list] [--live]`: a songs-only station (no browser), your cleared songs only, AAC 128k fMP4 HLS (`index.m3u8`, `init.mp4`, `seg-<n>.m4s`, as fm's player reads them) into `data/broadcast/radio/void-token/`; `--live` also uploads to R2 behind the go-live phrase.
 - `tools/station-standby.sh print|install|uninstall`: the always-on login item. It runs ozo's server in station mode (no window) and the stream manager, idle, with crash back-off and logs rotated under `~/Library/Logs/ozo-station`. It never goes live.
+- `tools/station-source.sh status|prepare|switch|back|restart`: which checkout that login item runs, and moving it (starfield's Station source page sends it over ssh; `modules/station-source`). `station-standby.sh install` takes `OZO_PROJECT=<dir>` for a checkout outside its project's Tools/ folder.
 
 ## The stream manager and the Streams page
 

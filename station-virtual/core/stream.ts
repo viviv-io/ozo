@@ -8,10 +8,11 @@ import { join } from 'node:path';
 import type { ServerWebSocket } from 'bun';
 import { health, type Mode, type Spec, type StreamStatus } from './types';
 
-export interface Progress { frame: number; fps: number; kbps: number; speed: number; drop: number }
+export interface Progress { frame: number; fps: number; kbps: number; speed: number; drop: number; sizeBytes?: number }
 export interface Sink { write(b: Uint8Array): void; stop(): void; readonly pid?: number | null; readonly progress?: Progress | null }
-/** Where the encoder writes: url may hold a key (never shown); shown is what may be printed. */
-export interface Target { url: string; shown: string; secret: string | null }
+/** Where the encoder writes: url may hold a key (never shown); shown is what may be printed. `more`: further live
+ *  destinations of the same encode, each with its own address and secret (all of them are redacted). */
+export interface Target { url: string; shown: string; secret: string | null; more?: { dest: string; url: string; shown: string; secret: string | null }[] }
 export interface Adapter<S extends Spec> {
   /** The browser binary to run headless. */
   browser: string;
@@ -19,7 +20,8 @@ export interface Adapter<S extends Spec> {
   browserArgs(url: string, profile: string, headful: boolean): string[];
   /** Throws when live can't run (no key). */
   target(s: S, mode: Mode, stamp: string): Target;
-  sink(s: S, mode: Mode, mime: string, t: Target, exit: (why: string) => void): { sink: Sink; label: string };
+  /** log: the stream's own log (redacted there), for what the encoder says that the owner should see. */
+  sink(s: S, mode: Mode, mime: string, t: Target, exit: (why: string) => void, log?: (line: string) => void): { sink: Sink; label: string };
   redact(text: string, secrets: (string | null)[]): string;
   /** The picture isn't drawing (near black, almost no spread). */
   dark(luma: number, spread: number): boolean;
@@ -56,6 +58,8 @@ export class Stream<S extends Spec> {
   samples: { cpu: number; rssMB: number }[] = [];
   label = '';
   private bytes: [number, number][] = [];
+  /** [time, ffmpeg's total_size]: the output rate over the last 10 s (ffmpeg's own bitrate= is the average since start). */
+  private outSizes: [number, number][] = [];
   private sink: Sink | null = null;
   private browser: ReturnType<typeof Bun.spawn> | null = null;
   private profile = mkdtempSync(join(tmpdir(), 'ozo-virtual-'));
@@ -85,11 +89,13 @@ export class Stream<S extends Spec> {
     });
   }
   get secret() { return this.target.secret; }
+  /** Every key this stream holds (its own and each further destination's), for redaction. */
+  get secrets() { return [this.target.secret, ...(this.target.more ?? []).map((m) => m.secret)]; }
   get file() { return this.target.secret ? null : this.target.url; }
   get mode() { return this.o.mode; }
 
   log(line: string) {
-    const l = this.a.redact(line, [this.secret]);
+    const l = this.a.redact(line, this.secrets);
     this.lines.push(`${clock(Date.now())} ${l}`); if (this.lines.length > LOG_LINES) this.lines.shift();
     this.o.log?.(`${this.s.id}: ${l}`);
   }
@@ -130,17 +136,17 @@ export class Stream<S extends Spec> {
     this.send({ type: 'next-look' });
   }
   /** A page that reloaded (a dev-server update) opens with its address's options: send it the stream's current ones. */
-  private resync() { const { theme, lockup, look, genre, mood, hide } = this.s; this.send({ type: 'set', theme, lockup, look, genre, mood, hide: hide ?? null }); }
+  private resync() { const { theme, lockup, look, genre, mood, hide, folof, drift } = this.s; this.send({ type: 'set', theme, lockup, look, genre, mood, hide: hide ?? null, folof: folof ?? null, drift: drift ?? null }); }
   /** Asks the page for a fresh recorder (a new encoder needs a new stream header). */
   private go() { if (this.o.scan) return; this.gen++; this.send({ type: 'hello', want: true, gen: this.gen, sink: 'file' }); this.send({ type: 'go', gen: this.gen }); }
   private begin(mime: string) {
     this.sink?.stop();
     const { sink, label } = this.a.sink(this.s, this.o.mode, mime, this.target, (why) => {
       if (this.stopped) return;
-      this.error = this.a.redact(why, [this.secret]); this.sink = null; this.began = false; this.restarts++;
+      this.error = this.a.redact(why, this.secrets); this.sink = null; this.began = false; this.restarts++;
       this.log(`${this.error}; restarting in ${(this.o.restartMs ?? 3000) / 1000} s`);
       setTimeout(() => { if (!this.stopped) { this.error = null; this.go(); } }, this.o.restartMs ?? 3000);
-    });
+    }, (l) => this.log(l));
     this.sink = sink; this.began = true; this.label = label;
     this.log(`recording (${mime}; ${label}) → ${this.target.shown}`);
   }
@@ -155,10 +161,16 @@ export class Stream<S extends Spec> {
     const span = this.bytes.length > 1 ? (this.bytes.at(-1)![0] - this.bytes[0][0]) / 1000 : 0;
     const kbps = span >= 4 ? Math.round((this.bytes.reduce((a, b) => a + b[1], 0) * 8) / 1000 / span) : 0;
     const p = this.sink?.progress;
+    const size = p?.sizeBytes ?? 0;
+    if (size > 0 && (this.outSizes.at(-1)?.[1] ?? -1) !== size) this.outSizes.push([now, size]);
+    if (!p || (this.outSizes.at(-1)?.[1] ?? 0) > size) this.outSizes = []; // a restarted ffmpeg counts from 0
+    while (this.outSizes.length > 2 && this.outSizes[1][0] <= now - 10_000) this.outSizes.shift();
+    const o0 = this.outSizes[0], o1 = this.outSizes.at(-1), oSpan = o0 && o1 ? (o1[0] - o0[0]) / 1000 : 0;
+    const outKbps = oSpan >= 4 ? Math.round(((o1![1] - o0![1]) * 8) / 1000 / oSpan) : p && p.frame > 0 && p.kbps > 0 ? Math.round(p.kbps) : null;
     return {
       id: this.s.id, dest: this.o.mode === 'test' ? 'file' : this.s.dest, theme: this.s.theme, lockup: this.s.lockup, genre: this.s.genre, mood: this.s.mood, mode: this.o.mode,
       state: health({ now, started: this.started, connected: this.connected, began: this.began, lastChunk: this.lastChunk, error: this.error, stopped: this.stopped }),
-      target: this.target.shown, error: this.error, kbps, pageFps: this.report?.fps ?? null, outKbps: p && p.frame > 0 && p.kbps > 0 ? Math.round(p.kbps) : null, encFps: p && p.frame > 0 ? p.fps : null, speed: p && p.frame > 0 ? p.speed : null, drops: p ? p.drop : 0,
+      target: this.target.shown, error: this.error, kbps, pageFps: this.report?.fps ?? null, outKbps, encFps: p && p.frame > 0 ? p.fps : null, speed: p && p.frame > 0 ? p.speed : null, drops: p ? p.drop : 0,
       audioDb: this.report?.audio?.rmsDb ?? null, silentFor: this.report?.audio?.silentFor ?? 0, cpu: usage.cpu, rssMB: usage.rssMB,
       swapped: this.swapped, look: this.report?.look?.id ?? null, holoLuma: this.report?.picture?.holoLuma ?? null, holoSpread: this.report?.picture?.holoSpread ?? null,
       thumbAt: this.thumb?.t ?? null, restarts: this.restarts, uptime: Math.round((now - this.started) / 1000),

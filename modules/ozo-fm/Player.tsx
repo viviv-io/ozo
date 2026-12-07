@@ -11,7 +11,7 @@
 // the genre Steer pad in the bar and the full genre matrix in Listen on the free wander, and a Tone pad (filter meld
 // across, volume up) everywhere, stations too, where the shared clock steers the genre.
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { DockDeck, DockWindow, ExpandIcon, IconButton, Menu, OnAirDot, PillButton, PlayButton, Segmented, Select, Slider, Tabs, TabPanel, VolumePopover, XYPad, CloseIcon, dockDeck, type MenuEntry } from 'maia-ui';
+import { DockDeck, DockWindow, ExpandIcon, FlaskIcon, IconButton, Menu, OnAirDot, PillButton, PlayButton, Segmented, Select, Slider, Tabs, TabPanel, VolumePopover, XYPad, CloseIcon, dockDeck, type MenuEntry } from 'maia-ui';
 import { KEKEK_ID } from '../kekek/pop';
 import { CORNERS, DRAWER_TABS, nearestCorner, type ControlsStyle, type DrawerTab } from './layout';
 import { STATIONS } from './stations';
@@ -72,6 +72,8 @@ export interface BarProps {
   onMore: (open: boolean) => void;
   keys: { show: boolean; open: boolean; toggle: () => void };
   drawer: { open: boolean; toggle: () => void };
+  /** The Instruments side panel (leadPick tuning): a visible button beside the controls. */
+  instruments?: { open: boolean; toggle: () => void };
   /** Volume, one hover or tap away on the bar's top row (also in the Sound tier and in Listen). */
   volume: number;
   onVolume: (v: number) => void;
@@ -90,6 +92,7 @@ export function PlayerBar(p: BarProps) {
   const keep = <PillButton className="pb-keep fm-44" onClick={p.onKeep} disabled={!p.playing} aria-keyshortcuts="K" aria-label="Keep this moment">♥ <span className="pb-word">Keep this</span><span className="pb-short">Keep</span></PillButton>;
   const keys = p.keys.show ? <PillButton className="pb-keys fm-44" pressed={p.keys.open} aria-expanded={p.keys.open} onClick={p.keys.toggle} aria-label="Jam keys (kekek)" title="kekek, the jam keys: the scale ozo fm is playing now, and the chord you hold">Keys</PillButton> : null;
   const drawer = <PillButton className="pb-more fm-44" pressed={p.drawer.open} aria-expanded={p.drawer.open} aria-controls="fm-drawer" onClick={p.drawer.toggle} aria-label="More: listen, stations, keep, settings"><span className="pb-word">More</span><span className="pb-short" aria-hidden>⋯</span></PillButton>;
+  const instr = p.instruments ? <PillButton className="pb-instr fm-44" pressed={p.instruments.open} aria-expanded={p.instruments.open} aria-keyshortcuts="I" onClick={p.instruments.toggle} aria-label="Instruments: tune the lead voice, the mix and your notes while it plays" title="Instruments: tune this station while it plays (I)"><FlaskIcon size={16} /> <span className="pb-word">Instruments</span></PillButton> : null;
   const play = <span className="pb-play"><PlayButton playing={p.playing} onClick={p.onPlay} label={p.busy ? { play: 'Starting', stop: 'Pause' } : undefined} /></span>;
   const vol = <span className="pb-vol"><VolumePopover value={p.volume} onChange={p.onVolume} /></span>;
   const hide = <IconButton className="pb-hide fm-44" aria-label="Hide the controls (H): the visuals full screen, a small pause and volume stay" title="Hide the controls (H)" aria-keyshortcuts="H" onClick={p.onHide}><ExpandIcon size={16} /></IconButton>;
@@ -100,7 +103,7 @@ export function PlayerBar(p: BarProps) {
         <section className="fm-glass pb-bar" aria-label="Player">
           {play}{now}{vol}{keep}
           <PillButton className="pb-sound fm-44" pressed={more} aria-expanded={more} onClick={() => setMore(!more)} aria-label="Steer: station, genre, atmosphere, volume">Steer</PillButton>
-          {keys}{drawer}{hide}
+          {instr}{keys}{drawer}{hide}
         </section>
       </div>
     );
@@ -112,7 +115,7 @@ export function PlayerBar(p: BarProps) {
         <span className="pb-station"><StationSelect current={p.stationId} /></span>
         {keep}
         <PillButton className="pb-sound fm-44" pressed={more} aria-expanded={more} onClick={() => setMore(!more)} aria-label="Sound: Steer pad, atmosphere, volume">{more ? 'Less' : 'Sound'}</PillButton>
-        {keys}{drawer}{hide}
+        {instr}{keys}{drawer}{hide}
       </div>
       {more && <div className="pb-tier">{p.sound}</div>}
     </section>

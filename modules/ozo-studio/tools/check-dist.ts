@@ -27,6 +27,8 @@ const MAGIC: [string, number[]][] = [['RIFF', [0x52, 0x49, 0x46, 0x46]], ['ID3',
 const WORDS = [...['ava', 'vavav', ], ...(process.env.OZO_PRIVATE_WORDS ?? '').split(',').map((w) => w.trim()).filter(Boolean)];
 // The generic routes shared modules still name; guard.ts answers every one of them on the page.
 const API_OK = new Set(['/api/', '/api/jobs', '/api/jobs/', '/api/palette', '/api/palette/run', '/api/palette/choices', '/api/fetef/index', '/api/fetef/docs', '/api/fetef/servers', '/api/tailnet', '/api/settings', '/api/reveal', '/api/livelink/stream', '/api/holo', '/api/health', '/api/audio', '/api/sounds', '/api/sampler', '/api/pipip/songs', '/api/pipip/songs/', '/api/pipip/export', '/api/experimental', '/api/experimental/seen',
+  // fetef's station job list (modules/fetef/Fetef.tsx) reads the baton board; guard.ts answers it on the page like any /api/ call, and fetef shows no jobs.
+  '/api/baton',
   // capture's Keep in Library sink (modules/capture/sinks.ts): guard.ts refuses it on the page, so capture falls through to its download sink.
   '/api/library/keep',
   // The island build also carries senes (its Push 2 chip asks whether Live holds the Push) and the shell's baton

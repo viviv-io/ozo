@@ -25,6 +25,7 @@ export function RadioPanel({ compact = false }: { compact?: boolean }) {
         <PillButton size="sm" onClick={() => openPop('kekek')} title="Open kekek, the jam keys: the radio's scale on a keyboard">Jam keys</PillButton>
       </div>
       <p className="radio-now" aria-live="polite">{s.error ?? (s.on ? (s.paused ? `Paused · ${s.now}` : s.now || 'Tuning in…') : (typeof __OZO_ISLAND__ !== 'undefined' && __OZO_ISLAND__ ? 'ozo fm, made live on this device, while you play.' : 'ozo fm, made live in your browser, while you play.'))}</p>
+      {s.on && !s.paused && s.blocked && <p className="radio-now" role="alert">The browser is holding the sound back. Click or tap anywhere to start it.</p>}
       {line && <p className="radio-now radio-station-line">{line}</p>}
       <div className="radio-row">
         <Select label="Station" layout="bare" value={s.station} options={radio.stations().map((x) => ({ value: x.id, label: x.label }))} onChange={(v) => radio.setStation(v)} />

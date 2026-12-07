@@ -35,6 +35,8 @@ export interface NodeDef {
   xy?: [string, string][];
   /** Needs the Experimental switch (feeds from the camera or screen, the wilder looks). */
   experimental?: boolean;
+  /** Hard edges (blocks, grids, type): blur shows, so the graph renders at full size with a high floor. */
+  sharp?: boolean;
 }
 
 const P = (id: string, label: string, min: number, max: number, value: number, extra: Partial<ParamDef> = {}): ParamDef => ({ id, label, min, max, value, ...extra });

@@ -11,7 +11,7 @@ import { addNode, connect, disconnect, inputsOf, removeNode, renderOrder, type G
 import { NOISE } from './glsl/noise';
 import { NODES, nodeDef, type ParamDef } from './nodes';
 import { DEFAULT_PRESET, PRESETS, directorFor, presetById, presetGraph } from './presets';
-import { FolofPlayer } from './player';
+import { FolofPlayer, loadSharp, saveSharp } from './player';
 import { busSource } from './feed';
 import { playDemo } from './demo';
 import { followMotionBus } from './events';
@@ -70,6 +70,8 @@ function Folof() {
   const [tab, setTab] = useState<Tab>('presets');
   const [selected, setSelected] = useState<string>(() => graph.current.nodes[0]?.id ?? 'out');
   const [strength, setStrength] = useState(() => presetById(presetId)?.strength ?? 0.7);
+  const [sharp, setSharp] = useState(loadSharp);
+  useEffect(() => { saveSharp(sharp); if (player.current) player.current.sharp = sharp; }, [sharp]);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sound, setSound] = useState<'off' | 'demo' | 'bus'>('off');
@@ -85,6 +87,7 @@ function Folof() {
     if (!canvas.current) return;
     try {
       const p = new FolofPlayer(canvas.current, { graph: graph.current, strength, onError: (id, m) => setErrors((e) => ({ ...e, [id]: m })), onFrame: (s) => { sig.current = s; }, director: directorFor(presetId) });
+      p.sharp = loadSharp();
       player.current = p; p.start();
     } catch (e) { setError((e as Error).message); }
     // the control channel: lines sent from a chat session or the starfield dashboard run here too
@@ -163,7 +166,8 @@ function Folof() {
         <Segmented label="Sound" value={sound} onChange={(v) => void startSound(v)} options={[{ value: 'off', label: 'Silent' }, { value: 'demo', label: 'Demo loop' }, { value: 'bus', label: 'What ozo plays' }]} />
         <div className="folof-strength"><Slider label="Strength" value={strength} min={0} max={1} step={0.01} display={`${Math.round(strength * 100)}%`} onChange={setStrength} defaultValue={preset?.strength ?? 0.7} /></div>
         {comfort.reduceMotion || comfort.performance || comfort.calm ? <Badge tone="info">{comfort.calm ? 'Calm: one frame held' : comfort.performance ? 'Performance: 8 fps, half size' : 'Reduce motion: slowed'}</Badge> : null}
-        {player.current && player.current.quality < 0.99 ? <Badge tone="info" variant="outline">{`Quality stepped down to ${Math.round(player.current.quality * 100)}%`}</Badge> : null}
+        {player.current ? <Resolution player={player.current} /> : null}
+        <PillButton size="sm" pressed={sharp} title="Sharp: render at full size always, with no automatic step-down (costs more on a busy machine)" onClick={() => setSharp(!sharp)}>Sharp</PillButton>
         <PillButton size="sm" onClick={() => DOCK_IDS.forEach((id) => deck?.open(id))}>Show panels</PillButton>
       </div>
       <Tabs label="folof" value={tab} onChange={setTab} tabs={[{ value: 'presets', label: 'Presets', meta: PRESETS.length }, { value: 'noise', label: 'Noise gallery', meta: NOISE.length - 1 }, { value: 'graph', label: 'Graph', meta: graph.current.nodes.length }]} />
@@ -527,4 +531,13 @@ function GraphEditor({ graph, setGraph, selected, setSelected, errors }: { graph
       {sel ? <p className="folof-dim">Selected: {nodeDef(sel.kind)?.name}. Its controls are in the Controls panel (H shows the panels, Shift+H the clean view).</p> : null}
     </div>
   );
+}
+
+/** A quiet readout of what the picture renders at against the canvas, e.g. "Renders 1132×632 of 1132×632 (100%)". */
+function Resolution({ player }: { player: FolofPlayer }) {
+  const [, setTick] = useState(0);
+  useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
+  const [w, h, cw, ch] = player.resolution;
+  const pct = cw ? Math.round((w / cw) * 100) : 100;
+  return <span className="folof-res" title={player.quality < 0.99 ? `Stepped down to ${Math.round(player.quality * 100)}% of its usual size: frames ran slow. It tries again on its own.` : 'Render size against the canvas'}>{`Renders ${w}×${h} of ${cw}×${ch} (${pct}%)`}</span>;
 }

@@ -88,6 +88,10 @@ void main() { vec4 c = mix(texture(uTex, vUv), texture(uMeld, vUv), uMix); float
     for (const id of [...this.states.keys()]) if (!g.nodes.some((n) => n.id === id)) this.dropState(id);
   }
   getGraph(): Graph | null { return this.graph; }
+  /** The running graph has a hard-edged node (the voxel garden): it wants full size. */
+  get sharp(): boolean { return !!this.graph?.nodes.some((n) => nodeDef(n.kind)?.sharp); }
+  /** The size the graph renders at now, in pixels (before the copy to the canvas). */
+  get renderSize(): [number, number] { return [this.w, this.h]; }
 
   /** Set (or clear) the picture behind a media node: an image, a video, a canvas, a camera's <video>. `live` uploads
    *  every frame (video, camera, canvas); otherwise once. */
@@ -230,7 +234,7 @@ void main() { vec4 c = mix(texture(uTex, vUv), texture(uMeld, vUv), uMix); float
   // ---- internals ----------------------------------------------------------------------------------------------------
 
   private resize() {
-    const c = this.canvas, budget = this.opts.pixelBudget ?? 1_400_000;
+    const c = this.canvas, budget = this.opts.pixelBudget ?? (this.sharp ? 4_000_000 : 1_400_000);
     let w = Math.max(1, Math.round(c.width * this.scale)), h = Math.max(1, Math.round(c.height * this.scale));
     if (w * h > budget) { const k = Math.sqrt(budget / (w * h)); w = Math.round(w * k); h = Math.round(h * k); }
     if (w === this.w && h === this.h) return;

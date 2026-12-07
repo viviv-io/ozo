@@ -72,6 +72,8 @@ body { font-size: var(--text-md); }
 .nowbar-seek .slider-row { padding: 0; }
 .nowbar-seek .slider-row input[type="range"] { margin: 0; }
 .page { max-width: 1180px; margin: 0 auto; }
+/* A page built around big things (Streams' previews) grows with the window, up to two 1100 px columns. */
+.page.page-wide { max-width: 2280px; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-5); margin-bottom: var(--space-6); }
 /* A phone: a page's head stacks (title and line, then its controls), so the title is never squeezed into a strip. */
 @media (max-width: 700px) { .page-head { flex-direction: column; align-items: stretch; gap: var(--space-3); } .page-head > * { min-width: 0; } }

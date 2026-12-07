@@ -38,12 +38,17 @@ Stream keys live only in the macOS Keychain. Add each one yourself in Terminal. 
 ```sh
 security add-generic-password -a "$USER" -s ozo-youtube-stream-key -w
 security add-generic-password -a "$USER" -s ozo-twitch-stream-key -w
+security add-generic-password -a "$USER" -s ozo-kick-stream-key -w     # Kick (virtual station only)
 security add-generic-password -a "$USER" -s ozo-station-token -w        # optional: Stop from another machine
 ```
 
+Kick gives each account its own ingest server: copy the **Stream URL** from Kick's dashboard (`rtmps://<id>.global-contribute.live-video.net/app`) into the stream's `url` on the Streams page or in `virtual.json`, and only the **Stream Key** into the Keychain. Kick is a virtual-station destination (`station-virtual/`); the single station's sinks (YouTube, Twitch, both) don't offer it yet.
+
 The station reads a key only at Go live and keeps it in memory. It shows the key as `****` everywhere: in logs, status, events and errors.
 
-One caveat: a key is part of ffmpeg's arguments, so another program on the same Mac running as you can see it in `ps`.
+ffmpeg never holds a key: it publishes to the key relay on 127.0.0.1 (`relay.ts`) with a stand-in, and the relay swaps the key in and carries the stream on, over TLS for an `rtmps://` address. `ps` shows only the stand-in.
+
+**Every default ingest is RTMPS**, so the key never crosses the network in the clear: YouTube `rtmps://a.rtmps.youtube.com:443/live2`, Twitch `rtmps://ingest.global-contribute.live-video.net/app`. A station.json (or a virtual.json stream) that still names YouTube's old plain address, `rtmp://a.rtmp.youtube.com/live2`, is read as the rtmps one: same server and key, over TLS. Any other plain `rtmp://` address is kept as written, and the station logs a warning when it goes live with one (`run.ts plan` says so for a virtual stream).
 
 ## Machine settings: `~/.config/ozo/station.json`
 
@@ -53,7 +58,7 @@ This file sits outside every repo. Every field is optional:
 {
   "remote": { "enabled": false, "listen": "127.0.0.1", "port": 47139, "allow": ["127.0.0.1/32"] },
   "stations": [{ "name": "studio", "url": "http://<address>:47139" }],
-  "youtube": { "url": "rtmp://a.rtmp.youtube.com/live2" },
+  "youtube": { "url": "rtmps://a.rtmps.youtube.com:443/live2" },
   "twitch": { "url": "rtmps://ingest.global-contribute.live-video.net/app" },
   "uploadMbps": 20,
   "radio": { "enabled": false, "dir": "data/broadcast/radio", "r2": { "enabled": false, "bucket": "", "prefix": "" } },
@@ -89,6 +94,10 @@ The station catalog lives in `Broadcast/catalog.json` at the project root. That 
 - favourites weighted.
 
 **On screen:** only a song's title and "viviv". Never a path or a file name.
+
+## folof as the picture
+
+A stream can show a folof preset (the Chrome voxel garden, the Hacker shell) instead of Holo, or over it, and be steered on air: `?folof=<preset>` on `#/broadcast`, `"folof"` on a virtual stream, or the folof picker on the Streams page. Every change fades or melds, never cuts. A drift (`"drift"` on the stream, or the overlay's `&drift=…` options) lets the looks evolve on their own. A line sent to `POST /api/folof/command` (from a chat session, the starfield dashboard or the folof page's shell) changes it on the next frame. Details: `modules/folof/README.md`, On the broadcast station.
 
 ## Looks
 
@@ -137,14 +146,18 @@ The stream mix plays to its own output device, BlackHole 2ch by default (for a s
 
 ## Radio (fm's broadcast stations)
 
-The station's audio goes out as HLS: AAC at 128 kb/s in 6-second segments, a rolling playlist (`live.m3u8`), segment numbers taken from the clock so a restart never reuses a name.
+The station's audio goes out as HLS in the shape fm's `/live/<station>` player reads (`modules/ozo-fm/live.ts`, `hlsAudio.ts`): AAC at 128 kb/s in 6-second fMP4 segments (`seg-<n>.m4s`) behind one init segment (`init.mp4`, `#EXT-X-MAP`), and a rolling playlist (`index.m3u8`, the last 10 segments). Segment numbers are taken from the clock, so a restart never reuses a name. Safari plays it natively; other browsers through fm's own MSE player, which needs the fMP4 segments.
 
 - **ozo live:** a virtual stream with `"radio": "ozo-live"` (station-virtual) tees its audio into `data/broadcast/radio/ozo-live/` while the video goes to Twitch.
 - **Songs-only stations:** `bun station-virtual/radio.ts <station>` plays only the feed's cleared songs (the rights gate above), each at its playback gain, through one encoder into `data/broadcast/radio/<station>/`. `--list` shows what is on air for it.
-- **R2 upload** (`radio.ts`): new segments first, then the playlist, and the playlist only once every segment it names is up. Segments are cached for a day (immutable), the playlist for 1 s. Objects go to `<bucket>/<prefix>/<station>/`.
+- **R2 upload** (`radio.ts`): the init segment when it changed, new segments, then the playlist, and the playlist only once its init and every segment it names are up. Segments are cached for a day (immutable); the playlist and the init (rewritten under the same name when the encoder restarts) for 1 s. Objects go to `<bucket>/<prefix>/<station>/`.
   - Off unless station.json has `"radio": { "r2": { "enabled": true, "bucket": "<bucket>", "prefix": "live" } }` and the Keychain holds `ozo-r2-credentials` (the old `ava-r2-credentials` is still read) (JSON `{accountId, accessKeyId, secretAccessKey}`: an R2 token with write access to that one bucket).
   - Only in live mode, after the owner types `live <build hash>`. Test runs never upload.
   - Old segments: a bucket lifecycle rule deletes anything under the prefix after a day (`lifecycleRule()`). The one-bucket token can't set it, so the owner applies it once in Cloudflare.
+
+## Loudness
+
+The page's audio goes through ffmpeg's `loudnorm` in its live single-pass mode on every path (the Twitch or YouTube FLV, the tee, and the radio HLS): aimed at -15 so it lands near -14 LUFS, true-peak guard at -3 dBTP so the AAC encoder's overshoot stays under -1 dBTP. It looks 3 s ahead and moves the gain slowly, so it doesn't pump; timestamps are kept, so the video stays in sync. It is there because the page's sources differ: Generate plays near -20 LUFS, the feed's songs near -14 at their playback gain. Songs-only stations (`station-virtual/radio.ts`) skip it: each song is already at its gain with a limiter. `LOUDNESS` and `loudnessFilter()` in `ffmpeg.ts`; `hls.test.ts` runs ffmpeg on -22 and -15 dB noise and checks the result.
 
 ## Files
 

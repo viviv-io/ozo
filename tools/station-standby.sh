@@ -3,17 +3,20 @@
 # the stream manager (idle: it starts nothing until asked). Nothing goes live from here; going live stays the owner's
 # typed `live <build hash>`.
 #   tools/station-standby.sh print       # the plist it would install (nothing changes)
-#   tools/station-standby.sh install     # write ~/Library/LaunchAgents/<label>.plist and load it
+#   tools/station-standby.sh install     # write ~/Library/LaunchAgents/<label>.plist and load it (OZO_PROJECT=<dir> to name the project)
 #   tools/station-standby.sh uninstall   # unload it and move the plist to the Trash
 #   tools/station-standby.sh run         # what the login item runs (the wrapper below)
 # The wrapper: waits longer after each quick crash (5 s doubling to 5 min, reset after 10 minutes up), and rotates its
 # log under ~/Library/Logs/ozo-station (5 MB, five kept). KeepAlive brings it back after any exit.
 set -e
 app=${0:A:h:h}
+self=${0:A}   # inside a function zsh sets $0 to the function's name, so keep the script's path here
 label=io.viviv.ozo.station-standby
 plist=~/Library/LaunchAgents/$label.plist
 logs=~/Library/Logs/ozo-station
 bun=${BUN:-$(command -v bun)}
+# OZO_PROJECT at install goes into the plist, for a checkout that doesn't sit in its project's Tools/ folder
+project=${OZO_PROJECT:+"<key>OZO_PROJECT</key><string>${OZO_PROJECT:A}</string>"}
 [[ -z $bun ]] && { echo "bun not found"; exit 1; }
 
 body() { cat <<PLIST
@@ -21,14 +24,14 @@ body() { cat <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>$label</string>
-  <key>ProgramArguments</key><array><string>/bin/zsh</string><string>${0:A}</string><string>run</string></array>
+  <key>ProgramArguments</key><array><string>/bin/zsh</string><string>$self</string><string>run</string></array>
   <key>WorkingDirectory</key><string>$app</string>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>10</integer>
   <key>ProcessType</key><string>Interactive</string>
   <key>Nice</key><integer>0</integer>
-  <key>EnvironmentVariables</key><dict><key>PATH</key><string>${bun:h}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string></dict>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>${bun:h}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>$project</dict>
   <key>StandardOutPath</key><string>$logs/launchd.log</string>
   <key>StandardErrorPath</key><string>$logs/launchd.log</string>
 </dict></plist>
@@ -52,7 +55,7 @@ run() {
   local state=$logs/.crashes count=0 last=0 now=$(date +%s)
   [[ -f $state ]] && read count last < $state
   # a crash within 10 minutes of the last start counts; a longer run resets the back-off
-  if (( now - last < 600 )); then (( count++ )); else count=0; fi
+  if (( now - last < 600 )); then count=$(( count + 1 )); else count=0; fi   # not (( count++ )): it is "false" at 0, and set -e would exit
   print "$count $now" > $state
   if (( count > 0 )); then local wait=$(( 5 * 2 ** (count - 1) )); (( wait > 300 )) && wait=300; print "standby: quick restart #$count, waiting ${wait} s" | rotlog; sleep $wait; fi
   print "standby: starting (build $(git rev-parse --short=10 HEAD))" | rotlog

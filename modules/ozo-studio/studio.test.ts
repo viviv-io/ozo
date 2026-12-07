@@ -32,6 +32,7 @@ test('the guard answers /api/ on the page and lets everything else through', asy
     const r = await fetch('/api/sounds?sources=pool');
     expect(r.status).toBe(503);
     expect((await r.json()).sounds).toEqual([]);
+    expect((await fetch('/api/baton')).status).toBe(503);   // fetef's job list reads it; the page answers it, never the network
     await fetch('/assets/x.js');
     expect(seen).toEqual(['/assets/x.js']);
   } finally { G.fetch = realFetch; }

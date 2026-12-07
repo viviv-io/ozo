@@ -190,3 +190,42 @@ export function runDrift(h: DriftHost, subscribe?: (onSection: () => void) => ()
   const timer = setInterval(tick, 500);
   return () => { clearInterval(timer); off(); };
 }
+
+/** The drift's URL options, as the overlay takes them: `drift=voxel-shell:3,prism-drift:1` (weights after the colon,
+ *  1 when left out) plus hold, vary, meld, wander, min and follow=0|1. `known` filters the preset ids (the page passes
+ *  folof's presets). Null without `drift`. Pure. */
+export function driftFromQuery(q: URLSearchParams, known: (id: string) => boolean = () => true): DriftPatch | null {
+  const list = q.get('drift');
+  if (!list) return null;
+  const weights: Record<string, number> = {};
+  for (const part of list.split(',')) {
+    const [id = '', w] = part.split(':');
+    if (known(id)) weights[id] = Number.isFinite(Number(w)) && w ? Number(w) : 1;
+  }
+  const n = (k: string) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : undefined);
+  return { on: true, replace: true, weights, hold: n('hold'), vary: n('vary'), meld: n('meld'), wander: n('wander'), min: n('min'), follow: q.has('follow') ? q.get('follow') === '1' : undefined };
+}
+
+const DRIFT_LIST = /^[a-z0-9-]{1,48}(:\d{1,2}(\.\d+)?)?(,[a-z0-9-]{1,48}(:\d{1,2}(\.\d+)?)?){0,15}$/;
+const DRIFT_OPT = /^(hold|vary|meld|wander|min|follow)=(\d{1,4}(\.\d+)?)$/;
+
+/** A stream's drift written as one line in the overlay's terms: the list, then any options, space separated:
+ *  `voxel-shell:3,voxel-ecto-bloom:2 hold=90 meld=4 wander=0.5`. Returns its URL params (drift=…&hold=…), or null
+ *  when it isn't one. Shape only: the page drops ids that aren't presets. Pure. */
+export function driftSpecParams(spec: string): Record<string, string> | null {
+  const [list = '', ...opts] = spec.trim().split(/\s+/);
+  if (!DRIFT_LIST.test(list)) return null;
+  const out: Record<string, string> = { drift: list };
+  for (const o of opts) { const m = DRIFT_OPT.exec(o); if (!m) return null; out[m[1]!] = m[2]!; }
+  return out;
+}
+
+/** The other way: a page's query back to the one-line spec (null without `drift`, or when it isn't one). Pure. */
+export function driftSpecFrom(q: URLSearchParams): string | null {
+  const list = q.get('drift'); if (!list) return null;
+  const spec = [list, ...(['hold', 'vary', 'meld', 'wander', 'min', 'follow'] as const).filter((k) => q.has(k)).map((k) => `${k}=${q.get(k)}`)].join(' ');
+  return driftSpecParams(spec) ? spec : null;
+}
+
+/** The first look of a spec (a station shows it while the drift starts). */
+export const driftFirst = (spec: string): string => spec.trim().split(/[\s,:]/)[0] ?? '';
