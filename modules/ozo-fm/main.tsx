@@ -6,9 +6,9 @@
 import '../legacy/storage'; // old codename names still work (retired 6 Dec 2026)
 import 'maia-ui/styles.css';
 import './fm.css';
-import { StrictMode, useEffect, useRef, useState } from 'react';
+import { StrictMode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AudioStatsCollector, AudioStatsReadout, Collapsible, IconButton, LinkButton, MiniTransport, OnAirDot, Progress, ComfortControls, Dropzone, LevelMeter, OfflineBadge, PillButton, PlayIcon, RestoreIcon, Segmented, Select, TextField, Toggle, installUploadCounter } from 'maia-ui';
+import { AudioStatsCollector, AudioStatsReadout, Collapsible, IconButton, LinkButton, MiniTransport, OnAirDot, Progress, ComfortControls, Dropzone, LevelMeter, OfflineBadge, PillButton, PlayIcon, RestoreIcon, Segmented, Select, TextField, Toggle, installUploadCounter, sidePanel } from 'maia-ui';
 import { LiveMark } from '../../src/brand/LiveMark';
 import { CaptureBar } from '../capture/CaptureBar';
 import { useCapture } from '../capture/useCapture';
@@ -21,7 +21,7 @@ import { DEV_PLAYLISTS, PlaylistPlayer, allPlaylists, exportPlaylist, forgetPlay
 import { lookIntoPlaylist, loveLook, lovedLooks, tasteRow, unloveLook, type LovedLook } from './loves';
 import { StationDriver, loopWords, nowLine, positionAt, routeOf, stationById, stationSchedule, type Position } from './stations';
 import { StationList } from './StationList';
-import { LeadStudio } from './LeadStudio';
+import { InstrumentPanel } from './InstrumentPanel';
 import { applyPools, loadPools } from './leadPoolsStore';
 import { AtmosControl, Drawer, KeepTile, KekekFloat, KekekUnder, PlayerBar, StationSelect, SteerPad, TonePad, VolumeControl, useKekekFloat } from './Player';
 import { CONTROLS_STYLES, KEKEK_DOCKS, loadPrefs, savePrefs, type ControlsStyle, type DrawerTab, type FmLayoutPrefs, type KekekDock } from './layout';
@@ -161,7 +161,8 @@ function App() {
     measure();
     return () => { ro.disconnect(); removeEventListener('resize', measure); };
   }, [drawer, prefs, keysUnder, soundOpen, clean]);
-  const [poolsOpen, setPoolsOpen] = useState(false);
+  const instr = useMemo(() => sidePanel('ozo.fm.instruments.v1'), []);
+  const instrOpen = useSyncExternalStore(instr.subscribe, () => instr.get().open);
   const [statsOn, setStatsOn] = useState(() => { try { return localStorage.getItem(STATS_KEY) === 'on'; } catch { return false; } });
   const showStats = (on: boolean) => { setStatsOn(on); try { localStorage.setItem(STATS_KEY, on ? 'on' : 'off'); } catch { /* storage blocked */ } };
   useEffect(() => { void DEV_PLAYLISTS.then((d) => { if (d.length) setLists((l) => [...l, ...d.filter((x) => !l.some((y) => y.id === x.id))]); }); }, []);
@@ -295,7 +296,7 @@ function App() {
       if (e.code === 'Space' && !el.closest('input, button, select, [role=slider], [role=radio], [role=button]')) { e.preventDefault(); void toggle(); }
       if (e.code === 'KeyK' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); void keep(); }
       if (e.code === 'KeyP' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); showStats(!statsOn); }
-      if (e.code === 'KeyI' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); setPoolsOpen(true); }
+      if (e.code === 'KeyI' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); instr.toggle(); }
       if (e.code === 'KeyH' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); setClean(!clean); }
       if (e.key === 'Escape' && clean && !e.defaultPrevented && !el.closest('[role=dialog], .volume-pop')) setClean(false);
     };
@@ -464,7 +465,7 @@ function App() {
       </section>
       <section className="fm-sec" aria-label="Instruments">
         <span className="fm-label">Instruments</span>
-        <PillButton size="sm" className="fm-44" onClick={() => setPoolsOpen(true)}>Instrument pools… (key I)</PillButton>
+        <PillButton size="sm" className="fm-44" onClick={instr.toggle}>Instruments… (key I)</PillButton>
       </section>
       {headEl}
       <footer className="fm-foot">
@@ -491,7 +492,7 @@ function App() {
     <main ref={mainRef} className={`fm fm-v2${drawer ? ' fm-drawer-open' : ''}${clean ? ' fm-clean' : ''}`} data-tab={drawer ? tab : undefined}>
       <canvas ref={holo} className="fm-holo" aria-hidden />
       <canvas ref={over} className="fm-overlay" aria-hidden />
-      <LeadStudio open={poolsOpen} onClose={() => setPoolsOpen(false)} onTune={(x, y) => radio.setPuck(x, y)} />
+      <InstrumentPanel store={instr} stationKey={SCHED?.station ?? 'wander'} stationName={stationById(SCHED?.station ?? '')?.title ?? 'Free wander'} layers={() => radio.state().layers} puck={() => radio.state().puck} apply={(t) => radio.setTune(t)} onTune={(x, y) => radio.setPuck(x, y)} />
       {statsOn && (
         <AudioStatsReadout collector={stats} mode="overlay" corner="top-left" className="fm-stats" note={`Measured in this browser, nothing estimated or sent anywhere. Quality: ${liteWhy ? `lite (${liteWhy})` : 'full'}; ${capsWords(CAPS)}.`} />
       )}
@@ -528,7 +529,7 @@ function App() {
               if (o && (prefs.kekek === 'A' || phone)) setKeysUnder(false);
               if (o && phone) { setDrawer(false); kekekFloat.close(); }
             }}
-            keys={{ show: showKeys && !waiting, open: keysOpen, toggle: toggleKeys }} drawer={{ open: drawer, toggle: toggleDrawer }}
+            keys={{ show: showKeys && !waiting, open: keysOpen, toggle: toggleKeys }} drawer={{ open: drawer, toggle: toggleDrawer }} instruments={{ open: instrOpen, toggle: instr.toggle }}
             volume={volume} onVolume={setVol} onHide={() => setClean(true)} />
           {showKeys && prefs.kekek === 'A' && keysUnder && !clean && <KekekUnder />}
           <p className="fm-kept-msg fm-bar-msg" role="status" aria-live="polite">{drawer && tab === 'keep' ? '' : kept}</p>
