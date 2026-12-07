@@ -5,7 +5,9 @@
 import { fail, json, type Ctx } from '../../server/http';
 import { loopback } from '../mode';
 import * as pin from './index';
-import { liveAll, type Dep } from './liveness';
+import { liveAll, type Dep, type SiteLive } from './liveness';
+import { gateDb } from './instant';
+import { hostsOf, probeAll, type Probed } from './probe';
 
 const LOOP_IP = /^(127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/;
 const originOk = (o: string | null) => { if (!o) return true; try { return loopback(new URL(o).hostname); } catch { return false; } };
@@ -21,7 +23,18 @@ const viaCloudflare: Deployments = async () => {
   } catch { return null; }
 };
 
-export function makeRoutes(api: Pick<typeof pin, 'overview' | 'readPin' | 'reset' | 'push' | 'guest' | 'endGuest'> = pin, deployments: Deployments = viaCloudflare) {
+/** Asks every site's gate for its guest fingerprint (null when Cloudflare is not connected, so there is nowhere to ask). */
+export type Prober = (want: string) => Promise<Probed[] | null>;
+const viaProbe: Prober = async (want) => {
+  try {
+    const cf = await import('../cloudflare/index');
+    const o = await cf.overview();
+    if (o.data === 'missing') return null;
+    return await probeAll(hostsOf(o.projects, pin.PROJECTS, pin.ENVS), want);
+  } catch { return null; }
+};
+
+export function makeRoutes(api: Pick<typeof pin, 'overview' | 'readPin' | 'reset' | 'push' | 'guest' | 'endGuest'> = pin, deployments: Deployments = viaCloudflare, prober: Prober = viaProbe, mark: typeof pin.markLive = pin.markLive) {
   return async function routes({ p, m, url, req, ip }: Ctx): Promise<Response | null> {
     if (p !== '/api/site-pin' && !p.startsWith('/api/site-pin/')) return null;
     if (!loopback(url.hostname) || !ip || !LOOP_IP.test(ip) || !originOk(req.headers.get('Origin'))) return fail('loopback only', 403);
@@ -30,7 +43,23 @@ export function makeRoutes(api: Pick<typeof pin, 'overview' | 'readPin' | 'reset
     if (p === '/api/site-pin/status') {
       if (m !== 'GET') return fail('GET only', 405);
       const o = await api.overview();
-      return json({ sites: liveAll(pin.PROJECTS, pin.ENVS, o.state.pushes, await deployments()), at: new Date().toISOString() });
+      const last = o.state.pushes.find((x) => x.secret === 'GATE_DB');
+      if (last && !last.ok) return json({ mode: 'instant', ready: true, sites: pin.PROJECTS.flatMap((project) => pin.ENVS.map((env): SiteLive => ({ project, env, state: 'failed', pushedAt: last.at, deployedAt: null, note: last.note ?? 'the write failed' }))), at: new Date().toISOString() });
+      if (o.state.instant) {
+        // Instant mode: measured by asking each gate for its fingerprint (no code is sent). The time to live is recorded once.
+        const ins = o.state.instant;
+        const seen = await prober(ins.fp);
+        const ok = (seen ?? []).filter((x) => x.ok).map((x) => `${x.project}/${x.env}`);
+        const st = ok.length ? mark(ok, ins.fp) : o.state;
+        const liveAt = st.instant?.liveAt ?? ins.liveAt;
+        const sites = (seen ?? pin.PROJECTS.flatMap((project) => pin.ENVS.map((env) => ({ project, env, host: null, seen: null, ok: false, note: 'Cloudflare is not connected, so a site cannot be asked' } as Probed)))).map((x): SiteLive => {
+          const at = liveAt[`${x.project}/${x.env}`];
+          return x.ok || at ? { project: x.project, env: x.env, state: 'live', pushedAt: ins.at, deployedAt: at ?? null, note: at ? `live ${Math.max(0, Math.round((Date.parse(at) - Date.parse(ins.at)) / 1000))} s after it was set` : 'live', ...(at ? { seconds: Math.max(0, Math.round((Date.parse(at) - Date.parse(ins.at)) / 1000)) } : {}) }
+            : { project: x.project, env: x.env, state: x.note?.startsWith('Cloudflare') ? 'unknown' : 'waiting', pushedAt: ins.at, deployedAt: null, note: x.note ? x.note : 'asked; not showing the new code yet' };
+        });
+        return json({ mode: 'instant', ready: true, sites, at: new Date().toISOString() });
+      }
+      return json({ mode: 'secrets', ready: gateDb() !== null, sites: liveAll(pin.PROJECTS, pin.ENVS, o.state.pushes, await deployments()), at: new Date().toISOString() });
     }
     if (m !== 'POST') return fail('POST only', 405);
     if (req.headers.get('X-Site-Pin') !== '1') return fail('missing X-Site-Pin header', 403);

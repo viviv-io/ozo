@@ -141,6 +141,7 @@ function PinRow({ label, hasIt, shown, pin, onShow, busy, note }: { label: strin
 
 const LENGTHS = [{ value: '1', label: '1 h' }, { value: '4', label: '4 h' }, { value: '24', label: '24 h' }, { value: '72', label: '3 d' }, { value: 'x', label: 'Custom' }] as const;
 const STATE_TEXT: Record<SiteLive['state'], string> = { live: 'Live', deploying: 'Deploying', waiting: 'Pushed, needs a deploy', failed: 'Failed', unknown: 'Not checked' };
+const stateText = (s: SiteLive, mode: string) => (s.state === 'live' && s.seconds !== undefined ? `Live in ${s.seconds} s` : s.state === 'waiting' && mode === 'instant' ? 'Not showing it yet' : STATE_TEXT[s.state]);
 const siteName = (p: string) => p.replace(/^ozo-/, '');
 
 /** Set Guest Code: the code goes in the request body once, the field is cleared, and each site reports pushed, deploying, live. */
@@ -154,7 +155,7 @@ function GuestCode({ expires, onChanged, err }: { expires: string | null; onChan
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(t); }, []);
   const left = countdown(expires, now);
   const open = !!expires && left !== 'ended';
-  const { sites, err: liveErr, reload } = useGuestLive(!!expires);
+  const { sites, mode, ready, err: liveErr, reload } = useGuestLive(!!expires);
   const hours = len === 'x' ? custom : Number(len);
   const ok = /^\d{4}$/.test(code) && hours >= 1 && hours <= 168;
   const set = async () => {
@@ -184,11 +185,11 @@ function GuestCode({ expires, onChanged, err }: { expires: string | null; onChan
       ) : null}
       {expires && sites.length > 0 ? (
         <>
-          <p className="cb-note">{live} of {sites.length} live. A new code reaches a site only with that site's next deployment.</p>
+          <p className="cb-note">{live} of {sites.length} live. {mode === 'instant' ? 'Each site is asked for its state every few seconds; no code is sent.' : ready ? "Set up for instant codes, but a site only reads it after its next deploy of the new gate." : "A new code reaches a site only with that site's next deployment. Instant codes need a one-time setup (the owner's yes)."}</p>
           <ul className="cb-sitelive">
-            {sites.map((s) => <li key={`${s.project}/${s.env}`} data-state={s.state}><span aria-hidden>{s.state === 'live' ? '✓' : s.state === 'failed' ? '✗' : '…'}</span><b>{siteName(s.project)}</b><span className="cb-dim">{s.env}</span><span className="cb-live-state">{STATE_TEXT[s.state]}</span></li>)}
+            {sites.map((s) => <li key={`${s.project}/${s.env}`} data-state={s.state}><span aria-hidden>{s.state === 'live' ? '✓' : s.state === 'failed' ? '✗' : '…'}</span><b>{siteName(s.project)}</b><span className="cb-dim">{s.env}</span><span className="cb-live-state">{stateText(s, mode)}</span></li>)}
           </ul>
-          {needsDeploy ? <div className="cb-actions"><GlyphBtn label="Open Sites to Deploy" href="#/command/sites">{g(OPEN, 15)}</GlyphBtn></div> : null}
+          {needsDeploy && mode !== 'instant' ? <div className="cb-actions"><GlyphBtn label="Open Sites to Deploy" href="#/command/sites">{g(OPEN, 15)}</GlyphBtn></div> : null}
         </>
       ) : null}
       {liveErr ? <p className="cb-note" role="alert">{liveErr}</p> : null}
