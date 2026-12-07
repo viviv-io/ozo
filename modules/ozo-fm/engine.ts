@@ -12,6 +12,7 @@
 //
 // The chip sequencer runs on the main thread ahead of time (as pipip's own player does) and posts each tick with its
 // frame; every other layer is scheduled from the same rows, so nothing drifts.
+import { Headroom, type HeadroomMode } from './headroom';
 import { Sequencer } from '../synths/chip/sequencer';
 import { CHIPS } from '../synths/chip/chips';
 import { SAMPLES, tableFrom } from '../synths/chip/samples';
@@ -52,6 +53,8 @@ export interface FmState {
 
 export interface FmStats {
   peak: number; peakRecent: number; rms: number; seconds: number; silentReads: number; reads: number; pumpMs: number; pumpShare: number;
+  /** The scheduler's lookahead now (s), the times its timer came later than that, and the times the next note was already in the past. */
+  ahead: number; lateTimers: number; behind: number;
 }
 
 interface Running { k: number; bars: number; shape: CurveShape; release: string; name: string; startBar: number }
@@ -116,6 +119,10 @@ export class FmRadio {
   /** Called once when audio keeps running late (the scheduler fell behind the clock): the page steps down to lite. */
   onStrain: (() => void) | null = null;
   private strain = new Strain();
+  /** How far ahead the scheduler writes: adapts to a struggling page (headroom.ts); the manual mode is the listener's. */
+  readonly headroom = new Headroom();
+  private lastPump = 0;
+  setHeadroomMode(m: HeadroomMode): void { this.headroom.setMode(m); }
   /** A genre meld being written: its plan and the phrase step it is on (genreMeld.ts). */
   private gmeld: { plan: MeldPlan; k: number } | null = null;
   private travelling = true;
@@ -158,7 +165,7 @@ export class FmRadio {
   private slotGen: [number, number] = [0, 0];
   /** The slots were just filled (start or a loaded moment): the first phrase start writes nothing. */
   private fresh = true;
-  private st: FmStats = { peak: 0, peakRecent: 0, rms: 0, seconds: 0, silentReads: 0, reads: 0, pumpMs: 0, pumpShare: 0 };
+  private st: FmStats = { peak: 0, peakRecent: 0, rms: 0, seconds: 0, silentReads: 0, reads: 0, pumpMs: 0, pumpShare: 0, ahead: 0.2, lateTimers: 0, behind: 0 };
   private recent: number[] = [];
   private pumpTotal = 0;
   private pumpCalls = 0;
@@ -246,6 +253,7 @@ export class FmRadio {
     this.master!.fadeIn(0.4);
     this.nextTime = t + 0.06;
     this.startedWall = performance.now();
+    this.lastPump = 0;
     this.pump();
     this.timer = setInterval(() => this.pump(), 25);
     this.statTimer ??= setInterval(() => this.measure(), 50);
@@ -477,7 +485,13 @@ export class FmRadio {
     const t0 = performance.now();
     // Audio running late: the next row's time already passed (an underrun on a slow device). Visible tabs only.
     if (this.nextTime < ctx.currentTime - 0.02 && !(typeof document !== 'undefined' && document.hidden) && this.strain.hit(t0)) this.onStrain?.();
-    const ahead = typeof document !== 'undefined' && document.hidden ? 1.2 : 0.2;
+    const hidden = typeof document !== 'undefined' && document.hidden;
+    if (this.nextTime < ctx.currentTime - 0.005 && !hidden) this.st.behind++;
+    const raw = this.lastPump ? (t0 - this.lastPump) / 1000 : 0;
+    const gap = raw > 3 ? 0 : raw; // a tab that slept or a suspended context is not a struggling machine
+    this.lastPump = t0;
+    const ahead = hidden ? 1.2 : this.headroom.pump(t0 / 1000, hidden ? 0 : gap);
+    this.st.ahead = ahead; this.st.lateTimers = this.headroom.late;
     while (this.nextTime < ctx.currentTime + ahead) {
       const tick = seq.next();
       if (tick.k === 0) this.row(tick.order, tick.row, this.nextTime, 15 / seq.tempo);
