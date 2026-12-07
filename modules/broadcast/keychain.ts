@@ -2,9 +2,10 @@
 // asks for a secret, never writes one to a file, and never returns one over HTTP. the owner adds them himself:
 //   security add-generic-password -a "$USER" -s ozo-youtube-stream-key -w
 //   security add-generic-password -a "$USER" -s ozo-twitch-stream-key -w   (Twitch)
+//   security add-generic-password -a "$USER" -s ozo-kick-stream-key -w     (Kick; its Stream URL goes in the stream's url)
 //   security add-generic-password -a "$USER" -s ozo-station-token -w        (remote Stop, optional)
 //   security add-generic-password -a "$USER" -s ozo-r2-credentials -w       (radio upload: JSON {accountId, accessKeyId, secretAccessKey})
-export const SERVICES = { youtube: 'ozo-youtube-stream-key', twitch: 'ozo-twitch-stream-key', token: 'ozo-station-token', r2: 'ozo-r2-credentials' } as const;
+export const SERVICES = { youtube: 'ozo-youtube-stream-key', twitch: 'ozo-twitch-stream-key', kick: 'ozo-kick-stream-key', token: 'ozo-station-token', r2: 'ozo-r2-credentials' } as const;
 export const addCommand = (service: string) => `security add-generic-password -a "$USER" -s ${service} -w`;
 
 import { keychainNames } from '../legacy/names';

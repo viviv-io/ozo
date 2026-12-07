@@ -97,7 +97,16 @@ export interface Relay {
 export interface RelayOpts {
   /** Tests: connect somewhere else instead of the parsed host (the TLS name stays the parsed host). */
   connect?: (t: IngestTarget) => net.Socket;
+  /** Tests: dial this host and port instead, with everything else as for the real ingest (TLS for rtmps, its name). */
+  via?: { host: string; port: number };
   log?: (line: string) => void;
+}
+
+/** The connection to the ingest: TLS for rtmps (the ingest's own name for SNI and the certificate check), plain TCP
+ *  for rtmp. `via` (tests) only changes where it dials. */
+export function dialIngest(t: IngestTarget, via?: { host: string; port: number }): net.Socket {
+  const host = via?.host ?? t.host, port = via?.port ?? t.port;
+  return t.tls ? tls.connect({ host, port, servername: t.host }) : net.connect({ host, port });
 }
 
 /** Starts a one-connection relay to `target` (an rtmp(s) address with the key). The listener closes once ffmpeg
@@ -112,7 +121,7 @@ export function startRelay(target: string, o: RelayOpts = {}): Relay {
   const server = net.createServer({ pauseOnConnect: true }, (c) => {
     if (client) { c.destroy(); return; }
     client = c; server.close();
-    up = o.connect ? o.connect(t) : t.tls ? tls.connect({ host: t.host, port: t.port, servername: t.host }) : net.connect({ host: t.host, port: t.port });
+    up = o.connect ? o.connect(t) : dialIngest(t, o.via);
     const end = (why: string) => { if (why) log(`relay: ${why}`); client?.destroy(); up?.destroy(); };
     up.on('error', (e) => end(`ingest: ${(e as Error).message}`));
     c.on('error', () => end(''));

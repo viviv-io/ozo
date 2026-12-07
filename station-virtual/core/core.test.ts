@@ -169,3 +169,20 @@ test('the manager answers loopback names only (a DNS-rebinding page sends its ow
   expect((await m.handle(new Request('http://127.0.0.1:5849/streams'))).status).toBe(200);
   expect((await m.handle(new Request('http://localhost:5849/streams'))).status).toBe(200);
 });
+
+test('a stream with further destinations redacts every one of their keys in its log', async () => {
+  const { Stream } = await import('./stream');
+  const keys = ['live_1_FAKEmainkey', 'yt-FAKE-key-0001', 'sk_FAKEkick00001'];
+  const said: string[] = [];
+  const a = {
+    browser: '/nonexistent', pageUrl: () => '', browserArgs: () => [], dark: () => false,
+    target: () => ({ url: `rtmps://x/app/${keys[0]}`, shown: 'rtmps://x/app/****', secret: keys[0], more: [{ dest: 'youtube', url: `rtmps://y/live2/${keys[1]}`, shown: 'rtmps://y/live2/****', secret: keys[1] }, { dest: 'kick', url: `rtmps://z/app/${keys[2]}`, shown: 'rtmps://z/app/****', secret: keys[2] }] }),
+    sink: () => { throw new Error('not here'); },
+    redact: (t: string, secrets: (string | null)[]) => secrets.reduce<string>((x, s) => (s ? x.split(s).join('****') : x), t),
+  };
+  const s = new Stream({ id: 'm', dest: 'twitch', theme: 'D', lockup: 'L3', genre: null, look: null, mood: null }, a, { mode: 'live', stamp: 's', darkSeconds: 10, log: (l) => said.push(l) });
+  expect(s.secrets).toEqual(keys);
+  s.log(`failed: ${keys.join(' ')}`);
+  for (const k of keys) { expect(s.lines.join('\n')).not.toContain(k); expect(said.join('\n')).not.toContain(k); }
+  await s.stop();
+});

@@ -17,7 +17,8 @@
 import '../modules/legacy/env'; // old codename names still work (retired 6 Dec 2026)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { configFile, dark, DARK, DARK_SECONDS, encoding, findBrowser, readConfig, type VirtualStream } from './config';
+import { plainRtmp, shownUrl } from '../modules/broadcast/ffmpeg';
+import { configFile, dark, DARK, DARK_SECONDS, DEFAULT_URL, encoding, findBrowser, readConfig, type VirtualStream } from './config';
 import { Manager } from './core/manager';
 import { Stream } from './core/stream';
 import { gpuBusy, sh, stampOf, treeUsage, type Mode, type VirtualStatus } from './core/types';
@@ -39,6 +40,13 @@ if (cmd === 'live') {
   const { buildHash: hash } = await import('./ozo');
   const want = phrase(hash());
   if (!process.stdin.isTTY || !hash()) { say('live needs a terminal and a git build: the owner types the go-live phrase himself. Nothing started.'); process.exit(2); }
+  if (flag('--bandwidth-test')) {
+    const ids0 = argv.slice(1).filter((a) => !a.startsWith('--'));
+    for (const s of readConfig().config.streams.filter((x) => !ids0.length || ids0.includes(x.id))) {
+      const real = [...new Set([s.dest, ...(s.also ?? []).map((a) => a.dest)].filter((d) => d !== 'twitch' && d !== 'file'))];
+      if (real.length) say(`! ${s.id}: the bandwidth test is Twitch's only: its ${real.join(' and ')} destination${real.length === 1 ? '' : 's'} would go out for real.`);
+    }
+  }
   say(`This sends to the platforms from build ${hash()}${flag('--bandwidth-test') ? ' (Twitch bandwidth test: the channel never shows it)' : ''}. Run \`bun station-virtual/privacy-check.ts\` first.`);
   const typed = (prompt(`Type "${want}" to go live, anything else stops:`) ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
   if (typed !== want) { say('Stopped. Nothing was sent.'); process.exit(1); }
@@ -82,7 +90,8 @@ async function once() {
   if (cmd === 'plan') {
     const browser = findBrowser(config);
     say(`browser: ${browser ? browser.split('/').pop() : 'none found'} · ffmpeg: ${Bun.which('ffmpeg') ? 'yes' : 'no'} · ozo: ${config.ozo}`);
-    for (const s of streams) say(`- ${s.id}: theme ${s.theme}, lockup ${s.lockup}, genre ${s.genre ?? 'rotation'}${s.mood ? `, mood ${s.mood}` : ''}${s.look ? `, look ${s.look}` : ''} → ${s.dest}${s.key ? ` (key: Keychain ${s.key})` : ''}\n    test: ${encoding(s, 'test', flag('--encode')).label}\n    live: ${encoding(s, 'live').label}`);
+    for (const s of streams) for (const d of s.dest === 'file' ? [] : [{ dest: s.dest, url: s.url }, ...(s.also ?? [])]) { const w = plainRtmp(d.url ?? DEFAULT_URL[d.dest] ?? ''); if (w) say(`! ${s.id}: ${w}`); }
+    for (const s of streams) say(`- ${s.id}: theme ${s.theme}, lockup ${s.lockup}, genre ${s.genre ?? 'rotation'}${s.mood ? `, mood ${s.mood}` : ''}${s.look ? `, look ${s.look}` : ''} → ${s.dest}${s.key ? ` (key: Keychain ${s.key})` : ''}${(s.also ?? []).map((a) => `\n    also → ${a.dest} (key: Keychain ${a.key}${a.url ? `, ${shownUrl(a.url)}` : ''})`).join('')}\n    test: ${encoding(s, 'test', flag('--encode')).label}\n    live: ${encoding(s, 'live').label}`);
     process.exit(0);
   }
   const { adapter, why } = ozoAdapter(config, flag('--encode'), { bandwidthTest: flag('--bandwidth-test') });
