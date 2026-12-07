@@ -33,13 +33,14 @@ describe('instant guest()', () => {
     const calls: { cmd: string[]; sql: string }[] = [];
     const run: Exec = async (cmd, o) => {
       if (cmd[0] === 'security') return { code: 0, out: cmd.includes('find-generic-password') ? '5150\n' : '', err: '' };
-      const f = cmd[cmd.indexOf('--file') + 1];
-      calls.push({ cmd, sql: f ? readFileSync(f, 'utf8') : '' });
+      const f = cmd.includes('--file') ? cmd[cmd.indexOf('--file') + 1] : undefined;
+      if (!f) return { code: 0, out: 'Success', err: '' };   // a Pages secret push (the hash on stdin)
+      calls.push({ cmd, sql: readFileSync(f, 'utf8') });
       void o; return { code: 0, out: 'Success', err: '' };
     };
     return { run, calls };
   };
-  test('one D1 write, no Pages secret pushes, the code in neither argv nor the SQL nor the state file; the file is gone after', async () => {
+  test('one D1 write plus the secrets as fallback; the code in neither argv nor the SQL nor the state file; the file is gone after', async () => {
     const { run, calls } = rec(); const path = tmp();
     const s = await guest('5150', 4, run, path, ['ozo-site'], () => T, 'ozo-gate');
     expect(calls).toHaveLength(1);

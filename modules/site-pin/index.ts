@@ -137,7 +137,9 @@ export async function guest(pin: string, hours: number, run: Exec = exec, path =
     const hash = await makePinHash(pin);
     const at = now().toISOString();
     const w = await writeRow(db, hash, expires, at, run, wranglerEnv());
-    const pushes: Push[] = [{ project: 'all', env: 'all', ok: w.ok, at, secret: 'GATE_DB', ...(w.note ? { note: w.note } : {}) }];
+    // The secrets go too: a site whose deploy does not have the D1 binding yet still reads them (and they are the fallback if D1 is down).
+    const secrets = [...await pushHash(hash, projects, run, now, 'GUEST_PIN_HASH'), ...await pushHash(expires, projects, run, now, 'GUEST_EXPIRES')];
+    const pushes: Push[] = [{ project: 'all', env: 'all', ok: w.ok, at, secret: 'GATE_DB', ...(w.note ? { note: w.note } : {}) }, ...secrets];
     if (!w.ok) return writeState({ at, action: 'guest', pushes, guestExpires: expires }, path);
     return writeState({ at, action: 'guest', pushes, guestExpires: expires, instant: { fp: await fingerprint(hash, expires), at, liveAt: {} } }, path);
   }
@@ -152,8 +154,9 @@ export async function endGuest(run: Exec = exec, path = statePath(), projects: r
   if (db) {
     const at = now().toISOString();
     const w = await writeRow(db, '', ended, at, run, wranglerEnv());
+    const secrets = await pushHash(ended, projects, run, now, 'GUEST_EXPIRES');   // sites without the binding yet, and the D1 fallback
     await run(['security', 'delete-generic-password', '-s', GUEST_SERVICE, '-a', ACCOUNT]);
-    const pushes: Push[] = [{ project: 'all', env: 'all', ok: w.ok, at, secret: 'GATE_DB', ...(w.note ? { note: w.note } : {}) }];
+    const pushes: Push[] = [{ project: 'all', env: 'all', ok: w.ok, at, secret: 'GATE_DB', ...(w.note ? { note: w.note } : {}) }, ...secrets];
     return writeState({ at, action: 'guest', pushes, guestExpires: ended, ...(w.ok ? { instant: { fp: await fingerprint('', ended), at, liveAt: {} } } : {}) }, path);
   }
   const pushes = await pushHash(ended, projects, run, now, 'GUEST_EXPIRES');
