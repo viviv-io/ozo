@@ -57,3 +57,6 @@
 /* the drift panel: a weight slider per look with its Take out button beside it */
 .folof-drift { display: flex; flex-direction: column; gap: 10px; min-width: 300px; }
 .folof-drift-look { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+
+/* the render size readout: quiet, beside the bar's controls */
+.folof-res { font-size: 11px; color: var(--ink-faint, #8b90a3); font-variant-numeric: tabular-nums; white-space: nowrap; }
