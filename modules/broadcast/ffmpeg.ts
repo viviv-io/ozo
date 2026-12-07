@@ -66,9 +66,24 @@ export function flvArgs(o: VideoOpts, target: string, tcUrl?: string): string[] 
 export function teeArgs(o: VideoOpts, targets: string[], tcUrls: (string | undefined)[] = []): string[] {
   const d = { ...DEFAULTS, ...o };
   const esc = (t: string) => t.replace(/([|\[\]\\])/g, '\\$1');
-  const tc = (i: number) => (tcUrls[i] ? `:rtmp_tcurl=${tcUrls[i]!.replace(/([:\\])/g, '\\$1')}` : '');
+  // the tee unescapes its list once (splitting on |) and each slave's options once more (splitting on :), so a ':' in
+  // an option value needs two backslashes; with one, ffmpeg refuses every output ("No option found near //…", seen
+  // with ffmpeg 9.1, 7 Dec 2026). Ingest addresses have no backslash, | or brackets.
+  const tc = (i: number) => (tcUrls[i] ? `:rtmp_tcurl=${tcUrls[i]!.replace(/:/g, '\\\\:')}` : '');
   return [...head(o.input), '-map', '0:v:0', '-map', '0:a:0', ...videoCodec(o), ...audioCodec(d.audioKbps), '-flags', '+global_header',
     '-f', 'tee', targets.map((t, i) => `[f=flv:onfail=ignore:flvflags=no_duration_filesize${tc(i)}]${esc(t)}`).join('|')];
+}
+
+/** A line of ffmpeg's stderr that says one of the tee's outputs failed (onfail=ignore keeps the others going, so this
+ *  is the only sign), with the output it names: by its number (#n, from 0) or its address, matched against `targets`
+ *  (null: not known, or all of them). null for any other line. */
+export function teeFailure(line: string, targets: readonly string[]): { index: number | null } | null {
+  if (/All tee outputs failed/i.test(line)) return { index: null };
+  const n = line.match(/Slave muxer #(\d+) failed/i);
+  if (n) { const i = Number(n[1]); return { index: i < targets.length ? i : null }; }
+  const q = line.match(/Slave '([^']*)'/i);
+  if (q) { const i = targets.findIndex((t) => q[1].includes(t)); return { index: i >= 0 ? i : null }; }
+  return null;
 }
 
 export interface HlsOpts { input: InputKind; dir: string; segmentSeconds?: number; listSize?: number; audioKbps?: number }
@@ -104,7 +119,20 @@ export function pcmDecodeArgs(file: string, gainDb: number): string[] {
     '-af', `volume=${gainDb.toFixed(1)}dB,alimiter=limit=0.891:level=false`, '-ar', '48000', '-ac', '2', '-f', 's16le', 'pipe:1'];
 }
 
-export const YOUTUBE_RTMP = 'rtmp://a.rtmp.youtube.com/live2';
+/** YouTube's primary ingest over RTMPS (TLS on 443): the key never crosses the network in the clear. */
+export const YOUTUBE_RTMPS = 'rtmps://a.rtmps.youtube.com:443/live2';
+/** YouTube's old plain-RTMP primary ingest (port 1935, no TLS: the key travels in the clear). Kept only to recognise it. */
+export const YOUTUBE_PLAIN_RTMP = 'rtmp://a.rtmp.youtube.com/live2';
+/** A config that still names YouTube's plain primary ingest gets the RTMPS one: same server, same key, over TLS.
+ *  Every other address comes back as it was (check it with plainRtmp). */
+export const secureIngest = (url: string): string => (/^rtmp:\/\/a\.rtmp\.youtube\.com(:1935)?\/live2\/*$/i.test(url) ? YOUTUBE_RTMPS : url);
+/** A warning for a live address without TLS (rtmp://, not loopback): the key would cross the network in the clear.
+ *  null for rtmps and for this Mac. */
+export function plainRtmp(url: string): string | null {
+  const m = url.match(/^rtmp:\/\/([^/:\s]+)/i);
+  if (!m || /^(127\.0\.0\.1|localhost|\[::1\])$/i.test(m[1])) return null;
+  return `${shownUrl(url)} is plain rtmp: the stream key crosses the network unencrypted. Use the platform's rtmps:// address.`;
+}
 /** Twitch picks the nearest ingest itself at this address; station.json can name a specific one. */
 export const TWITCH_RTMPS = 'rtmps://ingest.global-contribute.live-video.net/app';
 /** The ingest address with the key; only ever handed to spawn(), never shown. */

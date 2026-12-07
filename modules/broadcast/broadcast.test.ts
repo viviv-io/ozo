@@ -328,6 +328,15 @@ test('Twitch: RTMPS ingest, CBR at 6000k with 2 s keyframes; both at once throug
   expect(redact(t, [KEY, 'live_123456_abcdefghijkl'])).not.toMatch(/abcd-efgh|live_123456/);
   expect(flvArgs({ input: 'webm', encoder: 'libx264', cbr: true }, '/x.flv').join(' ')).toContain('nal-hrd=cbr');
 });
+
+test('Kick: each account has its own ingest, shown and redacted like the others', () => {
+  const base = 'rtmps://abc123def456.global-contribute.live-video.net/app', key = 'sk_us-west-2_FAKEfakeFAKEfake0000'; // made up
+  const k = rtmpUrl(base, key);
+  expect(shownUrl(base)).toBe(`${base}/****`);
+  expect(redact(`[flv @ 0x1] failed to connect to ${k}: broken pipe`)).not.toContain('sk_us-west-2');
+  expect(redact(`tee: ${k}|rtmp://a.rtmp.youtube.com/live2/abcd-efgh-ijkl-mnop`, [key])).not.toMatch(/sk_us|abcd-efgh/);
+  expect(redact(`key ${key} alone`, [key])).toBe('key **** alone');
+});
 test('destinations: both needs both keys; health and upload need show per destination', () => {
   const dir = tmp();
   const keys: Record<string, string> = { 'ozo-youtube-stream-key': KEY };
@@ -370,4 +379,57 @@ test('going live, ffmpeg\'s argv holds only loopback relays with stand-ins, neve
   expect(all).toContain('rtmp_tcurl=');
   expect(relayed.length).toBe(2); // the relays (in this process) are the only holders of the keys
   st.stop('test over');
+});
+
+test('YouTube goes over RTMPS: the default, an old station.json upgraded, the key shown as **** and redacted', async () => {
+  const { YOUTUBE_RTMPS, YOUTUBE_PLAIN_RTMP, secureIngest, plainRtmp } = await import('./ffmpeg');
+  const dir = tmp();
+  expect(YOUTUBE_RTMPS).toBe('rtmps://a.rtmps.youtube.com:443/live2');
+  expect(readConfig(join(dir, 'none.json')).youtube.url).toBe(YOUTUBE_RTMPS);
+  // a station.json that still names the plain address (or with :1935, or a trailing slash) gets the rtmps one
+  for (const old of [YOUTUBE_PLAIN_RTMP, 'rtmp://a.rtmp.youtube.com:1935/live2', 'rtmp://a.rtmp.youtube.com/live2/']) {
+    writeFileSync(join(dir, 'station.json'), JSON.stringify({ youtube: { url: old } }));
+    expect(readConfig(join(dir, 'station.json')).youtube.url).toBe(YOUTUBE_RTMPS);
+  }
+  // any other address is kept as written; a plain one is warned about, rtmps and this Mac are not
+  writeFileSync(join(dir, 'station.json'), JSON.stringify({ youtube: { url: 'rtmp://b.rtmp.youtube.com/live2' } }));
+  expect(readConfig(join(dir, 'station.json')).youtube.url).toBe('rtmp://b.rtmp.youtube.com/live2');
+  expect(secureIngest('rtmps://x.example/app')).toBe('rtmps://x.example/app');
+  expect(plainRtmp('rtmp://b.rtmp.youtube.com/live2')).toContain('unencrypted');
+  expect(plainRtmp('rtmp://b.rtmp.youtube.com/live2')).toContain('live2/****');
+  expect(plainRtmp(YOUTUBE_RTMPS)).toBeNull(); expect(plainRtmp(TWITCH_RTMPS)).toBeNull(); expect(plainRtmp('rtmp://127.0.0.1:4000/app')).toBeNull();
+  // shown and redacted with the port in the address
+  const url = rtmpUrl(YOUTUBE_RTMPS, KEY);
+  expect(url).toBe(`rtmps://a.rtmps.youtube.com:443/live2/${KEY}`);
+  expect(shownUrl(YOUTUBE_RTMPS)).toBe('rtmps://a.rtmps.youtube.com:443/live2/****');
+  expect(redact(`[tls] failed to connect to ${url}`)).not.toContain(KEY);
+  expect(redact(`[tls] failed to connect to ${url}`)).toContain('a.rtmps.youtube.com:443/live2/****');
+  // straight to ffmpeg (no relay), an rtmps target is a live FLV target: no -y, the FLV flags for a live stream
+  const a = flvArgs({ input: 'webm', cbr: true }, url);
+  expect(a.at(-1)).toBe(url); expect(a).toContain('-flvflags'); expect(a).not.toContain('-y');
+});
+
+test('the single station sends YouTube to the rtmps ingest through the relay, and warns about a plain address', () => {
+  const dir = tmp();
+  const keys: Record<string, string> = { 'ozo-youtube-stream-key': KEY };
+  const argvs: string[][] = [], relayed: string[] = [];
+  const spawn = (argv: string[]) => { argvs.push(argv); return { pid: 1, stdin: { write() {}, end() {} }, stdout: new ReadableStream(), stderr: new ReadableStream(), exited: new Promise<number>(() => {}), kill() {} }; };
+  const relay = (t: string) => { relayed.push(t); return { url: 'rtmp://127.0.0.1:4001/live2/ozokeystand1', tcUrl: t.replace(/\/[^/]+$/, ''), close: () => {} }; };
+  const make = (file: string) => new Station({ dataDir: dir, config: () => readConfig(file), feed: null, secret: (s) => keys[s] ?? null, ffmpeg: () => '/bin/ffmpeg', spawn, relay });
+  const st = make(join(dir, 'none.json'));
+  st.start({ sink: 'youtube' });
+  (st as unknown as { makeSinks(m: string): Sink[] }).makeSinks('video/mp4;codecs=avc1,mp4a');
+  expect(relayed[0]).toBe(`rtmps://a.rtmps.youtube.com:443/live2/${KEY}`); // the relay, in this process, holds the key
+  const argv = argvs[0].join(' ');
+  expect(argv).not.toContain(KEY);
+  expect(argv).toContain('-rtmp_tcurl rtmps://a.rtmps.youtube.com:443/live2');
+  expect(JSON.stringify(st.status())).not.toContain('a.rtmp.youtube.com');
+  st.stop('test over');
+  writeFileSync(join(dir, 'station.json'), JSON.stringify({ youtube: { url: 'rtmp://b.rtmp.youtube.com/live2' } }));
+  const st2 = make(join(dir, 'station.json'));
+  st2.start({ sink: 'youtube' });
+  (st2 as unknown as { makeSinks(m: string): Sink[] }).makeSinks('video/mp4;codecs=avc1,mp4a');
+  expect(readFileSync(join(dir, 'events.jsonl'), 'utf8')).toContain('unencrypted');
+  expect(readFileSync(join(dir, 'events.jsonl'), 'utf8')).not.toContain(KEY);
+  st2.stop('test over');
 });

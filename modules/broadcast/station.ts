@@ -13,7 +13,7 @@ import { Viewers } from './viewers';
 import { readChatConfig } from './chat/youtube';
 import { CARDS, type ScreenCard, type ScreenState, type StreamOutPick } from './layout';
 import { lookRows } from './looks';
-import { backoff, canCopy, DEFAULTS, flvArgs, hlsArgs, inputOf, rtmpUrl, shownUrl, teeArgs } from './ffmpeg';
+import { backoff, canCopy, DEFAULTS, flvArgs, hlsArgs, inputOf, plainRtmp, rtmpUrl, shownUrl, teeArgs } from './ffmpeg';
 import { startRelay, type Relay } from './relay';
 import type { Feed } from './feed';
 import { addCommand, SERVICES } from './keychain';
@@ -153,6 +153,8 @@ export class Station {
       const targets: string[] = [], shown: string[] = [];
       if (yt) { targets.push(rtmpUrl(cfg.youtube.url, this.key!)); shown.push(shownUrl(cfg.youtube.url)); this.destHealth.set('youtube', { state: 'ok', lastError: null }); }
       if (tw) { targets.push(rtmpUrl(cfg.twitch.url, this.key2!)); shown.push(shownUrl(cfg.twitch.url)); this.destHealth.set('twitch', { state: 'ok', lastError: null }); }
+      // an ingest named in station.json without TLS: said loudly in the log (YouTube's old address is already upgraded)
+      for (const [on, url] of [[yt, cfg.youtube.url], [tw, cfg.twitch.url]] as const) { const w = on ? plainRtmp(url) : null; if (w) this.log.add('warn', w); }
       // ffmpeg gets loopback relays with stand-ins, never the keys: argv is visible to every process (ps)
       const relays = targets.map((t) => (this.d.relay ?? startRelay)(t));
       const urls = relays.map((r) => r.url), tcs = relays.map((r) => r.tcUrl);

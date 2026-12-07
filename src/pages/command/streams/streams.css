@@ -1,43 +1,54 @@
-/* #/command/streams: a card per stream; one column on a phone, as many as fit on a desktop. */
-.st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: var(--space-3, 12px); align-items: start; }
-.st-card, .st-add, .st-banner { display: flex; flex-direction: column; gap: var(--space-2, 8px); min-width: 0; }
+/* #/command/streams: one card per stream, each a maia-ui Workbench (preview hero, health strip and log under it,
+   inspector tabs beside it; it stacks by its own width). One stream per row on a laptop; two side by side once the
+   wide page has room for two 860 px cards. */
+.st-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(860px, 100%), 1fr)); gap: var(--space-4, 16px); align-items: start; }
+/* A card never grows so wide that its 16:9 preview is taller than the window (room left for the head and the strip);
+   a lone stream on a big screen is centred instead. 420px is the inspector, the gap and the card's padding. */
+.st-grid > .st-card { width: 100%; max-width: calc((100vh - 240px) * 16 / 9 + 420px); justify-self: center; }
+.st-card, .st-add, .st-banner { display: flex; flex-direction: column; gap: var(--space-3, 12px); min-width: 0; }
 .st-banner { margin-bottom: var(--space-3, 12px); }
-.st-add { margin-top: var(--space-3, 12px); }
 .st-card h2, .st-add h2 { margin: 0; font-size: var(--text-lg, 18px); }
-.st-head { display: flex; align-items: center; gap: var(--space-2, 8px); flex-wrap: wrap; }
-.st-head .dim, .st-card .dim, .st-add .dim { color: var(--ink-dim); }
+.st-card .dim, .st-add .dim { color: var(--ink-dim); }
+
+/* Head: name, state and destination on the left; the stream's actions on the right (they wrap under on a phone). */
+.st-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.st-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.st-actions, .st-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* The hero: the stream's own picture at 16:9, as large as the column lets it be. */
 .st-thumb { aspect-ratio: 16 / 9; width: 100%; border-radius: 10px; overflow: hidden; background: #000; border: 1px solid var(--hairline-soft); }
 .st-thumb img, .st-live img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
 .st-live img { border-radius: 10px; border: 1px solid var(--hairline); }
-.st-thumb-empty { height: 100%; display: grid; place-items: center; color: var(--ink-faint); font-size: var(--text-sm, 13px); }
-.st-actions, .st-quick { display: flex; flex-wrap: wrap; gap: 6px; }
-.st-pickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr)); gap: var(--space-2, 8px); }
-.st-health { display: flex; flex-direction: column; gap: 4px; font-size: var(--text-sm, 13px); }
-.st-meter { display: grid; grid-template-columns: 4.5em minmax(60px, 1fr) auto; align-items: center; gap: 8px; }
-.st-meter > span:first-child { color: var(--ink-dim); }
-.st-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; color: var(--ink-dim); }
-.st-target { margin: 0; font-family: var(--mono, ui-monospace, monospace); font-size: 12px; overflow-wrap: anywhere; }
-.st-ok { color: var(--ink); }
-.st-warn { color: #f0b35a; }
-.st-error { color: #ff7a7a; margin: 0; overflow-wrap: anywhere; }
-.st-owner { display: flex; flex-direction: column; gap: 6px; }
+.st-thumb-empty { height: 100%; display: grid; place-items: center; color: var(--ink-faint); font-size: var(--text-sm, 13px); padding: 12px; text-align: center; }
+
+/* Under the hero: the health strip, any error, the output path, the folded log. */
+.st-target { margin: 0; font-family: var(--mono, ui-monospace, monospace); font-size: 11px; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-warn { color: var(--warn, #f0b35a); }
+.st-error { color: var(--error, #ff7a7a); margin: 0; overflow-wrap: anywhere; font-size: var(--text-sm, 13px); }
+.st-card .collapsible-meta { font-family: var(--mono, ui-monospace, monospace); font-size: 11px; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* The inspector: tabs, then one pane at a time. */
+.st-pane { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.st-note { margin: 0; font-size: 12px; }
+.st-pickers > .select-row.stack { padding: 0; justify-content: flex-start; }
+.st-pickers .select-row select { width: 100%; }
+.st-owner { display: flex; flex-direction: column; gap: 10px; }
 .st-cmd, .st-add-row { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
-.st-cmd > :first-child { flex: 1 1 220px; min-width: 0; }
+.st-cmd > :first-child { flex: 1 1 200px; min-width: 0; }
+
+/* Which overlays a stream shows (maia-ui Toggles), saved per stream: one column in the inspector. */
+.st-overlays { margin: 0; padding: 0; border: 0; min-width: 0; }
+.st-overlays legend { padding: 0; font-size: var(--text-sm, 13px); color: var(--ink-dim); }
+.st-overlay-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 4px; }
+.st-overlay-note { margin: 6px 0 0; font-size: 12px; }
+
+/* Add a stream and the phone link share a row under the streams. */
+.st-foot { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: var(--space-4, 16px); margin-top: var(--space-4, 16px); align-items: start; }
 .st-add-row > * { flex: 1 1 160px; min-width: 0; }
 .st-add-row > button { flex: 0 0 auto; }
+.st-add-url { display: flex; flex-direction: column; gap: 4px; }
+.st-add-url p { margin: 0; font-size: var(--text-sm, 13px); }
 .st-live { display: flex; flex-direction: column; gap: 10px; }
 .st-live p { margin: 0; }
-@media (max-width: 520px) {
-  .st-meter { grid-template-columns: 4em 1fr; }
-  .st-meter > span:last-child { grid-column: 1 / -1; }
-}
 /* ozo's app.css has an older .meter (a tall level bar); maia-ui's Meter here is the thin horizontal one */
-.st-meter .meter { width: auto; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); }
-.st-pickers > .select-row.stack { margin: 0; padding: 4px 0; justify-content: flex-start; }
-.st-pickers .select-row select { width: 100%; }
-/* Which overlays a stream shows (maia-ui Toggles), saved per stream. */
-.st-overlays { margin: 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--hairline-soft); min-width: 0; }
-.st-overlays legend { padding: 0; font-size: var(--text-sm, 13px); font-weight: 600; }
-.st-overlays legend .dim { font-weight: 400; margin-left: 6px; }
-.st-overlay-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); gap: 2px 12px; margin-top: 4px; }
-.st-overlay-note { margin: 4px 0 0; font-size: 12px; }
+.st-health .meter { width: auto; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); }

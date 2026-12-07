@@ -3,6 +3,8 @@
   "browser": null,
   "streams": [
     { "id": "ozo-d", "dest": "twitch", "key": "ozo-twitch-stream-key", "theme": "D", "lockup": "L3", "genre": "jungle" },
-    { "id": "ozo-f", "dest": "youtube", "key": "ozo-youtube-stream-key", "theme": "F", "lockup": "L3", "genre": "halftime" }
+    { "id": "ozo-f", "dest": "youtube", "key": "ozo-youtube-stream-key", "theme": "F", "lockup": "L3", "genre": "halftime" },
+    { "id": "ozo-k", "dest": "kick", "key": "ozo-kick-stream-key", "url": "rtmps://<your kick ingest>/app", "theme": "A", "lockup": "L3", "genre": "dnb" },
+    { "id": "ozo-all", "dest": "twitch", "key": "ozo-twitch-stream-key", "also": [{ "dest": "youtube" }, { "dest": "kick", "key": "ozo-kick-stream-key", "url": "rtmps://<your kick ingest>/app" }], "theme": "D", "lockup": "L3", "genre": "halftime" }
   ]
 }

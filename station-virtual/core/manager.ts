@@ -114,7 +114,7 @@ export class Manager<S extends Spec> {
   /** Go live, step 1: the frame and the build that would go out, and what to type. */
   prepareLive(id: string) {
     const s = this.spec(id); if (!s) throw new Error(`no stream ${id}`);
-    if (s.dest === 'file') throw new Error(`${id} goes to a file only: pick twitch or youtube in the list first`);
+    if (s.dest === 'file') throw new Error(`${id} goes to a file only: pick twitch, youtube or kick in the list first`);
     const r = this.runs.get(id); if (!r) throw new Error(`start a test of ${id} first, so there is a frame to check`);
     if (r.mode === 'live') throw new Error(`${id} is already live`);
     if (r.failed) throw new Error(`${id} failed its picture check: ${r.failed}`);

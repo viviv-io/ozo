@@ -88,8 +88,8 @@ const audioBin = join(DATA, 'privacy', 'audio-out'), audioSrc = join(import.meta
 if (!existsSync(audioBin) || statSync(audioBin).mtimeMs < statSync(audioSrc).mtimeMs) sh(['swiftc', '-O', audioSrc, '-o', audioBin]);
 const playingNow = (): number[] | null => { try { return (JSON.parse(sh([audioBin]).out) as { playing: { pid: number }[] }).playing.map((p) => p.pid); } catch { return null; } };
 const audioSeen = { samples: 0, unreadable: 0, ours: new Map<number, string>(), others: new Set<string>() };
-const ql = sh(['zsh', join(APP, 'station-quick', 'quick-live.sh'), 'twitch']);
-if (ql.code !== 0 && /never goes live/.test(ql.out)) ok(1, 'quick-live.sh (the only screen-capture script) refuses twitch and youtube before touching a screen: local test files only');
+const qlRefuses = ['twitch', 'youtube', 'kick'].every((d) => { const r = sh(['zsh', join(APP, 'station-quick', 'quick-live.sh'), d]); return r.code !== 0 && /never goes live/.test(r.out); });
+if (qlRefuses) ok(1, 'quick-live.sh (the only screen-capture script) refuses twitch, youtube and kick before touching a screen: local test files only');
 else fail(1, 'quick-live.sh did not refuse to go live');
 const qlSrc = readFileSync(join(APP, 'station-quick', 'quick-live.sh'), 'utf8');
 if (/security find-generic-password|rtmps?:\/\//.test(qlSrc)) fail(5, 'quick-live.sh still reads a key or names an RTMP address');
@@ -103,16 +103,22 @@ if (t.code !== 0 || failed) { fail(6, `tests: ${failed} failing (${SUITES.length
 else {
   ok(6, `bun test, ${SUITES.length} suites, ${pass} pass: the gate (core.test: challenge, wrong hash, stale frame, reused challenge, file-only stream all refuse)`);
   ok(3, `bun test (chat.test, owner.test): owner commands only for the broadcaster badge or user-id = room-id (Twitch) and isChatOwner (YouTube); moderators only with ownerMods; !card refuses links, @mentions and banned words; 40 characters a line`);
-  ok(5, 'bun test (relay.test, broadcast.test): ffmpeg\'s argv for Twitch, YouTube and both at once holds only 127.0.0.1 relays with stand-ins; the ingest receives the key exactly 3 times');
+  ok(5, 'bun test (relay.test, broadcast.test): ffmpeg\'s argv for Twitch, YouTube, Kick (its own ingest host) and both at once holds only 127.0.0.1 relays with stand-ins; the ingest receives the key exactly 3 times');
 }
 
 // ---------- 3. Keychain ----------
 say('3. Keychain (names only; values never read)');
 const keys: Record<string, boolean> = {};
-for (const k of ['ozo-twitch-stream-key', 'ozo-youtube-stream-key']) { const hit = keychainNames(k).find((n) => sh(['security', 'find-generic-password', '-s', n]).code === 0); keys[k] = Boolean(hit); say(`  · ${k}: ${hit ? (hit === k ? 'present' : `present under the old name ${hit}`) : 'missing'}`); }
+for (const k of ['ozo-twitch-stream-key', 'ozo-youtube-stream-key', 'ozo-kick-stream-key']) { const hit = keychainNames(k).find((n) => sh(['security', 'find-generic-password', '-s', n]).code === 0); keys[k] = Boolean(hit); say(`  · ${k}: ${hit ? (hit === k ? 'present' : `present under the old name ${hit}`) : 'missing'}`); }
 if (!keys['ozo-twitch-stream-key']) C(6).open.push('The Twitch key (ozo-twitch-stream-key) is not in the Keychain.');
+// a stream may name its own Keychain item: each configured live stream's key too, by name only
+// (and each `also` destination's, the same show sent to more platforms)
+const liveKeys = (st: VirtualStream) => [...(st.key ? [{ dest: st.dest, key: st.key }] : []), ...(st.also ?? []).map((a) => ({ dest: a.dest, key: a.key }))];
+for (const st of readConfig().config.streams) for (const { key } of liveKeys(st)) if (!(key in keys)) { const hit = keychainNames(key).find((n) => sh(['security', 'find-generic-password', '-s', n]).code === 0); keys[key] = Boolean(hit); say(`  · ${key} (${st.id}): ${hit ? 'present' : 'missing'}`); }
+for (const st of readConfig().config.streams) for (const { dest, key } of liveKeys(st)) if (dest === 'kick' && !keys[key]) C(6).open.push(`${st.id} goes to Kick, and its key (${key}) is not in the Keychain.`);
+for (const st of readConfig().config.streams) for (const a of st.also ?? []) if (a.dest !== 'kick' && !keys[a.key]) C(6).open.push(`${st.id} also goes to ${a.dest}, and that key (${a.key}) is not in the Keychain: it would fail at start.`);
 const liveSrc = readFileSync(join(APP, 'station-virtual', 'ozo.ts'), 'utf8');
-if (/mode === 'live' && s\.key \? withBandwidthTest\(readSecret\(s\.key\)/.test(liveSrc) && /startRelay\(t\.url\)/.test(liveSrc)) ok(5, 'ozo.ts reads the key from the Keychain only when a live stream starts, and hands ffmpeg the relay\'s stand-in address');
+if (/mode === 'live' && s\.key \? withBandwidthTest\(read\(s\.key\)/.test(liveSrc) && /mode === 'live' && s\.dest !== 'file' \? \(s\.also \?\? \[\]\)\.map\(\(a\) => withBandwidthTest\(read\(a\.key\)/.test(liveSrc) && /target: \(s, mode, stamp\) => \{ const k = streamKeys\(s, mode, readSecret,/.test(liveSrc) && /for \(const d of outs\) relays\.push\(startRelay\(d\.url\)\)/.test(liveSrc)) ok(5, 'ozo.ts reads every key (the stream\'s own and each also destination\'s) from the Keychain only when a live stream starts, and hands ffmpeg only the relays\' stand-in addresses');
 else fail(5, 'ozo.ts no longer reads the key only at go-live through the relay');
 
 const runSrc = readFileSync(join(APP, 'station-virtual', 'run.ts'), 'utf8');
@@ -227,7 +233,7 @@ function sample(s: Stream<VirtualStream>) {
 // ---------- 5. what went out ----------
 const PRIVATE: [string, RegExp][] = [
   ['the retired codename', /\bava\b/i], ['localhost', /localhost/i], ['a loopback or LAN address', /\b(127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+)\b/],
-  ['a tailnet name', /ts\.net|tail[0-9a-f]{6}/i], ['a home path', /\/Users\/|~\//], ['an email', /[\w.+-]+@[\w-]+\.[\w.]+/], ['a Keychain name', /ozo-(twitch|youtube|station|r2)|keychain/i],
+  ['a tailnet name', /ts\.net|tail[0-9a-f]{6}/i], ['a home path', /\/Users\/|~\//], ['an email', /[\w.+-]+@[\w-]+\.[\w.]+/], ['a Keychain name', /ozo-(twitch|youtube|kick|station|r2)|keychain/i], ['an ingest address', /rtmps?:\/\/|live-video\.net|rtmps?\.youtube/i],
   ['a port', /:\d{4,5}\b/], ['a PIN or guest code', /\b(pin|guest code|passcode)\b/i], ['a file name', /\.(wav|aiff?|flac|mp3|m4a|als|adg|amxd|json|ts|flv)\b/i],
   ['this Mac\'s user name', new RegExp(`\\b${userInfo().username.replace(/[^\w]/g, '')}\\b`, 'i')], ['this Mac\'s name', new RegExp(`\\b${hostname().split('.')[0].replace(/[^\w-]/g, '')}\\b`, 'i')],
   ['the stream key', new RegExp(FAKE)],
@@ -273,7 +279,7 @@ if (capture && existsSync(capture)) {
   const found = new Map<string, string[]>();
   for (const o of ocrLines) for (const l of o.lines) for (const [what, re] of PRIVATE) if (re.test(l)) found.set(what, [...(found.get(what) ?? []), `${o.file} (${stepAt(o.at)}): "${l.slice(0, 80)}"`]);
   for (const [what, where] of found) fail(2, `${what} on screen in ${where.length} frame${where.length === 1 ? '' : 's'}, first ${where[0]}`);
-  if (!found.size) ok(2, `${frames} frames, ${words} OCR lines: none has the codename, localhost or an IP, a tailnet name, a home path, an email, a Keychain name, a port, a PIN, a file name, this Mac's user or machine name, or the key`);
+  if (!found.size) ok(2, `${frames} frames, ${words} OCR lines: none has the codename, localhost or an IP, a tailnet name, a home path, an email, a Keychain name, an ingest address, a port, a PIN, a file name, this Mac's user or machine name, or the key`);
   const seen = new Set(ocrLines.map((o) => stepAt(o.at)));
   const missed = steps.filter((x) => !seen.has(x.what) && !/^theme [A-F]$/.test(x.what)).map((x) => x.what);
   writeFileSync(join(OUT, 'missed-steps.json'), JSON.stringify(missed, null, 1));

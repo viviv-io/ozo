@@ -38,12 +38,17 @@ Stream keys live only in the macOS Keychain. Add each one yourself in Terminal. 
 ```sh
 security add-generic-password -a "$USER" -s ozo-youtube-stream-key -w
 security add-generic-password -a "$USER" -s ozo-twitch-stream-key -w
+security add-generic-password -a "$USER" -s ozo-kick-stream-key -w     # Kick (virtual station only)
 security add-generic-password -a "$USER" -s ozo-station-token -w        # optional: Stop from another machine
 ```
 
+Kick gives each account its own ingest server: copy the **Stream URL** from Kick's dashboard (`rtmps://<id>.global-contribute.live-video.net/app`) into the stream's `url` on the Streams page or in `virtual.json`, and only the **Stream Key** into the Keychain. Kick is a virtual-station destination (`station-virtual/`); the single station's sinks (YouTube, Twitch, both) don't offer it yet.
+
 The station reads a key only at Go live and keeps it in memory. It shows the key as `****` everywhere: in logs, status, events and errors.
 
-One caveat: a key is part of ffmpeg's arguments, so another program on the same Mac running as you can see it in `ps`.
+ffmpeg never holds a key: it publishes to the key relay on 127.0.0.1 (`relay.ts`) with a stand-in, and the relay swaps the key in and carries the stream on, over TLS for an `rtmps://` address. `ps` shows only the stand-in.
+
+**Every default ingest is RTMPS**, so the key never crosses the network in the clear: YouTube `rtmps://a.rtmps.youtube.com:443/live2`, Twitch `rtmps://ingest.global-contribute.live-video.net/app`. A station.json (or a virtual.json stream) that still names YouTube's old plain address, `rtmp://a.rtmp.youtube.com/live2`, is read as the rtmps one: same server and key, over TLS. Any other plain `rtmp://` address is kept as written, and the station logs a warning when it goes live with one (`run.ts plan` says so for a virtual stream).
 
 ## Machine settings: `~/.config/ozo/station.json`
 
@@ -53,7 +58,7 @@ This file sits outside every repo. Every field is optional:
 {
   "remote": { "enabled": false, "listen": "127.0.0.1", "port": 47139, "allow": ["127.0.0.1/32"] },
   "stations": [{ "name": "studio", "url": "http://<address>:47139" }],
-  "youtube": { "url": "rtmp://a.rtmp.youtube.com/live2" },
+  "youtube": { "url": "rtmps://a.rtmps.youtube.com:443/live2" },
   "twitch": { "url": "rtmps://ingest.global-contribute.live-video.net/app" },
   "uploadMbps": 20,
   "radio": { "enabled": false, "dir": "data/broadcast/radio", "r2": { "enabled": false, "bucket": "", "prefix": "" } },
