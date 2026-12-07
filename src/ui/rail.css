@@ -17,8 +17,8 @@ html[data-rail-drag], html[data-rail-drag] * { cursor: col-resize !important; us
 .rail-row .rail-item .soon { flex: none; }
 .rail-row:hover .rail-item .soon, .rail-row:focus-within .rail-item .soon { visibility: hidden; }
 .rail-group .fold-group-head { padding: 6px 10px 4px; }
-.rail-pinned .reorder-item { cursor: grab; }
-.rail-pinned .reorder-item[data-dragging] { cursor: grabbing; }
+.rail-pinned .reorder-item { cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.rail-pinned .reorder-item[data-dragging] { cursor: grabbing; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
 /* icons only: glyphs in a column, no headings or labels; the page names come as tooltips */
 html[data-rail="icons"] .rail { padding-left: 6px; padding-right: 6px; }

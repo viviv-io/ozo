@@ -9,10 +9,10 @@
 .punup-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
 .punup-nobon, .punup-xy { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .punup-ride { flex: 1 1 200px; min-width: 160px; }
-.punup-xy .xy-field { aspect-ratio: 16 / 7; max-height: 240px; touch-action: none; }
+.punup-xy .xy-field { aspect-ratio: 16 / 7; max-height: 240px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .punup-punch { display: grid; grid-template-columns: minmax(0, 10fr) minmax(0, 8fr); gap: 14px; }
 .punup-punch .pad-grid { gap: 6px; }
-.punup-punch .hold-pad { min-height: 64px; padding: 8px 6px; touch-action: none; }
+.punup-punch .hold-pad { min-height: 64px; padding: 8px 6px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .punup-punch .hold-pad-label { font-size: var(--text-sm, 13px); }
 .punup-pad, .punup-side { min-width: 0; display: grid; }
 .punup-pad[data-side='tape'] .hold-pad { border-style: dashed; }
