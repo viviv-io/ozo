@@ -116,8 +116,8 @@ test('guest: the code to its own Keychain item, GUEST_PIN_HASH and GUEST_EXPIRES
 
 // ---------- the routes ----------
 const api = {
-  overview: async () => ({ hasPin: true, length: 4, service: SERVICE, projects: PROJECTS, state: { at: null, action: null, pushes: [] } }),
-  readPin: async () => '2468',
+  overview: async () => ({ hasPin: true, length: 4, service: SERVICE, projects: PROJECTS, state: { at: null, action: null, pushes: [] }, guest: { has: false, expires: null } }),
+  readPin: async (_run?: unknown, service?: string) => (service === GUEST_SERVICE ? '1357' : '2468'),
   reset: async () => ({ at: 'now', action: 'reset' as const, pushes: [] }),
   push: async () => ({ at: 'now', action: 'push' as const, pushes: [] }),
 };
@@ -220,4 +220,27 @@ test('join: a new site gets the shared secrets unchanged, and the open guest cod
   secrets.clear();
   await joinSite(['ozo-studio'], run, path, () => new Date('2026-12-08T00:00:00Z'));
   expect(secrets.has('GUEST_PIN_HASH:ozo-studio/preview')).toBe(false);
+});
+
+test('routes: Reveal Guest returns the guest code from its own Keychain item, only through the same guard', async () => {
+  const r = await routes(ctx('/api/site-pin/reveal-guest', POST));
+  expect(await r!.json()).toEqual({ pin: '1357' });
+  expect((await routes(ctx('/api/site-pin/reveal-guest')))!.status).toBe(405);
+  expect((await routes(ctx('/api/site-pin/reveal-guest', { ...POST, ip: '10.0.0.2' })))!.status).toBe(403);
+  expect((await routes(ctx('/api/site-pin/reveal-guest', { method: 'POST' })))!.status).toBe(403);
+});
+
+test('overview: a guest code counts only while its window is open, and the overview never holds a code', async () => {
+  const { overview } = await import('./index');
+  const f = fake();
+  const run: Exec = async (cmd, o) => f.run(cmd, o);
+  const path = join(mkdtempSync(join(tmpdir(), 'pin-')), 'state.json');
+  const { writeFileSync } = await import('node:fs');
+  f.keychain.set(GUEST_SERVICE, '5150');
+  writeFileSync(path, JSON.stringify({ at: null, action: 'guest', pushes: [], guestExpires: new Date(Date.now() + 3600_000).toISOString() }));
+  const open = await overview(run, path);
+  expect(open.guest.has).toBe(true);
+  expect(JSON.stringify(open)).not.toContain('5150');
+  writeFileSync(path, JSON.stringify({ at: null, action: 'guest', pushes: [], guestExpires: new Date(Date.now() - 1000).toISOString() }));
+  expect((await overview(run, path)).guest).toEqual({ has: false, expires: null });
 });

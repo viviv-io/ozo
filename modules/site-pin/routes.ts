@@ -18,6 +18,7 @@ export function makeRoutes(api: Pick<typeof pin, 'overview' | 'readPin' | 'reset
     if (req.headers.get('X-Site-Pin') !== '1') return fail('missing X-Site-Pin header', 403);
     try {
       if (p === '/api/site-pin/reveal') { const v = await api.readPin(); return v ? json({ pin: v }) : fail('no PIN in the Keychain yet', 404); }
+      if (p === '/api/site-pin/reveal-guest') { const v = await api.readPin(pin.exec, pin.GUEST_SERVICE); return v ? json({ pin: v }) : fail('no guest code in the Keychain', 404); }
       if (p === '/api/site-pin/reset') return json(await api.reset());
       if (p === '/api/site-pin/push') return json(await api.push());
     } catch (e) { return fail(e, 500); }
