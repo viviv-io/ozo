@@ -33,7 +33,7 @@ export const VOXEL_STEPS = [24, 40, 64];
 export const CAPTION_INKS = ['Salmon', 'Ecto', 'Violet', 'Ivory'];
 
 export const voxelNode: NodeDef = {
-  kind: 'voxel', name: 'Chrome voxel garden', family: 'look', inputs: [],
+  kind: 'voxel', name: 'Chrome voxel garden', family: 'look', inputs: [], sharp: true,
   line: 'An isometric field of chrome blocks under a violet sky: a glowing grid pulses with the beat, vines grow with the level and climb the blocks, notes open blooms, the camera drifts.',
   noise: ['value'],
   params: [

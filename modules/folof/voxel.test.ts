@@ -6,7 +6,7 @@ import { parseGraph, renderOrder } from './graph';
 import { PRESETS, presetGraph } from './presets';
 import { VOXEL_NODES, VOXEL_PALETTES, VOXEL_STEPS } from './voxel';
 import { captionLines, fillCaption } from './caption';
-import { QualityGovernor } from './player';
+import { QualityGovernor, SHARP_SCALE } from './player';
 import { overlayGraph, overlayOptions } from './overlay';
 
 describe('chrome voxels', () => {
@@ -83,8 +83,8 @@ describe('automatic quality', () => {
     for (let i = 0; i < 600; i++) s = q.step(1 / 30, s);
     expect(s).toBe(0.2);
   });
-  test('it steps back up when there is room, and holds if that runs slow again', () => {
-    const q = new QualityGovernor(0.5, 0.2);
+  test('it steps back up when there is room, holds a while if that runs slow again, then tries again', () => {
+    const q = new QualityGovernor(0.5, 0.2, 1 / 55, 30);
     let s = 0.5;
     for (let i = 0; i < 60; i++) s = q.step(1 / 30, s);
     const low = s; expect(low).toBeLessThan(0.5);
@@ -94,7 +94,24 @@ describe('automatic quality', () => {
     expect(q.held).toBe(true);
     const held = s;
     for (let i = 0; i < 60 * 20; i++) s = q.step(1 / 60, s);
-    expect(s).toBe(held);
+    expect(s).toBe(held); // still inside the 30 s hold
+    for (let i = 0; i < 60 * 30; i++) s = q.step(1 / 60, s);
+    expect(q.held).toBe(false);
+    expect(s).toBeGreaterThan(held); // the machine calmed down: it climbs again
+  });
+  test('a hard-edged graph gets a higher base and floor; retune clamps the scale into them', () => {
+    const q = new QualityGovernor(0.5, 0.2);
+    q.retune(SHARP_SCALE.base, SHARP_SCALE.floor);
+    let s = 0.3; // left low by the last graph
+    s = q.step(1 / 60, s); expect(s).toBe(0.6);
+    for (let i = 0; i < 600; i++) s = q.step(1 / 20, s);
+    expect(s).toBe(0.6); // never softer than the floor, however slow
+    for (let i = 0; i < 60 * 60; i++) s = q.step(1 / 60, s);
+    expect(s).toBe(1);
+  });
+  test('the voxel garden is marked sharp; soft looks are not', () => {
+    expect(nodeDef('voxel')?.sharp).toBe(true);
+    expect(nodeDef('nebula')?.sharp).toBeFalsy();
   });
   test('a hidden-tab gap is ignored', () => { const q = new QualityGovernor(0.5); expect(q.step(2, 0.5)).toBe(0.5); });
 });
