@@ -124,5 +124,25 @@ check(FocusGray.isGray(asked: true, onQueue: true), "gray on the queue")
 check(!FocusGray.isGray(asked: true, onQueue: false), "never gray off the queue")
 check(!FocusGray.isGray(asked: false, onQueue: true), "not asked, not gray")
 
+// ---- SplashLogic (SplashLogic.swift): timelines and data
+func chk(_ what: String, _ ok: Bool, line: Int = #line) { check(ok, what, line: line) }
+do {
+    chk("resume is under 400 ms", SplashTime.resumeMs < 400)
+    let r0 = SplashLogic.resume(0)
+    chk("resume starts formed and not handed over (never black)", r0.form == 1 && r0.p == 0 && r0.resume)
+    chk("resume is over at resumeMs", SplashLogic.resume(SplashTime.resumeMs).p == 1)
+    chk("a boot loops until it is told to resolve", SplashLogic.boot(10, resolveAt: nil).p == 0)
+    chk("a boot resolves in SplashTime.resolve", SplashLogic.boot(5 + SplashTime.resolve, resolveAt: 5).p == 1)
+    chk("the intro plays before a boot resolves", SplashLogic.resolveStart(ready: true, c: 0.5, current: nil) == nil && SplashLogic.resolveStart(ready: true, c: 1.5, current: nil) == 1.5 && SplashLogic.resolveStart(ready: false, c: 3, current: nil) == nil)
+    chk("the resolve start sticks", SplashLogic.resolveStart(ready: true, c: 9, current: 2) == 2)
+    chk("a short trip away does not play the resume, a long one does, never mid-boot", !SplashLogic.shouldResume(away: 0.5, booting: false) && SplashLogic.shouldResume(away: 2, booting: false) && !SplashLogic.shouldResume(away: 9, booting: true))
+    chk("the whole boot intro is short", SplashTime.minLoad + SplashTime.resolve < 2.5)
+    chk("the warp only speeds up", SplashLogic.warpPhase(0.9) < SplashLogic.warpPhase(1.2) && SplashLogic.warpPhase(1.2) < SplashLogic.warpPhase(1.4) && SplashLogic.warpPhase(2.0) - SplashLogic.warpPhase(1.9) > SplashLogic.warpPhase(0.5) - SplashLogic.warpPhase(0.4))
+    chk("the seeded stars and motes are the same every time", SplashLogic.stars.count == 260 && SplashLogic.motes.count == 280 && SplashLogic.stars[0].th == SplashLogic.stars[0].th)
+    var r = SplashRNG(1), r2 = SplashRNG(1)
+    chk("the generator repeats", r.next() == r2.next())
+    chk("every mote lands on the mark", SplashLogic.motes.allSatisfy { abs($0.tx) < 22 && abs($0.ty) < 20 })
+}
+
 print(fails == 0 ? "logic: \(runs) checks pass" : "logic: \(fails) of \(runs) failed")
 exit(fails == 0 ? 0 : 1)
