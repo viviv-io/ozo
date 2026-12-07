@@ -21,6 +21,8 @@ import { DEV_PLAYLISTS, PlaylistPlayer, allPlaylists, exportPlaylist, forgetPlay
 import { lookIntoPlaylist, loveLook, lovedLooks, tasteRow, unloveLook, type LovedLook } from './loves';
 import { StationDriver, loopWords, nowLine, positionAt, routeOf, stationById, stationSchedule, type Position } from './stations';
 import { StationList } from './StationList';
+import { LeadStudio } from './LeadStudio';
+import { applyPools, loadPools } from './leadPoolsStore';
 import { AtmosControl, Drawer, KeepTile, KekekFloat, KekekUnder, PlayerBar, StationSelect, SteerPad, TonePad, VolumeControl, useKekekFloat } from './Player';
 import { CONTROLS_STYLES, KEKEK_DOCKS, loadPrefs, savePrefs, type ControlsStyle, type DrawerTab, type FmLayoutPrefs, type KekekDock } from './layout';
 import { GLYPH_STYLES, saveGlyphStyle, savedGlyphStyle, type GlyphStyle } from './glyphs';
@@ -43,6 +45,7 @@ const ROUTE = routeOf(location.pathname, location.search);
 const STREAM = __OZO_DEV__ ? streamMode(location.search, location.hostname) : null;
 const STATION = ROUTE.kind === 'synced' ? stationById(ROUTE.id) : undefined;
 const SCHED = STATION ? stationSchedule(STATION.id) : null;
+applyPools(loadPools()); // the lead voice pools tuned on this machine (LeadStudio), before the first phrase is written
 const radio = new FmRadio(SCHED?.seed);
 radio.setLite(TIER.tier === 'lite');
 /** Lite now (picked at start, or stepped down while playing by the strain watch). */
@@ -158,6 +161,7 @@ function App() {
     measure();
     return () => { ro.disconnect(); removeEventListener('resize', measure); };
   }, [drawer, prefs, keysUnder, soundOpen, clean]);
+  const [poolsOpen, setPoolsOpen] = useState(false);
   const [statsOn, setStatsOn] = useState(() => { try { return localStorage.getItem(STATS_KEY) === 'on'; } catch { return false; } });
   const showStats = (on: boolean) => { setStatsOn(on); try { localStorage.setItem(STATS_KEY, on ? 'on' : 'off'); } catch { /* storage blocked */ } };
   useEffect(() => { void DEV_PLAYLISTS.then((d) => { if (d.length) setLists((l) => [...l, ...d.filter((x) => !l.some((y) => y.id === x.id))]); }); }, []);
@@ -291,6 +295,7 @@ function App() {
       if (e.code === 'Space' && !el.closest('input, button, select, [role=slider], [role=radio], [role=button]')) { e.preventDefault(); void toggle(); }
       if (e.code === 'KeyK' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); void keep(); }
       if (e.code === 'KeyP' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); showStats(!statsOn); }
+      if (e.code === 'KeyI' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); setPoolsOpen(true); }
       if (e.code === 'KeyH' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); setClean(!clean); }
       if (e.key === 'Escape' && clean && !e.defaultPrevented && !el.closest('[role=dialog], .volume-pop')) setClean(false);
     };
@@ -457,6 +462,10 @@ function App() {
         <span className="fm-label">Terminal cards</span>
         <div className="fm-cards">{CARD_IDS.map((c) => <PillButton key={c} size="sm" className="fm-44" onClick={() => stage.current?.showCard(c)}>{CARD_LABEL[c]}</PillButton>)}</div>
       </section>
+      <section className="fm-sec" aria-label="Instruments">
+        <span className="fm-label">Instruments</span>
+        <PillButton size="sm" className="fm-44" onClick={() => setPoolsOpen(true)}>Instrument pools… (key I)</PillButton>
+      </section>
       {headEl}
       <footer className="fm-foot">
         <span><b>ozo</b> by viviv</span>
@@ -482,6 +491,7 @@ function App() {
     <main ref={mainRef} className={`fm fm-v2${drawer ? ' fm-drawer-open' : ''}${clean ? ' fm-clean' : ''}`} data-tab={drawer ? tab : undefined}>
       <canvas ref={holo} className="fm-holo" aria-hidden />
       <canvas ref={over} className="fm-overlay" aria-hidden />
+      <LeadStudio open={poolsOpen} onClose={() => setPoolsOpen(false)} onTune={(x, y) => radio.setPuck(x, y)} />
       {statsOn && (
         <AudioStatsReadout collector={stats} mode="overlay" corner="top-left" className="fm-stats" note={`Measured in this browser, nothing estimated or sent anywhere. Quality: ${liteWhy ? `lite (${liteWhy})` : 'full'}; ${capsWords(CAPS)}.`} />
       )}

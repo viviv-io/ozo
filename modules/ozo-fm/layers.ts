@@ -9,7 +9,7 @@ import { KITS } from '../synths/drums/kits';
 import { PARAMS as DRUM_PARAMS, VOICE_IDS, voiceValues } from '../synths/drums/params';
 import type { PadEngine } from './genres';
 import type { DrumHit, LeadPart } from './compose';
-import { LEAD_VOICES, type LeadEngine } from './leadPick';
+import { voiceFor, type LeadEngine } from './leadPick';
 
 const DRUM_URL = new URL('../synths/drums/processor.js', import.meta.url);
 
@@ -141,7 +141,7 @@ export class Leads {
   constructor(private ctx: AudioContext, private out: AudioNode) {}
 
   private get(id: string): Promise<PadSynth> | null {
-    const v = LEAD_VOICES[id];
+    const v = voiceFor(id);
     if (!v) return null;
     let p = this.loading.get(id);
     if (!p) {
