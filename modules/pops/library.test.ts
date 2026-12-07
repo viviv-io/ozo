@@ -1,6 +1,6 @@
 // The pops panel's list: pinned first in pin order, the rest by name, search over name, line and keywords; glyphs.
 import { describe, expect, test } from 'bun:test';
-import { TOOLBAG_LABEL, moveDockToPanel, popGlyph, popRows, readPins, togglePin } from './library';
+import { TOOLBAG_LABEL, categoryChips, moveDockToPanel, popGlyph, popRows, popSections, readIds, readPins, toggleId, togglePin } from './library';
 import { pops } from './registry';
 
 const L = [
@@ -83,5 +83,51 @@ describe('dock on open', () => {
     const def = pops.all().find((d) => d.id === 'kekek')!;
     expect(def.dockOnOpen).toBe('bottom');
     expect(def.defaultSide).toBe('bottom');
+  });
+});
+
+describe('effect categories', () => {
+  const cat = (id: string, order: number) => ({ id, label: id.toUpperCase(), order });
+  const A = [
+    { id: 't', title: 'Capture', line: '' },
+    { id: 'e1', title: 'Compressor', line: 'squash', keywords: ['effect'], category: cat('tone', 0) },
+    { id: 'e2', title: 'Limiter', line: 'ceiling', keywords: ['effect'], category: cat('tone', 0) },
+    { id: 'e3', title: 'Delay', line: 'echo', keywords: ['effect'], category: cat('time', 3) },
+    { id: 'e4', title: 'Fold', line: 'wavefold', keywords: ['effect'], category: cat('drive', 1) },
+    { id: 'e5', title: 'Odd', line: '', keywords: ['effect'] },
+  ];
+  const fx = (s: ReturnType<typeof popSections>) => s.find((x) => x.id === 'effects')!;
+  test('effects group by category in category order, uncategorised last', () => {
+    expect(fx(popSections(A, [])).groups!.map((g) => [g.id, g.rows.map((r) => r.id)])).toEqual([['tone', ['e1', 'e2']], ['drive', ['e4']], ['time', ['e3']], ['other', ['e5']]]);
+  });
+  test('category filter narrows effects only; Tools stay', () => {
+    const s = popSections(A, [], { categories: ['time', 'drive'] });
+    expect(fx(s).rows.map((r) => r.id)).toEqual(['e3', 'e4']);
+    expect(s.find((x) => x.id === 'tools')!.rows.map((r) => r.id)).toEqual(['t']);
+  });
+  test('search and category filters combine', () => {
+    expect(popSections(A, [], { query: 'echo', categories: ['tone'] }).map((s) => s.id)).toEqual([]);
+    expect(fx(popSections(A, [], { query: 'echo', categories: ['time'] })).rows.map((r) => r.id)).toEqual(['e3']);
+    expect(fx(popSections(A, [], 'squash')).rows.map((r) => r.id)).toEqual(['e1']);
+  });
+  test('pinned effects leave their group', () => {
+    expect(fx(popSections(A, ['e1'])).groups!.find((g) => g.id === 'tone')!.rows.map((r) => r.id)).toEqual(['e2']);
+  });
+  test('chips: counts follow the search; an active chip stays at zero', () => {
+    expect(categoryChips(A, []).map((c) => [c.id, c.count])).toEqual([['tone', 2], ['drive', 1], ['time', 1], ['other', 1]]);
+    expect(categoryChips(A, [], 'echo').map((c) => [c.id, c.count])).toEqual([['time', 1]]);
+    expect(categoryChips(A, [], 'echo', ['tone']).map((c) => [c.id, c.count, c.on])).toEqual([['tone', 0, true], ['time', 1, false]]);
+  });
+  test('saved ids toggle and read defensively', () => {
+    expect(toggleId(['a'], 'b')).toEqual(['a', 'b']);
+    expect(toggleId(['a', 'b'], 'a')).toEqual(['b']);
+    expect(readIds('{')).toEqual([]);
+    expect(readIds('["x",1]')).toEqual(['x']);
+  });
+  test('every registered effect pop has a category, and every family is a chip', async () => {
+    await import('../fxpops/register');
+    const fxs = pops.library().filter((p) => (p.keywords ?? []).includes('effect'));
+    expect(fxs.length).toBeGreaterThan(10);
+    expect(fxs.filter((p) => !p.category).map((p) => p.id)).toEqual([]);
   });
 });

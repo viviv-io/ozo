@@ -7,11 +7,11 @@
 // Opens and closes with the droplet motion (open-and-close pass, pick B), a 120 ms fade under Reduce Motion; a quiet
 // pluck with it only when switched on (panelSound, off by default). Escape closes the panel and nothing else.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { GlyphStrip, GlyphStripButton, GlyphStripGap, IconButton, Kbd, LauncherList, LauncherRow, PanelDock, SearchField, SidePanel, STRIP_WIDTH, pageLayout, sidePanel, useDockDeck } from 'maia-ui';
+import { Chip, ChipRow, Collapsible, GlyphStrip, GlyphStripButton, GlyphStripGap, IconButton, Kbd, LauncherList, LauncherRow, PanelDock, SearchField, SidePanel, STRIP_WIDTH, pageLayout, sidePanel, useDockDeck } from 'maia-ui';
 import { Glyph } from '../../src/ui/glyphs';
 import { engineByName } from '../../src/brand/engine-icons';
 import { shortcuts, useShortcuts } from '../shortcuts';
-import { PINS_KEY, SIDE_KEY, TOOLBAG_LABEL, moveDockToPanel, popGlyph, popRows, popSections, readPins, togglePin } from './library';
+import { CATEGORIES_KEY, COLLAPSED_KEY, PINS_KEY, SIDE_KEY, TOOLBAG_LABEL, categoryChips, moveDockToPanel, popGlyph, popRows, popSections, readIds, readPins, toggleId, togglePin } from './library';
 import { panelSound } from './panelSound';
 import { POPS_DECK, pops } from './registry';
 
@@ -36,6 +36,13 @@ function usePins(): [string[], (id: string) => void] {
   return [pins, flip];
 }
 
+/** A list of ids kept per machine (collapsed effect groups, chosen category chips). */
+function useSavedIds(key: string): [string[], (id: string) => void, () => void] {
+  const [ids, setIds] = useState<string[]>(() => (typeof localStorage === 'undefined' ? [] : readIds(localStorage.getItem(key))));
+  const save = (n: string[]) => { try { localStorage.setItem(key, JSON.stringify(n)); } catch { /* memory only */ } return n; };
+  return [ids, (id) => setIds((p) => save(toggleId(p, id))), () => setIds(save([]))];
+}
+
 /** The strip and the panel, mounted once in the shell (inside its DockDeck). */
 export function PopsPanel({ openSheet, sheetChord }: { openSheet: () => void; sheetChord?: string }) {
   const panel = popsPanel();
@@ -46,6 +53,8 @@ export function PopsPanel({ openSheet, sheetChord }: { openSheet: () => void; sh
   const p = useSyncExternalStore(panel.subscribe, panel.get, panel.get);
   const [q, setQ] = useState('');
   const [pins, flip] = usePins();
+  const [collapsed, flipCollapsed] = useSavedIds(COLLAPSED_KEY);
+  const [cats, flipCat, clearCats] = useSavedIds(CATEGORIES_KEY);
   const [sound, setSound] = useState(panelSound.enabled);
   const moved = useRef(false);
 
@@ -84,7 +93,8 @@ export function PopsPanel({ openSheet, sheetChord }: { openSheet: () => void; sh
   }, [panel]);
 
   const all = pops.library();
-  const sections = popSections(all, pins, q);
+  const sections = popSections(all, pins, { query: q, categories: cats });
+  const chips = categoryChips(all, pins, q, cats);
   const isOpen = (id: string) => !!deck && !!d && deck.item(id).open && !d.hidden && !d.clean;
   const chordOf = (id: string, command?: string) => shortcuts.keysOf(command ?? `pop.${id}`)[0];
   const toggle = (id: string) => { if (!deck) return; if (d?.hidden || d?.clean) deck.toggleAll(); deck.toggle(pops.resolve(id)); };
@@ -112,17 +122,31 @@ export function PopsPanel({ openSheet, sheetChord }: { openSheet: () => void; sh
         </>}>
         <PanelDock className="pops-panel-docked" />
         <div className="pops-panel-search"><SearchField value={q} onChange={setQ} placeholder="Find a pop" label="Find a pop" /></div>
-        {sections.length ? sections.map((sec) => (
-          <section key={sec.id} className="pops-panel-section" aria-label={sec.title}>
-            <h3>{sec.title}</h3>
-            <LauncherList label={sec.title}>
-              {sec.rows.map((x) => (
-                <LauncherRow key={x.id} icon={<Glyph name={glyphOf(x)} size={16} />} title={x.title} line={x.line}
-                  chord={chordOf(x.id, x.command)} on={isOpen(x.id)} onToggle={() => toggle(x.id)} pinned={pins.includes(x.id)} onPin={() => flip(x.id)} />
-              ))}
-            </LauncherList>
-          </section>
-        )) : <p className="pops-panel-empty">No pop matches “{q}”.</p>}
+        {chips.length > 1 || cats.length ? (
+          <div className="pops-panel-chips" role="group" aria-label="Effect categories">
+            <ChipRow>
+              {chips.map((c) => <Chip key={c.id} label={c.label} count={c.count} active={c.on} onClick={() => flipCat(c.id)} />)}
+              {cats.length ? <Chip label="All" onClick={clearCats} /> : null}
+            </ChipRow>
+          </div>
+        ) : null}
+        {sections.length ? sections.map((sec) => {
+          const row = (x: (typeof all)[number]) => (
+            <LauncherRow key={x.id} icon={<Glyph name={glyphOf(x)} size={16} />} title={x.title} line={x.line}
+              chord={chordOf(x.id, x.command)} on={isOpen(x.id)} onToggle={() => toggle(x.id)} pinned={pins.includes(x.id)} onPin={() => flip(x.id)} />
+          );
+          return (
+            <section key={sec.id} className="pops-panel-section" aria-label={sec.title}>
+              <h3>{sec.title}</h3>
+              {sec.groups ? sec.groups.map((g) => (
+                <Collapsible key={g.id} title={g.title} meta={g.rows.length} lazy={false}
+                  open={!!q.trim() || !collapsed.includes(g.id)} onOpenChange={() => { if (!q.trim()) flipCollapsed(g.id); }}>
+                  <LauncherList label={g.title}>{g.rows.map(row)}</LauncherList>
+                </Collapsible>
+              )) : <LauncherList label={sec.title}>{sec.rows.map(row)}</LauncherList>}
+            </section>
+          );
+        }) : <p className="pops-panel-empty">No pop matches “{q}”.</p>}
         <section className="pops-panel-market" aria-label={TOOLBAG_LABEL}>
           <h3>{TOOLBAG_LABEL}</h3>
           <LauncherList label={TOOLBAG_LABEL}>
