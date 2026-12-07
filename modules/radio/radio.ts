@@ -62,6 +62,8 @@ function watchBlocked(ctx: AudioContext): void {
 
 export const radio = {
   get: (): RadioState => inner.s,
+  /** The radio's AudioContext once it has played (the global transport matches it to its source). */
+  context: (): AudioContext | null => inner.ctx,
   subscribe(f: Listener): () => void { inner.subs.add(f); return () => { inner.subs.delete(f); }; },
   stations: (): Station[] => inner.stations,
   /** Load the full station list now (no sound: the picker shows every station before the first Play). */

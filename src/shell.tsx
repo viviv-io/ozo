@@ -13,6 +13,7 @@ import { ContextMenuHost } from './ui/MenuHost';
 import { UpdateChip } from './ui/update';
 import { LiveLinkChip } from '../modules/livelink/Chip';
 import { FLAVOUR, FLAVOUR_LABEL } from './flavour';
+import { TransportChip } from '../modules/transport/TransportChip';
 import { useOnline } from './ui/online';
 import { HoloLayer, nudge, type HoloMode } from './ui/HoloLayer';
 import { Palette, setPageCommands } from './ui/Palette';
@@ -146,7 +147,7 @@ export function App() {
         <nav className="rail" aria-label="Tools">
           <div className="brand-row">
             <div className="brand brand-logo"><LiveMark label={BRAND.name} signal={holoSignalNow} hooks={MARK_HOOKS} home={goHome} /></div>
-            <ModeBadge />
+            <div className="brand-chips"><ModeBadge /><TransportChip /></div>
           </div>
           <ScrollArea label="Tools list" className="rail-scroll" focusable={false}>
           <RailNav routes={ROUTES} groups={groups} path={path} />
