@@ -274,3 +274,9 @@ select.inp.tier-select { width: auto; flex: none; }
 .mode-badge.mode-no-agent { color: #f3d58a; border-color: rgba(243,213,138,.45); }
 .mode-badge.mode-off { color: #ffb3b3; border-color: rgba(255,179,179,.45); }
 .link-off { color: var(--ink-dim, #aab); text-decoration: underline dotted; }
+
+/* iPad and touch: no double-tap zoom anywhere (pan and pinch still work); the pin that shows on hover is always there;
+   the rail's rows are finger sized. The "Hear it here" corner switch and the holo "show" button are always legible. */
+html { touch-action: manipulation; }
+@media (hover: none) { .bc-hear, .holo-show { opacity: 1; } }
+@media (pointer: coarse) { .rail-item { min-height: 40px; } .tag button { min-width: 28px; min-height: 28px; justify-content: center; align-items: center; } }
