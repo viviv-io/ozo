@@ -53,9 +53,10 @@ export async function savePin(pin: string, run: Exec = exec, service = SERVICE):
   if ((await readPin(run, service)) !== pin) throw new Error(`could not save the PIN in the Keychain (${service})`);
 }
 
-const wranglerEnv = () => {
-  const node24 = '/opt/homebrew/opt/node@24/bin';   // wrangler needs Node 22 or newer
-  return { ...process.env, PATH: existsSync(node24) ? `${node24}:${process.env.PATH}` : process.env.PATH };
+/** The environment wrangler runs in: Node 24 first on PATH when it is installed (wrangler needs Node 22.12 or newer). */
+export const wranglerEnv = (base: NodeJS.ProcessEnv = process.env, has: (p: string) => boolean = existsSync) => {
+  const node24 = '/opt/homebrew/opt/node@24/bin';
+  return { ...base, PATH: has(node24) ? `${node24}:${base.PATH}` : base.PATH };
 };
 
 /** PIN_HASH to each project's production and preview, in parallel, the hash on stdin only. */

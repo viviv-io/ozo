@@ -9,7 +9,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DB_NAME, SCHEMA, configPath } from '../modules/site-pin/instant';
-import { exec } from '../modules/site-pin';
+import { exec, wranglerEnv } from '../modules/site-pin';
+
+const env = wranglerEnv();   // Node 24 first on PATH: wrangler stops on older Node
 
 const W = ['bunx', 'wrangler@4.170.0'];
 const block = (id: string) => `\n# Guest code, read by the gate on each request that needs it (gate/gate.ts GATE_DB). One database shared by the gated sites.\n# Only a hash and an end time are stored in it.\n[[d1_databases]]\nbinding = "GATE_DB"\ndatabase_name = "${DB_NAME}"\ndatabase_id = "${id}"\n`;
@@ -25,11 +27,11 @@ Then one deploy per gated site (ozo-site, ozo-fm, viviv-site, ozo-studio), the o
 } else if (cmd === 'create') {
   if (process.env.CONFIRM_ACCOUNT_CHANGE !== '1') { console.error('This changes the Cloudflare account. Run "plan", then repeat with CONFIRM_ACCOUNT_CHANGE=1 after the owner says yes.'); process.exit(2); }
   console.log(`Creating the D1 database ${DB_NAME}…`);
-  const c = await exec([...W, 'd1', 'create', DB_NAME]);
+  const c = await exec([...W, 'd1', 'create', DB_NAME], { env });
   const id = /database_id"?\s*[:=]\s*"?([0-9a-f-]{36})/i.exec(c.out + c.err)?.[1];
   if (c.code !== 0 || !id) { console.error((c.err || c.out).split('\n').slice(0, 6).join('\n')); process.exit(1); }
   console.log('Making its guest table…');
-  const t = await exec([...W, 'd1', 'execute', DB_NAME, '--remote', '--command', SCHEMA]);
+  const t = await exec([...W, 'd1', 'execute', DB_NAME, '--remote', '--command', SCHEMA], { env });
   if (t.code !== 0) { console.error((t.err || t.out).split('\n').slice(0, 6).join('\n')); process.exit(1); }
   mkdirSync(dirname(configPath()), { recursive: true });
   writeFileSync(configPath(), JSON.stringify({ name: DB_NAME, id }, null, 2) + '\n', { mode: 0o600 });

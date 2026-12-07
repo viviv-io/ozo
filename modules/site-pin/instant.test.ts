@@ -93,3 +93,16 @@ describe('probe', () => {
     expect(urls.every((u) => u === 'https://h.example/__gate/guest-probe')).toBe(true);
   });
 });
+
+import { wranglerEnv } from './index';
+describe('wranglerEnv (also used by tools/gate-db.ts)', () => {
+  test('Node 24 goes first on PATH when installed, and PATH is untouched when not', () => {
+    expect(wranglerEnv({ PATH: '/usr/bin' }, () => true).PATH).toBe('/opt/homebrew/opt/node@24/bin:/usr/bin');
+    expect(wranglerEnv({ PATH: '/usr/bin' }, () => false).PATH).toBe('/usr/bin');
+  });
+  test('gate-db.ts hands that environment to every wrangler call', () => {
+    const src = readFileSync(join(import.meta.dir, '../../tools/gate-db.ts'), 'utf8');
+    expect(src).toContain('wranglerEnv()');
+    expect((src.match(/await exec\(/g) ?? []).length).toBe((src.match(/\{ env \}\)/g) ?? []).length);
+  });
+});
