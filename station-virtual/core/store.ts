@@ -31,7 +31,7 @@ export function removeSpec<S extends Spec>(list: readonly S[], id: string): S[] 
   return list.filter((x) => x.id !== id);
 }
 /** The fields a picker may change while a stream runs. */
-export const LIVE_FIELDS = ['theme', 'lockup', 'look', 'genre', 'mood', 'hide'] as const;
+export const LIVE_FIELDS = ['theme', 'lockup', 'look', 'genre', 'mood', 'hide', 'folof', 'drift'] as const;
 export type LiveField = (typeof LIVE_FIELDS)[number];
 export function patchSpec<S extends Spec>(list: readonly S[], id: string, patch: Partial<Record<LiveField, string | null>>): { list: S[]; next: S } {
   const s = list.find((x) => x.id === id); if (!s) throw new Error(`no stream ${id}`);

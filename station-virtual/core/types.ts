@@ -17,6 +17,10 @@ export interface Spec {
   mood: string | null;
   /** Overlay pieces hidden on this stream, a comma list (the app checks the names; absent or null: all show). */
   hide?: string | null;
+  /** A folof preset as the picture (absent or null: Holo). */
+  folof?: string | null;
+  /** folof's drift in one line (absent or null: none). */
+  drift?: string | null;
 }
 
 /** A stream's health from what the manager saw: chunks within the last 5 s means it's recording. */

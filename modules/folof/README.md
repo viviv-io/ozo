@@ -67,6 +67,27 @@ A drift moves through a weighted set of presets without anyone steering. The Dri
 - **Reduce Motion:** the look holds and the wander stops.
 - **Density on its own:** `density 0.5` sets the field's density.
 
+## On the broadcast station
+
+A stream can show a folof preset as its picture (`station.ts`, loaded by the broadcast engine only when asked):
+
+- **Asking for it:**
+  - `#/broadcast?folof=voxel-shell` on the main station;
+  - `"folof": "voxel-shell"` on a stream in `~/.config/ozo/virtual.json`;
+  - the folof picker on a stream's card on the Streams page (`#/command/streams`), which applies while the stream runs.
+- **Drawing:** the layer draws into the 1920×1080 output canvas in the station's own frame, so the capture never stops. An opaque preset replaces Holo (Holo stops drawing, and the on-screen look credit becomes the folof preset, which is ours). A see-through preset (one with a node at Ground = See-through, such as `voxel-overlay`) lies over Holo, and Holo's look credit stays.
+- **Meld, never cut:** turning the layer on or off fades it over 2.5 s. `preset <id>` melds between presets, from any source: the shell, a curl, the starfield dashboard or the Streams picker.
+- **Steering:** the layer follows the control channel unless the stream sets `"folofControl": false` (`&control=0`). A curl to `/api/folof/command` reaches it on the next frame.
+- **Drift:** the same as the overlay's (`steerPlayer` in `remote.ts` runs it for both).
+  - On the page, use the overlay's URL options: `&drift=voxel-shell:3,voxel-ecto-bloom:2,prism-drift:1&hold=90&meld=4&wander=0.5`, plus `vary`, `min` and `follow`.
+  - On a stream, `"drift"` is one line: `"voxel-shell:3,voxel-ecto-bloom:2 hold=90 meld=4"`. The Streams card has a folof drift field; Apply changes it live, and an empty field turns it off.
+  - A drift alone starts folof on its first look.
+  - `drift …` lines from the channel (`drift hold 120`, `drift add star-drift 2`, `drift off`) change it live.
+  - Reports say whether it runs.
+- **Silent:** the layer adds no sound. It reads the station's own mix for its audio reaction.
+- **Reduce Motion:** the station's page follows the OS setting like every folof player: still frame, script held.
+- **Reports:** the page reports `folof` (preset, how far faded in, see-through). The picture check reads the folof layer while it covers the frame.
+
 ## Making a series shader (learned from Chrome voxel garden)
 
 1. **One node, plain name.** It defines `vec4 node(vec2 uv, vec2 p)` and registers with `registerNodes()`. Shape, palette and finish are list params, so the shell can switch them by name.

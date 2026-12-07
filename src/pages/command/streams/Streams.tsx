@@ -1,5 +1,5 @@
 // #/command/streams: every virtual stream on one page. A card per stream with its live thumbnail, pickers that apply
-// at once (theme, lockup, look, genre, mood, and which overlays show, saved per stream and passed to the page), start, stop and restart a test, health (fps, bitrate against the cap,
+// at once (theme, lockup, look, genre, mood, a folof preset or drift as the picture, and which overlays show, saved per stream and passed to the page), start, stop and restart a test, health (fps, bitrate against the cap,
 // audio, picture, CPU, memory, GPU), its last log lines and owner commands for that stream alone. Streams can be added,
 // duplicated and removed (the list in ~/.config/ozo/virtual.json). Go live stays gated: it shows the exact frame and
 // wants "live" plus the build hash typed by the owner. Dev server and station only; phone-friendly.
@@ -12,6 +12,7 @@ import { LOCKS, THEMES } from '../../../../modules/broadcast/layout';
 import { OVERLAY_PIECES, parseHide, toggleHide } from '../../../../modules/broadcast/overlayPick';
 import type { LookRow } from '../../../../modules/broadcast/looks';
 import { MOODS } from '../../../../modules/moods/model';
+import { PRESETS as FOLOF_PRESETS } from '../../../../modules/folof/presets';
 import { audioShare, capInfo, fmtUptime, phraseOk, pictureInfo, QUICK, stateTone, type Link, type Prepared, type Row, type Streams as Data } from './model';
 import './streams.css';
 
@@ -19,6 +20,8 @@ const AUTO = '';
 const THEME_OPTS: Option<string>[] = THEMES.map((t) => ({ value: t.id, label: `${t.id} · ${t.name}` }));
 const LOCK_OPTS: Option<string>[] = LOCKS.map((l) => ({ value: l.id, label: `${l.id} · ${l.name}` }));
 const GENRE_OPTS: Option<string>[] = [{ value: AUTO, label: 'Rotation' }, ...GENRES_ON_AIR.map((g) => ({ value: g.id, label: g.name }))];
+// folof as the picture: melds in over Holo and follows folof's control channel (modules/folof/station.ts)
+const FOLOF_OPTS: Option<string>[] = [{ value: AUTO, label: 'Holo (no folof)' }, ...FOLOF_PRESETS.filter((p) => !p.experimental).map((p) => ({ value: p.id, label: p.name }))];
 const MOOD_OPTS: Option<string>[] = [{ value: AUTO, label: "Genre's own" }, ...Object.values(MOODS).map((m) => ({ value: m.id, label: m.name }))];
 const DEST_OPTS: Option<string>[] = [{ value: 'file', label: 'File (never leaves this Mac)' }, { value: 'twitch', label: 'Twitch' }, { value: 'youtube', label: 'YouTube' }];
 const BADGE: Record<string, 'live' | 'ours' | 'warn' | 'error' | 'neutral'> = { live: 'live', ok: 'ours', warn: 'warn', error: 'error', neutral: 'neutral' };
@@ -83,7 +86,9 @@ function StreamCard({ r, tick, looks, act, build, dirty }: { r: Row; tick: numbe
         <Select label="Look" layout="stack" value={s.look ?? AUTO} options={looks.some((o) => o.value === (s.look ?? AUTO)) ? looks : [...looks, { value: s.look!, label: `${s.look} (off air)` }]} onChange={(v) => set('look', v)} />
         <Select label="Genre" layout="stack" value={s.genre ?? AUTO} options={GENRE_OPTS} onChange={(v) => set('genre', v)} />
         <Select label="Mood" layout="stack" value={s.mood ?? AUTO} options={MOOD_OPTS} onChange={(v) => set('mood', v)} />
+        <Select label="folof" layout="stack" value={s.folof ?? AUTO} options={FOLOF_OPTS.some((o) => o.value === (s.folof ?? AUTO)) ? FOLOF_OPTS : [...FOLOF_OPTS, { value: s.folof!, label: s.folof! }]} onChange={(v) => set('folof', v)} />
       </div>
+      <DriftField drift={s.drift ?? ''} onApply={(d) => set('drift', d)} />
       <OverlayPicks id={id} hide={s.hide ?? null} running={Boolean(st)} onChange={(h) => set('hide', h ?? '')} />
       {st && <div className="st-health">
         <div className="st-meter"><span>Bitrate</span><Meter value={cap!.share} label={`Bitrate: ${cap!.text}`} /><span className={`st-${cap!.tone}`}>{cap!.text}</span></div>
@@ -111,6 +116,17 @@ function StreamCard({ r, tick, looks, act, build, dirty }: { r: Row; tick: numbe
 
 /** Which overlays this stream shows: one switch per piece, saved per stream (~/.config/ozo/virtual.json) and passed
  *  to the stream's page (?hide=), live while it runs. The maker credit and a look's credit always show. */
+/** folof's drift for this stream in one line (the overlay's terms): the looks it moves between, then its timing. Applied
+ *  on Apply, live, with a meld; empty turns it off. A drift alone starts folof on its first look. */
+function DriftField({ drift, onApply }: { drift: string; onApply: (d: string) => void }) {
+  const [text, setText] = useState(drift);
+  useEffect(() => setText(drift), [drift]);
+  return <form className="st-cmd" onSubmit={(e) => { e.preventDefault(); if (text.trim() !== drift) onApply(text.trim()); }}>
+    <TextField label="folof drift" value={text} onChange={setText} placeholder="voxel-shell:3,voxel-ecto-bloom:2,prism-drift:1 hold=90 meld=4 wander=0.5" />
+    <PillButton type="submit" disabled={text.trim() === drift}>Apply</PillButton>
+  </form>;
+}
+
 function OverlayPicks({ id, hide, running, onChange }: { id: string; hide: string | null; running: boolean; onChange: (hide: string | null) => void }) {
   const hidden = parseHide(hide);
   return (
