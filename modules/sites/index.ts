@@ -42,7 +42,7 @@ export interface Status { updatedAt: string | null; running: Run | null; last: R
 export interface Agg { last: number; median: number; p90: number; trendPct: number; n: number }
 export interface PipelineSite {
   state: string; error: string | null;
-  awaiting: Array<{ commit: string; url: string; smoke: string; summary: string; approve: string; /** First 12 hex of the dist hash the approval names. */ dist: string; at: string; /** A newer preview of this site is waiting: this one cannot be approved. */ superseded: boolean; /** The commit's subject line, from the repo on this Mac (null when it is not there). */ subject: string | null }>;
+  awaiting: Array<{ commit: string; url: string; smoke: string; summary: string; approve: string; /** First 12 hex of the dist hash the approval names. */ dist: string; at: string; /** A newer preview of this site is waiting: this one cannot be approved. */ superseded: boolean; /** The commit's subject line, from the repo on this Mac (null when it is not there). */ subject: string | null; /** False when the commit is no longer on main (after a history rewrite, say): it cannot be approved. Null when unknown. */ onMain: boolean | null }>;
   gzip: Agg | null; build: Agg | null; lastSummary: string | null;
 }
 
@@ -154,7 +154,7 @@ export function pipelineOf(v: unknown): Record<string, PipelineSite> {
     const awaiting = (Array.isArray(s.awaiting) ? s.awaiting : []).map((a: Record<string, unknown>) => ({
       commit: str(a.commit) ?? '', url: str(a.url) ?? '', smoke: str(a.smoke) ?? '', summary: str(a.summary) ?? '',
       approve: `deploy approve ${id} ${str(a.commit) ?? ''} --dist ${(str(a.distSha256) ?? '').slice(0, 12)}`,
-      dist: (str(a.distSha256) ?? '').slice(0, 12), at: str(a.at) ?? '', superseded: false, subject: null,
+      dist: (str(a.distSha256) ?? '').slice(0, 12), at: str(a.at) ?? '', superseded: false, subject: null, onMain: null,
     })).filter((a) => a.commit);
     // Only the newest preview of a site can be approved from the page; every older one is superseded.
     const newest = awaiting.reduce((m, a) => (time(a.at) > m ? time(a.at) : m), -1);
@@ -238,7 +238,13 @@ const repoDirOf = (name: string | null, repos: Record<string, string>) => { cons
 /** Each waiting build's commit subject (one line, read only; null when the commit is not in the checkout). */
 export function withSubjects(p: PipelineSite | null, dir: string | null, run: Git): PipelineSite | null {
   if (!p || !dir) return p;
-  return { ...p, awaiting: p.awaiting.map((a) => { const r = SHA.test(a.commit) ? run(['log', '-1', '--format=%s', a.commit], dir) : null; return { ...a, subject: r && r.code === 0 && r.out ? r.out.split('\n')[0]!.slice(0, 120) : null }; }) };
+  return { ...p, awaiting: p.awaiting.map((a) => {
+    if (!SHA.test(a.commit)) return { ...a, subject: null };
+    const r = run(['log', '-1', '--format=%s', a.commit], dir);
+    // On main? 0 yes, 1 no, anything else (the commit is not in the checkout at all) also means it can no longer be approved.
+    const m = run(['merge-base', '--is-ancestor', a.commit, 'main'], dir);
+    return { ...a, subject: r.code === 0 && r.out ? r.out.split('\n')[0]!.slice(0, 120) : null, onMain: m.code === 0 };
+  }) };
 }
 
 export interface Deps { dir?: string; pinState?: string; git?: Git; probe?: Probe; repos?: Record<string, string>; now?: number }
@@ -259,7 +265,7 @@ export async function overview(d: Deps = {}): Promise<Overview> {
       gate: gateOf(id, pin, d.now), health: await health(address, d.probe ?? probe, d.now),
       deploys: (hist[id] ?? []).filter((r) => r.kind === 'deploy').length,
       smokeGate: live?.smoke?.gate ?? null,
-      pipeline: withSubjects(status.pipeline[id] ?? null, repoDirOf(repoName ?? pipelineRepo(id), d.repos ?? REPOS), d.git ?? git),
+      pipeline: withSubjects(status.pipeline[id] ?? null, (repoDirOf(repoName, d.repos ?? REPOS) ?? repoDirOf(pipelineRepo(id), d.repos ?? REPOS)), d.git ?? git),
     };
   }));
   let mtime: number | null = null; try { mtime = statSync(join(dir, 'deploys.jsonl')).mtimeMs; } catch { /* none yet */ }

@@ -18,8 +18,8 @@ export default function Approve({ site, host, address, a, onDone }: { site: stri
     setBusy(true); setErr(null);
     try {
       const r = await approveBuild(site, a);
-      if (r.ok) { setDone({ dry: r.dryRun, message: r.message }); setOpen(false); onDone?.(); } else setErr(r.message || 'The deploy tool refused.');
-    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+      if (r.ok) { setDone({ dry: r.dryRun, message: r.message }); setOpen(false); onDone?.(); } else { setErr(r.message || 'The deploy tool refused.'); onDone?.(); }
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); onDone?.(); }   // the rows may have changed: show them again
     setBusy(false);
   };
   return (

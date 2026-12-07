@@ -30,7 +30,7 @@ export async function approveBuild(site: string, a: Awaiting): Promise<{ ok: boo
   return post('/api/sites/approve', { site, commit: a.commit, dist: a.dist, nonce: await askNonce() });
 }
 /** Why a waiting build cannot go live, or null when it can. */
-export const refusal = (a: Awaiting) => (a.superseded ? 'A newer preview is waiting: approve that one.' : a.smoke !== 'pass' ? `Its smoke test did not pass (${a.smoke || 'not run'}).` : null);
+export const refusal = (a: Awaiting) => (a.onMain === false ? "This build's commit is no longer on main. Use the latest row." : a.superseded ? 'A newer preview is waiting: approve that one.' : a.smoke !== 'pass' ? `Its smoke test did not pass (${a.smoke || 'not run'}).` : null);
 
 /** "12 min ago", "3 h ago", "2 d ago", "just now". */
 export function age(iso: string | null | undefined, now = Date.now()): string {
@@ -40,7 +40,8 @@ export function age(iso: string | null | undefined, now = Date.now()): string {
   return min < 1 ? 'just now' : min < 60 ? `${min} min ago` : min < 1440 ? `${Math.floor(min / 60)} h ago` : `${Math.floor(min / 1440)} d ago`;
 }
 /** The waiting builds, newest first; the first is "Latest". Older builds are folded away. */
-export function splitWaiting<T extends { at: string; superseded: boolean }>(list: readonly T[]): { latest: T | null; older: T[] } {
-  const sorted = [...list].sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || 0);
+export function splitWaiting<T extends { at: string; superseded: boolean; onMain?: boolean | null }>(list: readonly T[]): { latest: T | null; older: T[] } {
+  // Stale builds (commit no longer on main) never lead, even when they look newest.
+  const sorted = [...list].sort((a, b) => Number(b.onMain === false ? 0 : 1) - Number(a.onMain === false ? 0 : 1) || Date.parse(b.at) - Date.parse(a.at) || 0);
   return { latest: sorted[0] ?? null, older: sorted.slice(1) };
 }
