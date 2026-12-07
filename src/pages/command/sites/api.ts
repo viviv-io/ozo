@@ -1,5 +1,5 @@
 // The Sites page's way to /api/sites (modules/sites): GET only, read only.
-import { get } from '../../../api';
+import { get, post } from '../../../api';
 import type { Overview, Row, Run, Site, Status, Step } from '../../../../modules/sites/index';
 export type { Overview, Row, Run, Site, Status, Step };
 
@@ -22,3 +22,12 @@ export const TITLES: Record<string, string> = { 'ozo-site': 'ozo', 'ozo-fm': 'oz
 export const CHECKS: [string, string][] = [['tests', 'Tests'], ['umbra', 'Umbra'], ['privateGrep', 'Private grep']];
 export type Tone = 'neutral' | 'live' | 'info' | 'warn' | 'error';
 export const stateTone = (s: string): Tone => (s === 'pass' || s === 'on' || s === 'up' || s === 'gated' ? 'live' : s === 'fail' || s === 'failed' || s === 'down' ? 'error' : s === 'running' ? 'info' : s === 'waiting' ? 'warn' : 'neutral');
+
+/** The Approve And Go Live press: ask for this page load's nonce, then post it with the row's own site, commit and dist. */
+export type Awaiting = NonNullable<Site['pipeline']>['awaiting'][number];
+export const askNonce = () => get<{ nonce: string }>('/api/sites/nonce').then((r) => r.nonce);
+export async function approveBuild(site: string, a: Awaiting): Promise<{ ok: boolean; dryRun: boolean; message: string; url: string | null }> {
+  return post('/api/sites/approve', { site, commit: a.commit, dist: a.dist, nonce: await askNonce() });
+}
+/** Why a waiting build cannot go live, or null when it can. */
+export const refusal = (a: Awaiting) => (a.superseded ? 'A newer preview is waiting: approve that one.' : a.smoke !== 'pass' ? `Its smoke test did not pass (${a.smoke || 'not run'}).` : null);

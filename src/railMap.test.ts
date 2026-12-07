@@ -13,7 +13,7 @@ describe('map', () => {
       for (const w of t.title.split(' ')) expect(/^[A-Z]/.test(w)).toBe(true);
     }
     const titles = all(RAIL_MAP).map((t) => t.title);
-    for (const n of ['Baton', 'Agents', 'Command Center', 'Voice Queue', 'Local Models', 'Hand-offs']) expect(titles).toContain(n);
+    for (const n of ['Agents', 'Command Center', 'Voice Queue', 'Local Models', 'Hand-offs']) expect(titles).toContain(n);
   });
   test('ids are unique, and a built tab has an address while a soon tab has a note and none', () => {
     const list = all(RAIL_MAP);
@@ -27,7 +27,7 @@ describe('map', () => {
   });
   test('the merge targets from the audit are declared', () => {
     const under = (id: string) => (RAIL_MAP.find((p) => p.id === id)?.tabs ?? []).map((t) => t.title);
-    expect(under('agents')).toEqual(['Baton', 'Feed', 'Live', 'Jobs', 'Local Models', 'Hand-offs']);
+    expect(under('agents')).toEqual(['Feed', 'Live', 'Jobs', 'Local Models', 'Hand-offs']);
     expect(under('sites')).toEqual(['Deploys', 'Cloudflare', 'Gate', 'Health', 'Preview']);
     expect(under('record')).toEqual(['Voice Queue', 'Timeline', 'Records']);
     expect(under('system')).toEqual(['Privacy', 'Scripts', 'Checks']);
@@ -37,7 +37,7 @@ describe('map', () => {
 describe('railPath', () => {
   test('an address is on a place, then a tab, then a view', () => {
     expect(ids(railPath(RAIL_MAP, '/command'))).toEqual(['command', 'overview']);
-    expect(ids(railPath(RAIL_MAP, '/command/baton'))).toEqual(['agents', 'baton']);
+    expect(ids(railPath(RAIL_MAP, '/command/baton'))).toEqual(['agents', 'live']);
     expect(ids(railPath(RAIL_MAP, '/command/health'))).toEqual(['sites', 'health']);
     expect(ids(railPath(RAIL_MAP, '/command/cloudflare'))).toEqual(['sites', 'cloudflare', 'cf-overview']);
     expect(ids(railPath(RAIL_MAP, '/command/cloudflare/analytics'))).toEqual(['sites', 'cloudflare', 'cf-analytics']);

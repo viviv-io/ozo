@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Collapsible, CopyButton, EmptyState, GlassCard, LinkButton, PillButton, Tabs } from 'maia-ui';
 import { Page } from '../../../ui/bits';
+import Approve, { hostOf } from './Approve';
 import { behindText, CHECKS, grams, load, loadStatus, pollMs, stateTone, TITLES, when, type Overview, type Row, type Run, type Site, type Status } from './api';
 import '../../command.css';
 import './sites.css';
@@ -21,15 +22,16 @@ const secs = (ms: number) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)} min ${M
 const trend = (t: number) => `${t >= 0 ? '+' : ''}${t}%`;
 /** The redeploy pipeline (deploy-pipeline): bundle and build stats, and previews waiting for the owner's yes with
  *  the exact approve command to copy (nothing here deploys). */
-function PipelineFacts({ p }: { p: NonNullable<Site['pipeline']> }) {
+function PipelineFacts({ p, site, address, onDone }: { p: NonNullable<Site['pipeline']>; site: string; address: string | null; onDone?: () => void }) {
   return (
     <dl className="si-facts">
       {p.gzip && <Fact k="Bundle (gz)"><span className="si-row"><span className="mono">{kb(p.gzip.last)}</span><span className="faint">median {kb(p.gzip.median)}, p90 {kb(p.gzip.p90)}, trend {trend(p.gzip.trendPct)} over {p.gzip.n}</span>{p.gzip.n > 1 && p.gzip.trendPct > 10 ? <Badge tone="warn" dot>growing</Badge> : null}</span></Fact>}
       {p.build && <Fact k="Build time"><span className="si-row"><span className="mono">{secs(p.build.last)}</span><span className="faint">median {secs(p.build.median)}, p90 {secs(p.build.p90)}, trend {trend(p.build.trendPct)}</span></span></Fact>}
       {p.error && <Fact k="Pipeline"><Badge tone="error" dot>{p.error}</Badge></Fact>}
       {p.awaiting.map((a) => (
-        <Fact key={a.commit} k="Waiting for your yes">
+        <Fact key={`${a.commit}-${a.dist}`} k="Waiting for your yes">
           <span className="si-row"><a className="mono" href={a.url} target="_blank" rel="noreferrer">{a.commit}</a><Badge tone={stateTone(a.smoke)} dot>smoke {a.smoke}</Badge>{a.summary ? <span className="faint">{a.summary.split(' · ').slice(1).join(' · ')}</span> : null}<CopyButton text={a.approve} label="Copy approve command" doneLabel="Copied" /></span>
+          <Approve site={site} host={hostOf(address, site)} address={address} a={a} onDone={onDone} />
         </Fact>
       ))}
     </dl>
@@ -60,7 +62,7 @@ function SiteCard({ s }: { s: Site }) {
           <Fact k="Smoke">{l.smoke ? <span className="si-row"><Badge tone={stateTone(l.smoke.result)} dot>{l.smoke.result}</Badge>{l.carbon?.gramsFirst !== null && l.carbon?.gramsFirst !== undefined ? <span className="faint">{grams(l.carbon.gramsFirst)} CO₂e first visit</span> : null}</span> : <span className="faint">not yet</span>}</Fact>
         </dl>
       )}
-      {s.pipeline && <PipelineFacts p={s.pipeline} />}
+      {s.pipeline && <PipelineFacts p={s.pipeline} site={s.id} address={s.address} />}
       <div className="si-row si-badges">
         {behind ? <Badge tone={s.repo.behind ? 'warn' : 'neutral'} dot title={`${s.repo.name ?? ''} head ${s.repo.head ?? ''}${s.repo.path ? `, counting ${s.repo.path} only` : ''}`}>{behind}</Badge>
           : <Badge tone="neutral" title={s.repo.why}>Repo: {s.repo.why || 'unknown'}</Badge>}

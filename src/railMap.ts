@@ -26,12 +26,11 @@ export const RAIL_MAP: readonly RailTab[] = [
     { id: 'marketing', title: 'Marketing', to: '/command/promo', only: 'dev' },
   ] },
   { id: 'agents', only: 'dev', title: 'Agents', to: '/command/baton', glyph: 'agent', tabs: [
-    { id: 'baton', title: 'Baton', to: '/command/baton', only: 'dev' },
     { id: 'feed', title: 'Feed', to: '/command/feed', only: 'dev' },
-    { id: 'live', title: 'Live', to: '', soon: 'Every agent working right now' },
-    { id: 'jobs', title: 'Jobs', to: '', soon: 'The job queue by who holds what' },
+    { id: 'live', title: 'Live', to: '/command/baton', only: 'dev' },
+    { id: 'jobs', title: 'Jobs', to: '/command/baton/jobs', only: 'dev' },
     { id: 'models', title: 'Local Models', to: '', soon: 'The models on this Mac and what they are for' },
-    { id: 'handoffs', title: 'Hand-offs', to: '', soon: 'Work passed between agents and to you' },
+    { id: 'handoffs', title: 'Hand-offs', to: '/command/baton/handoffs', only: 'dev' },
   ] },
   { id: 'sites', only: 'dev', title: 'Sites', to: '/command/sites', glyph: 'holo', tabs: [
     { id: 'deploys', title: 'Deploys', to: '/command/sites', only: 'dev' },

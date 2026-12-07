@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Badge, ChangeConfirm, ProgressRing, EmptyState, FoldGroup, GlassCard, LinkButton, PillButton, SearchField, Select, TextArea, type ChangeRow } from 'maia-ui';
 import { Page } from '../../../ui/bits';
+import { Roster } from './Roster';
 import {
   age, ago, canMove, STATUS_TONE, comment, COMMENT_MAX, filterIssues, groupByState, HANDOFF_TONE, load, privacyProblem, relabel, STATE_LABEL, STATE_TITLE, STATE_TONE,
   type AgentRow, type AgentSub, type Handoff, type Issue, type Machine, type Overview, type State,
@@ -178,7 +179,13 @@ function Handoffs({ hs, now }: { hs: Handoff[]; now: number }) {
   );
 }
 
+type View = 'live' | 'jobs' | 'handoffs';
+const viewFromHash = (): View => (/^#\/command\/baton\/jobs\b/.test(location.hash) ? 'jobs' : /^#\/command\/baton\/handoffs\b/.test(location.hash) ? 'handoffs' : 'live');
+const VIEW_TITLE: Record<View, string> = { live: 'Agents', jobs: 'Jobs', handoffs: 'Hand-offs' };
+
 export default function Baton() {
+  const [view, setView] = useState<View>(viewFromHash);
+  useEffect(() => { const f = () => setView(viewFromHash()); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   const [v, setV] = useState<Overview | null>(null), [err, setErr] = useState('');
   const [agent, setAgent] = useState(''), [host, setHost] = useState(''), [repo, setRepo] = useState(''), [q, setQ] = useState('');
   const [open, setOpen] = useState<Record<State, boolean>>({ open: true, claimed: true, blocked: true, waiting: true, done: false });
@@ -213,7 +220,7 @@ export default function Baton() {
   const opts = (xs: string[], all: string) => [{ value: '', label: all }, ...xs.map((x) => ({ value: x, label: x }))];
   return (
     <div className="cc-page">
-      <Page title="Baton" line={<>The agents' job queue: what's waiting on you, who holds what, and where each job stopped. Read through this Mac's <span className="mono">gh</span> login, kept for a minute. <a href="#/command">Back to the Command Center</a>.</>}
+      <Page title={VIEW_TITLE[view]} line={<>The agents' job queue: what's waiting on you, who holds what, and where each job stopped. Read through this Mac's <span className="mono">gh</span> login, kept for a minute. <a href="#/command">Back to the Command Center</a>.</>}
         actions={<>{v && <Badge tone={DATA_TONE[v.data]} dot title={v.why ?? undefined}>{v.data}</Badge>}{v && <LinkButton href={v.repoUrl} variant="pill" size="sm" external>GitHub</LinkButton>}<PillButton size="sm" onClick={() => void reload(true)}>Refresh</PillButton></>}>
         <div className="si-stack">
           {err && <EmptyState compact>{err}</EmptyState>}
@@ -223,9 +230,9 @@ export default function Baton() {
           {v && v.data !== 'missing' && (
             <>
               {v.errors.length > 0 && <p className="cf-err si-small">Partly read: {v.errors.join(' · ')}</p>}
-              <Agents rows={v.agents ?? []} />
-              <Waiting v={v} ask={ask} now={now} />
-              <section className="bt-section" aria-label="Board">
+              {view === 'live' && <Roster v={v} now={now} />}
+              {view === 'jobs' && <Waiting v={v} ask={ask} now={now} />}
+              {view === 'jobs' && <section className="bt-section" aria-label="Board">
                 <div className="bt-filters">
                   <SearchField value={q} onChange={setQ} placeholder="Search jobs" label="Search jobs" />
                   <Select label="Agent" value={agent} options={opts(v.facets.agents, 'Every agent')} onChange={setAgent} layout="bare" />
@@ -239,12 +246,12 @@ export default function Baton() {
                     {groups[s].length ? groups[s].map((i) => <IssueCard key={i.number} i={i} ask={ask} now={now} />) : <p className="faint si-small bt-none">{filtered ? 'None match.' : 'None.'}</p>}
                   </FoldGroup>
                 ))}</div>
-              </section>
-              <section className="bt-section" aria-labelledby="bt-machines"><h2 id="bt-machines" className="bt-h2">Machines</h2><Machines ms={v.machines} now={now} /></section>
-              <GlassCard variant="panel" className="si-history">
+              </section>}
+              {view === 'handoffs' && <section className="bt-section" aria-labelledby="bt-machines"><h2 id="bt-machines" className="bt-h2">Machines</h2><Machines ms={v.machines} now={now} /></section>}
+              {view === 'handoffs' && <GlassCard variant="panel" className="si-history">
                 <div className="si-site-head"><h2>Hand-offs</h2><span className="faint si-small">newest first · files in handoffs/ and hand-off comments</span></div>
                 <Handoffs hs={v.handoffs} now={now} />
-              </GlassCard>
+              </GlassCard>}
               <p className="faint si-small">Read {ago(v.at)}; kept for 60 s. Changes run through this Mac's gh login after you confirm.</p>
             </>
           )}

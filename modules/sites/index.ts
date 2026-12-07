@@ -42,7 +42,7 @@ export interface Status { updatedAt: string | null; running: Run | null; last: R
 export interface Agg { last: number; median: number; p90: number; trendPct: number; n: number }
 export interface PipelineSite {
   state: string; error: string | null;
-  awaiting: Array<{ commit: string; url: string; smoke: string; summary: string; approve: string }>;
+  awaiting: Array<{ commit: string; url: string; smoke: string; summary: string; approve: string; /** First 12 hex of the dist hash the approval names. */ dist: string; at: string; /** A newer preview of this site is waiting: this one cannot be approved. */ superseded: boolean }>;
   gzip: Agg | null; build: Agg | null; lastSummary: string | null;
 }
 
@@ -154,7 +154,11 @@ export function pipelineOf(v: unknown): Record<string, PipelineSite> {
     const awaiting = (Array.isArray(s.awaiting) ? s.awaiting : []).map((a: Record<string, unknown>) => ({
       commit: str(a.commit) ?? '', url: str(a.url) ?? '', smoke: str(a.smoke) ?? '', summary: str(a.summary) ?? '',
       approve: `deploy approve ${id} ${str(a.commit) ?? ''} --dist ${(str(a.distSha256) ?? '').slice(0, 12)}`,
+      dist: (str(a.distSha256) ?? '').slice(0, 12), at: str(a.at) ?? '', superseded: false,
     })).filter((a) => a.commit);
+    // Only the newest preview of a site can be approved from the page; every older one is superseded.
+    const newest = awaiting.reduce((m, a) => (time(a.at) > m ? time(a.at) : m), -1);
+    awaiting.forEach((a) => { a.superseded = awaiting.length > 1 && time(a.at) < newest; });
     out[id] = { state: str(s.state) ?? 'idle', error: str(s.lastError), awaiting, gzip: aggOf(st.gzip), build: aggOf(st.build), lastSummary: awaiting[0]?.summary || null };
   }
   return out;
