@@ -6,6 +6,7 @@ import { EffectsProvider, GlassCard, LinkButton, PillButton, Tabs, ToastStack, c
 import { on, type Job } from '../api';
 import { navigate, useRoute } from '../router';
 import { ConfirmHost, RunLog } from '../ui/bits';
+import { FindHost } from '../../modules/find/FindHost';
 import { StationSearch, StationSearchButton } from '../../modules/fetef/StationSearch';
 // The viviv mark (direction A, Signal: the pass's default; no direction picked yet), from viviv-site's favicon.
 const vivivMark = new URL('./viviv-mark.svg', import.meta.url).href;
@@ -85,6 +86,7 @@ export function StationApp() {
       </div>
       <Runs />
       <StationSearch />
+      <FindHost />
       <ConfirmHost />
       <Toasts />
     </EffectsProvider>
