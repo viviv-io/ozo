@@ -12,6 +12,8 @@ struct RootView: View {
     @ObservedObject private var pages = Pages.shared
     @ObservedObject private var looks = LookStore.shared
     @State private var lookPanel = false
+    @StateObject private var splash = SplashModel()
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var solid
     private var chromeGray: Bool { FocusGray.isGray(asked: station.focusGray, onQueue: station.place == .picks) }
@@ -38,6 +40,10 @@ struct RootView: View {
         .onChange(of: looks.performance) { pages.applyLook(solid) }
         .onChange(of: solid) { pages.applyLook(solid) }
         .sheet(isPresented: $lookPanel) { LookPanel() }
+        // The splash (SplashView.swift): over the app while it opens and when you come back to it, so it is never black.
+        .overlay { SplashOverlay(model: splash) }
+        .onAppear { splash.appReady() }
+        .onChange(of: scenePhase) { splash.scenePhase(scenePhase) }
         #if os(macOS)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { Button { lookPanel = true } label: { Label("Look", systemImage: "paintpalette") }.help("Tune the look: shader, glass, presets").grayscale(chromeGray ? 1 : 0) }
