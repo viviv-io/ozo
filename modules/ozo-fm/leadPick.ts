@@ -8,6 +8,7 @@
 // Pure (no audio, no DOM) and it never touches the composer's random stream, so the notes written are the same.
 import type { Blend } from './genres';
 import { lead } from './genres';
+import { activeTune, builtinSide, verdictWeight } from './leadTune';
 import { PRESETS as FM_PRESETS } from '../synths/fm/params';
 import { PRESETS as OSC3_PRESETS } from '../synths/three-osc/params';
 import { PRESETS as WT_PRESETS } from '../synths/wavetable/params';
@@ -105,11 +106,13 @@ let tuned: LeadPools = {};
 /** Use these settings from the next phrase written (null: the built-in ones). */
 export function setLeadPools(p: LeadPools | null): void { tuned = p ? { chip: p.chip, pools: p.pools } : {}; }
 export const leadPools = (): LeadPools => tuned;
+/** The pool overrides in force: none while the Instruments panel's A/B sits on the built-in side. */
+const pools = (): LeadPools => (builtinSide() ? {} : tuned);
 /** Whether a genre keeps pipip (the built-in chip genres, unless the settings say otherwise). */
-export const isChipGenre = (id: string): boolean => (tuned.chip ? tuned.chip.includes(id) : CHIP_GENRES.has(id));
+export const isChipGenre = (id: string): boolean => { const p = pools(); return p.chip ? p.chip.includes(id) : CHIP_GENRES.has(id); };
 /** A genre's weighted pool: the settings', else the built-in genre, else the family's. */
 export function poolFor(g: { id: string; family: string }): [string, number][] {
-  const w = tuned.pools?.[g.id] ?? GENRE_VOICES[g.id] ?? FAMILY_VOICES[g.family] ?? FAMILY_VOICES.others!;
+  const w = pools().pools?.[g.id] ?? GENRE_VOICES[g.id] ?? FAMILY_VOICES[g.family] ?? FAMILY_VOICES.others!;
   return w.map(([id, n]) => [id, n]);
 }
 /** Whether a genre's pool or chip flag differs from the built-in. */
@@ -117,11 +120,14 @@ export const isTuned = (id: string): boolean => !!tuned.pools?.[id] || (!!tuned.
 
 /** The lead voice for a blend under a station's seed: undefined means pipip (chip genres, unchanged). */
 export function pickLead(b: Blend, seed: number): LeadVoice | undefined {
+  const tn = activeTune();
+  // A voice forced for this station (the Instruments panel): that voice, or pipip, whatever the genre.
+  if (tn?.lead) return tn.lead === 'pipip' ? undefined : voiceFor(tn.lead);
   const chipW = b.weights.reduce((a, x) => a + (isChipGenre(x.genre.id) ? x.w : 0), 0);
   if (chipW >= CHIP_KEEP) return undefined;
   const g = lead(b);
   if (isChipGenre(g.id)) return undefined;
-  const w = poolFor(g).filter(([id, n]) => n > 0 && voiceFor(id));
+  const w = poolFor(g).map(([id, n]) => [id, verdictWeight(tn, id, n)] as [string, number]).filter(([id, n]) => n > 0 && voiceFor(id));
   if (!w.length) return undefined; // an emptied pool leaves the lead to pipip
   const total = w.reduce((a, [, n]) => a + n, 0);
   let r = hash01(seed, g.id) * total;

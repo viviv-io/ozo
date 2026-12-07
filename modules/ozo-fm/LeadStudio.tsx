@@ -3,7 +3,7 @@
 // are kept on this machine (leadPoolsStore.ts); "Copy settings" gives JSON to paste into leadPick.ts as the new
 // built-in. Nothing here plays audio by itself: "Tune here" only moves the puck to the genre.
 import { useMemo, useState } from 'react';
-import { Badge, Chip, ChipRow, Collapsible, Dialog, PillButton, SearchField, Select, Slider, TextField, Toggle } from 'maia-ui';
+import { Badge, Chip, ChipRow, Collapsible, PillButton, SearchField, Select, Slider, TextField, Toggle } from 'maia-ui';
 import { ALL_GENRES, FAMILIES, type Genre } from './genres';
 import { ENGINE_LABEL, isChipGenre, isTuned, leadPools, poolFor, voiceCatalog, voiceFor, voiceName, type LeadEngine, type LeadPools } from './leadPick';
 import { applyPools, parsePools, poolsText } from './leadPoolsStore';
@@ -26,7 +26,7 @@ export function filterGenres(genres: readonly Genre[], q: string, family: string
   return genres.filter((g) => (!family || g.family === family) && (!onlyTuned || isTuned(g.id)) && (!s || g.label.toLowerCase().includes(s) || g.id.includes(s) || g.family.toLowerCase().includes(s)));
 }
 
-export function LeadStudio({ open, onClose, onTune }: { open: boolean; onClose: () => void; onTune: (x: number, y: number) => void }) {
+export function GenrePools({ onTune }: { onTune: (x: number, y: number) => void }) {
   const [, bump] = useState(0);
   const [q, setQ] = useState('');
   const [family, setFamily] = useState<string | null>(null);
@@ -74,8 +74,7 @@ export function LeadStudio({ open, onClose, onTune }: { open: boolean; onClose: 
   };
 
   return (
-    <Dialog open={open} onClose={onClose} title="Instrument pools" width={760} closeButton
-      actions={<><PillButton size="sm" className="fm-44" onClick={() => { void navigator.clipboard?.writeText(poolsText(cur)); setMsg('Settings copied.'); }}>Copy settings</PillButton><PillButton size="sm" className="fm-44" onClick={() => { commit({}); setMsg('Back to the built-in pools.'); }} disabled={!tunedCount}>Reset all</PillButton><PillButton size="sm" className="fm-44" onClick={onClose}>Done</PillButton></>}>
+    <>
       <div className="fm-stack">
         <p className="fm-kept-msg">Which voices lead each genre, and how often (the numbers are weights; a station's seed picks one, the same every time). Changes sound from the next phrase. Chip genres keep pipip. {tunedCount ? `${tunedCount} genre${tunedCount === 1 ? '' : 's'} tuned.` : 'Nothing tuned yet.'}</p>
         <SearchField label="Find a genre" value={q} onChange={setQ} placeholder="Find a genre or family" />
@@ -94,8 +93,12 @@ export function LeadStudio({ open, onClose, onTune }: { open: boolean; onClose: 
             <PillButton size="sm" className="fm-44" onClick={() => { try { commit(parsePools(paste)); setMsg('Settings applied.'); setPaste(''); } catch (e) { setMsg((e as Error).message); } }}>Apply</PillButton>
           </div>
         </Collapsible>
+        <div className="fm-comfort">
+          <PillButton size="sm" className="fm-44" onClick={() => { void navigator.clipboard?.writeText(poolsText(cur)); setMsg('Settings copied.'); }}>Copy settings</PillButton>
+          <PillButton size="sm" className="fm-44" onClick={() => { commit({}); setMsg('Back to the built-in pools.'); }} disabled={!tunedCount}>Reset all</PillButton>
+        </div>
         <p className="fm-kept-msg" role="status" aria-live="polite">{msg}</p>
       </div>
-    </Dialog>
+    </>
   );
 }
