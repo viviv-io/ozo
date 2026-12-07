@@ -50,6 +50,7 @@ export const RAIL_MAP: readonly RailTab[] = [
   { id: 'streams', title: 'Streams', to: '/command/streams', glyph: 'radio', only: 'station', tabs: [
     { id: 'virtual', title: 'Virtual Streams', to: '/command/streams', only: 'station' },
     { id: 'broadcast', title: 'Broadcast', to: '/command/broadcast', only: 'station' },
+    { id: 'folof', title: 'Shaders', to: '/command/folof', only: 'dev' },
   ] },
   { id: 'dashboard', only: 'dev', title: 'Dashboard', to: '/command/dashboard', glyph: 'panel' },
   { id: 'record', only: 'dev', title: 'Record', to: '/command/timeline', glyph: 'capture', tabs: [
