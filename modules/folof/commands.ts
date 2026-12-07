@@ -10,6 +10,11 @@
 //   hue <0..1>    seed <n>    strength <0..1>
 //   sudo rave [seconds]    exit       auto on|off (the director)       shell open|close
 //   set <param> <value>               any param of the voxel node by its id
+//   density <x>                       the voxel field's density (0.05..1)
+//   drift on|off · drift voxel-shell=3 prism-drift=1 · drift add|drop <id> [w] · drift hold|vary|meld|wander|min <n>
+//                                     the looks evolve on their own (drift.ts); drift follow on|off moves with the music
+
+import { parseDrift, type DriftPatch } from './drift';
 
 export interface Parsed {
   /** Param changes for the voxel node, and over how many seconds to morph to them. */
@@ -23,6 +28,8 @@ export interface Parsed {
   shell?: boolean;
   /** A rave asked for, in seconds (0 ends one). */
   rave?: number;
+  /** A change to the drift (the looks evolving on their own). */
+  drift?: DriftPatch;
   ok: boolean;
 }
 
@@ -43,7 +50,8 @@ export const HELP = [
   'preset <id> · palette violet|ecto|rose|steel · finish mirror|satin|holo',
   'morph --shape blocks|hex|pillars|spheres · grid --lines n --spread x',
   'vines --grow x --sway x · camera --tilt x --zoom x · pump --by wave',
-  'hue x · seed n · strength x · sudo rave · exit · auto on|off · shell close',
+  'hue x · seed n · density x · strength x · sudo rave · exit · auto on|off · shell close',
+  'drift on|off · drift voxel-shell=3 prism-drift=1 · drift hold 90 · drift wander 0.5',
 ];
 
 const fail = (msg: string): Parsed => ({ set: {}, morph: 0, out: [msg], ok: false });
@@ -97,6 +105,13 @@ export function parseCommand(line: string, params: ReadonlySet<string> = new Set
     case 'exit': return { set: { rave: 0, pump: 0.55 }, morph: 3, out: ['rave mode off'], rave: 0, ok: true };
     case 'auto': return rest[0] === 'on' || rest[0] === 'off' ? { set: {}, morph: 0, out: [`director ${rest[0]}`], auto: rest[0] === 'on', ok: true } : fail('auto: on or off');
     case 'shell': return rest[0] === 'open' || rest[0] === 'close' ? { set: {}, morph: 0, out: [`shell ${rest[0]}`], shell: rest[0] === 'open', ok: true } : fail('shell: open or close');
+    case 'density': {
+      const n = num(rest[0]); return n === null || !has('density') ? fail('density: 0.05 to 1') : { set: { density: Math.min(1, Math.max(0.05, n)) }, morph: 2, out: [`density ${n}`], ok: true };
+    }
+    case 'drift': {
+      const d = parseDrift(rest);
+      return 'error' in d ? fail(d.error) : { set: {}, morph: 0, out: [d.out], drift: d.patch, ok: true };
+    }
     case 'set': {
       const n = num(rest[1]);
       if (!rest[0] || n === null) return fail('set <param> <value>');

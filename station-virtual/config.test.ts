@@ -124,3 +124,14 @@ test('a stream may show a folof preset: saved, passed to its page, control=0 onl
   expect(validateStream({ id: 'h', dest: 'file', folof: '../x' }).problem).toContain('folof');
   expect(pageUrl(parseConfig({}).config, validateStream({ id: 'i', dest: 'file' }).spec!, 41000)).not.toContain('folof=');
 });
+
+test('a stream may drift: saved as one line, passed to its page as the overlay\'s options, bad lines refused', async () => {
+  const { validateStream, savedStream } = await import('./config');
+  const v = validateStream({ id: 'd', dest: 'file', drift: '  voxel-shell:3,voxel-ecto-bloom:2   hold=90 meld=4 ' });
+  expect(v.spec!.drift).toBe('voxel-shell:3,voxel-ecto-bloom:2 hold=90 meld=4');
+  expect(savedStream(v.spec!)).toMatchObject({ drift: 'voxel-shell:3,voxel-ecto-bloom:2 hold=90 meld=4' });
+  const u = new URLSearchParams(pageUrl(parseConfig({}).config, v.spec!, 41000).split('?')[1]);
+  expect(u.get('drift')).toBe('voxel-shell:3,voxel-ecto-bloom:2'); expect(u.get('hold')).toBe('90'); expect(u.get('meld')).toBe('4');
+  expect(validateStream({ id: 'e', dest: 'file', drift: 'voxel-shell; rm' }).problem).toContain('drift');
+  expect(savedStream(validateStream({ id: 'f', dest: 'file', drift: '' }).spec!)).not.toHaveProperty('drift');
+});

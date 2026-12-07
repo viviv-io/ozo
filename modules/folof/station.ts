@@ -8,14 +8,28 @@
 //    starfield dashboard, or the Streams page) melds the old picture into the new one. Nothing ever cuts.
 //  - Following the channel is on unless the stream says control=0 (folofControl: false), since a station's folof layer
 //    is there to be steered.
+//  - Drift (drift.ts) works as on the overlay: a stream's `drift` (`voxel-shell:3,prism-drift:1 hold=90 meld=4`, or the
+//    overlay's own URL options on the page) moves between looks on its own; `drift …` lines change it live.
 //  - Comfort follows the app's settings (Reduce Motion gives the shader's still frame and holds the shell's script).
+import { driftFromQuery, driftSpecParams, type DriftPatch } from './drift';
 import { analyserSource } from './feed';
 import type { Graph } from './graph';
 import { FolofPlayer } from './player';
 import { directorFor, presetById, presetGraph } from './presets';
-import { MELD_SECONDS, steerPlayer } from './remote';
+import { MELD_SECONDS, steerPlayer, type Steering } from './remote';
 
-export interface StationFolofOpts { preset: string; control: boolean }
+export interface StationFolofOpts {
+  preset: string; control: boolean;
+  /** A drift in one line (`voxel-shell:3,prism-drift:1 hold=90`), or null: no drift until a `drift` line. */
+  drift?: string | null;
+}
+
+/** A one-line drift as a patch that replaces the running set (null or empty: drift off; not a drift: null). */
+export function stationDrift(spec: string | null | undefined): DriftPatch | null {
+  if (!spec) return { on: false };
+  const q = driftSpecParams(spec);
+  return q ? driftFromQuery(new URLSearchParams(q), knownPreset) : null;
+}
 
 /** A folof preset this station can show. */
 export const knownPreset = (id: string): boolean => !!presetById(id);
@@ -32,7 +46,7 @@ export class StationFolof {
   readonly canvas: HTMLCanvasElement;
   private host: HTMLDivElement;
   private player: FolofPlayer;
-  private stopSteer: () => void;
+  private steer: Steering;
   /** 0..1: how much of the output the layer covers (it fades in and out). */
   mix = 0;
   private want: 0 | 1 = 1;
@@ -52,15 +66,20 @@ export class StationFolof {
     this.host.append(this.canvas); document.body.append(this.host);
     // preserve: the canvas keeps its picture between frames (Calm holds a frame; the picture check reads it later)
     this.player = new FolofPlayer(this.canvas, { graph: presetGraph(o.preset)!, strength: presetById(o.preset)?.strength ?? 0.7, transparent: true, preserve: true, scale: 0.6, source: analyserSource(analyser), director: directorFor(o.preset) });
-    const steer = steerPlayer(this.player, (id) => presetGraph(id), {
+    this.steer = steerPlayer(this.player, (id) => presetGraph(id), {
+      preset: o.preset,
       follow: o.control,
+      drift: o.drift ? stationDrift(o.drift) : null,
       onPreset: (id) => { this.preset = id; this.onPreset?.(id); },
       onLine: (line, from) => this.onLine?.(line, from),
     });
-    this.ask = steer.ask; this.stopSteer = steer.stop;
   }
-  /** A host's own ask (the Streams page's preset picker): the same meld as a shell line. */
-  readonly ask: (a: { preset?: string; strength?: number }) => void;
+  /** A host's own ask (the Streams page's pickers): the same meld as a shell line. */
+  ask(a: { preset?: string; strength?: number; drift?: DriftPatch }): void { this.steer.ask(a); }
+  /** The stream card's drift changed: replace the running set (null: drift off). False when it isn't a drift. */
+  setDrift(spec: string | null): boolean { const d = stationDrift(spec); if (!d) return false; this.steer.ask({ drift: d }); return true; }
+  /** The drift's state, for reports. */
+  get drifting(): boolean { return this.steer.drift.settings.on; }
 
   get name(): string { return presetById(this.preset)?.name ?? this.preset; }
   /** Holo stays drawn under the running graph (it drops its ground; `set ground 1` from the shell counts too). */
@@ -80,7 +99,7 @@ export class StationFolof {
   }
 
   dispose(): void {
-    this.stopSteer();
+    this.steer.stop();
     const gl = this.player.runner.gl; this.player.dispose();
     try { gl?.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* gone */ }
     this.host.remove();

@@ -56,6 +56,17 @@ Shell presets (`voxel-shell`, "Hacker shell") carry a director (`director.ts`). 
 - **Meld, not cut:** `preset <id>` dissolves the old picture into the new one over 2.5 s (`setGraph(g, meld)` in the runner). A shell preset keeps the running shell's history. Two lines in one frame both land: a new morph keeps the targets of one still running, and list params (shape, palette, finish) snap instead of passing through the options in between.
 - **Reduce Motion:** a rave is held and the script stops typing. Typed lines still run.
 
+## Drift: the looks evolve on their own
+
+A drift moves through a weighted set of presets without anyone steering. The Drift panel (or `drift voxel-shell=3 prism-drift=1` in the shell, or a remote line) sets which looks and how much of each.
+
+- **Holds:** each look holds for `hold` seconds, give or take `vary`, then melds (`meld` seconds) into another, picked by weight and never the same one twice in a row.
+- **Wander:** inside a look, `wander` slowly moves the shader's own params (density, height, hue, grid spread, vines), so a long hold never sits still.
+- **Follow:** with `follow` on, a `section` event from the music (the generator posts one when it moves to a new part or genre) moves the drift on early, once `min` seconds have passed.
+- **On the stream:** the overlay takes `&drift=voxel-shell:3,prism-drift:1&hold=90&meld=4&wander=0.5`, and with `&control=1` the shell's drift lines change it live.
+- **Reduce Motion:** the look holds and the wander stops.
+- **Density on its own:** `density 0.5` sets the field's density.
+
 ## On the broadcast station
 
 A stream can show a folof preset as its picture (`station.ts`, loaded by the broadcast engine only when asked):
@@ -67,6 +78,12 @@ A stream can show a folof preset as its picture (`station.ts`, loaded by the bro
 - **Drawing:** the layer draws into the 1920×1080 output canvas in the station's own frame, so the capture never stops. An opaque preset replaces Holo (Holo stops drawing, and the on-screen look credit becomes the folof preset, which is ours). A see-through preset (one with a node at Ground = See-through, such as `voxel-overlay`) lies over Holo, and Holo's look credit stays.
 - **Meld, never cut:** turning the layer on or off fades it over 2.5 s. `preset <id>` melds between presets, from any source: the shell, a curl, the starfield dashboard or the Streams picker.
 - **Steering:** the layer follows the control channel unless the stream sets `"folofControl": false` (`&control=0`). A curl to `/api/folof/command` reaches it on the next frame.
+- **Drift:** the same as the overlay's (`steerPlayer` in `remote.ts` runs it for both).
+  - On the page, use the overlay's URL options: `&drift=voxel-shell:3,voxel-ecto-bloom:2,prism-drift:1&hold=90&meld=4&wander=0.5`, plus `vary`, `min` and `follow`.
+  - On a stream, `"drift"` is one line: `"voxel-shell:3,voxel-ecto-bloom:2 hold=90 meld=4"`. The Streams card has a folof drift field; Apply changes it live, and an empty field turns it off.
+  - A drift alone starts folof on its first look.
+  - `drift …` lines from the channel (`drift hold 120`, `drift add star-drift 2`, `drift off`) change it live.
+  - Reports say whether it runs.
 - **Silent:** the layer adds no sound. It reads the station's own mix for its audio reaction.
 - **Reduce Motion:** the station's page follows the OS setting like every folof player: still frame, script held.
 - **Reports:** the page reports `folof` (preset, how far faded in, see-through). The picture check reads the folof layer while it covers the frame.

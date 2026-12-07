@@ -11,6 +11,7 @@
 // The commands are folof's own; no shell, no network: nothing typed here runs anywhere but in this picture.
 import type { Graph } from './graph';
 import { parseCommand } from './commands';
+import type { DriftPatch } from './drift';
 
 export interface Command {
   /** What is typed after the prompt. */
@@ -109,7 +110,7 @@ export function scriptAt(t: number, seed: number, opts: { since?: number; rows?:
 }
 
 /** What a command asked of the host that the director can't do itself (switch preset, set strength). */
-export interface HostAsk { preset?: string; strength?: number }
+export interface HostAsk { preset?: string; strength?: number; drift?: DriftPatch }
 
 /** The director on a running graph: writes the terminal lines into the text feed and morphs the voxel node. It types
  *  its own script (auto) and runs commands typed by the user or sent from a remote; a typed command pauses the script
@@ -156,7 +157,7 @@ export class Director {
       if (p.rave !== undefined) this.raveUntil = p.rave > 0 ? t + p.rave : Infinity;
       if (p.auto !== undefined) this.auto = p.auto;
       if (p.shell !== undefined) this.shellOpen = p.shell;
-      if (p.preset || p.strength !== undefined) this.onAsk?.({ preset: p.preset, strength: p.strength });
+      if (p.preset || p.strength !== undefined || p.drift) this.onAsk?.({ preset: p.preset, strength: p.strength, drift: p.drift });
       this.userAt = t;
     }
     if (t > this.raveUntil) { this.raveUntil = Infinity; this.log.push('ozo@folof:~$ exit', 'rave mode off'); apply({ rave: 0, pump: 0.55 }, 3); this.userAt = t; }

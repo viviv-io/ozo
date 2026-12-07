@@ -130,7 +130,7 @@ export class Stream<S extends Spec> {
     this.send({ type: 'next-look' });
   }
   /** A page that reloaded (a dev-server update) opens with its address's options: send it the stream's current ones. */
-  private resync() { const { theme, lockup, look, genre, mood, hide, folof } = this.s; this.send({ type: 'set', theme, lockup, look, genre, mood, hide: hide ?? null, folof: folof ?? null }); }
+  private resync() { const { theme, lockup, look, genre, mood, hide, folof, drift } = this.s; this.send({ type: 'set', theme, lockup, look, genre, mood, hide: hide ?? null, folof: folof ?? null, drift: drift ?? null }); }
   /** Asks the page for a fresh recorder (a new encoder needs a new stream header). */
   private go() { if (this.o.scan) return; this.gen++; this.send({ type: 'hello', want: true, gen: this.gen, sink: 'file' }); this.send({ type: 'go', gen: this.gen }); }
   private begin(mime: string) {

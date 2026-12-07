@@ -6,6 +6,9 @@
 //   &opaque=1               keep the ground (a plain background instead of an overlay)
 //   &control=1              follow folof's control channel: lines sent to /api/folof/command steer the look on air
 //                           (a preset change melds, never cuts). Off unless asked, so a stream changes only on purpose.
+//   &drift=voxel-shell:3,prism-drift:1   the looks evolve on their own through these presets (weights after the colon)
+//   &hold=90&vary=0.35&meld=4&wander=0.5&follow=1&min=30   the drift's timing (see drift.ts); the shell's drift lines
+//                           change it live when &control=1 is on too
 // Sound: ozo's own bus when the page plays it; otherwise the Live link (Ableton's tempo, beat and level) once linked.
 // Comfort (Reduce Motion, Performance, Calm) follows the same settings as the app. No WebGL2: the page stays empty.
 import { FolofPlayer } from './player';
@@ -13,14 +16,15 @@ import { DEFAULT_PRESET, directorFor, presetById, presetGraph } from './presets'
 import type { AudioSource } from './feed';
 import type { Graph } from './graph';
 import { steerPlayer } from './remote';
+import { driftFromQuery, type DriftPatch } from './drift';
 
-export interface OverlayOptions { preset: string; strength: number; words: string | null; opaque: boolean; control: boolean }
+export interface OverlayOptions { preset: string; strength: number; words: string | null; opaque: boolean; control: boolean; drift: DriftPatch | null }
 
 export function overlayOptions(search: string): OverlayOptions {
   const q = new URLSearchParams(search);
   const preset = presetById(q.get('preset') ?? '') ? q.get('preset')! : 'voxel-overlay';
   const s = Number(q.get('strength'));
-  return { preset, strength: Number.isFinite(s) && q.has('strength') ? Math.min(1, Math.max(0, s)) : presetById(preset)?.strength ?? 0.7, words: q.get('words'), opaque: q.get('opaque') === '1', control: q.get('control') === '1' };
+  return { preset, strength: Number.isFinite(s) && q.has('strength') ? Math.min(1, Math.max(0, s)) : presetById(preset)?.strength ?? 0.7, words: q.get('words'), opaque: q.get('opaque') === '1', control: q.get('control') === '1', drift: driftFromQuery(q, (id) => !!presetById(id)) };
 }
 
 /** The preset's graph made ready for an overlay: see-through ground on every node that has one, the words set. */
@@ -60,6 +64,6 @@ export async function mountOverlay(canvas: HTMLCanvasElement, search = location.
   let p: FolofPlayer;
   try { p = new FolofPlayer(canvas, { graph: overlayGraph(o), strength: o.strength, transparent: !o.opaque, transport, clock, source: live ? liveSource(() => live.read()) : null, director: directorFor(o.preset) }); } catch { return null; }
   p.start();
-  steerPlayer(p, (id) => (presetById(id) ? overlayGraph(Object.assign(o, { preset: id })) : null), { follow: o.control });
+  steerPlayer(p, (id) => (presetById(id) ? overlayGraph(Object.assign(o, { preset: id })) : null), { preset: o.preset, follow: o.control, drift: o.drift });
   return p;
 }

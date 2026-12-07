@@ -22,8 +22,8 @@ export interface PageReport {
   next: { title: string; kind: Slot['kind'] } | null;
   look: { id: string; name: string; licence: string } | null;
   /** The folof layer, when the stream shows one (modules/folof/station.ts): its preset, how far it has faded in, and
-   *  whether Holo still draws under it. */
-  folof?: { preset: string; name: string; mix: number; seeThrough: boolean } | null;
+   *  whether Holo still draws under it, and whether its drift runs. */
+  folof?: { preset: string; name: string; mix: number; seeThrough: boolean; drift?: boolean } | null;
   /** What the picture holds: mean luma (0-255) and its spread (std) for the Holo layer alone and the finished output.
    *  A Holo layer near black with no spread means the look isn't drawing (the overlays alone still show). */
   picture?: { holoLuma: number; holoSpread: number; outLuma: number; outSpread: number };

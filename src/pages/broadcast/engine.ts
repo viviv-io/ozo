@@ -17,6 +17,7 @@ import type { LookRow } from '../../../modules/broadcast/looks';
 import type { NextSlot, PageReport } from '../../../modules/broadcast/types';
 import { bugAlpha, Bursts, drawOverlay, H, NO_OWNER, W, type OverlayState, type OwnerVisuals } from './overlay';
 import { OwnerFx, TAPE_WORKLET, type GenLike, type VoicesApi } from './ownerfx';
+import { driftFirst } from '../../../modules/folof/drift';
 import { ingestUrl, parseFolof, parseVirtual, seedFor, virtualSet, type VirtualOpts } from './virtual';
 import type { StationFolof } from '../../../modules/folof/station';
 import { applyHide } from '../../../modules/broadcast/overlayPick';
@@ -175,8 +176,8 @@ export class BroadcastEngine {
       navigator.mediaDevices?.addEventListener?.('devicechange', () => void this.findStreamOut());
     }
     this.startHolo();
-    const fo = this.virtual ? { folof: this.virtual.folof, folofControl: this.virtual.folofControl } : parseFolof(new URLSearchParams(location.hash.split('?')[1] ?? ''));
-    if (fo.folof) void this.setFolof(fo.folof, fo.folofControl).then((say) => this.event('folof', say));
+    const fo = this.virtual ?? parseFolof(new URLSearchParams(location.hash.split('?')[1] ?? ''));
+    if (fo.folof) void this.setFolof(fo.folof, fo.folofControl, fo.drift).then((say) => this.event('folof', say));
     await this.refresh();
     void this.playNext(2);
     this.raf = requestAnimationFrame(this.loop);
@@ -220,8 +221,9 @@ export class BroadcastEngine {
   }
 
   /** Show a folof preset as the picture (null: fade back to Holo). An already showing layer melds to the new preset;
-   *  `control` (follow folof's channel) is set when the layer starts. Returns what happened, for the log. */
-  async setFolof(preset: string | null, control = true): Promise<string> {
+   *  `control` (follow folof's channel) is set when the layer starts; `drift` (one line, null for none) starts its
+   *  drift, or replaces a running layer's (left out: unchanged). Returns what happened, for the log. */
+  async setFolof(preset: string | null, control = true, drift?: string | null): Promise<string> {
     const f = this.folof;
     if (!preset) { if (f && !f.leaving) { f.hide(); return 'folof: fading back to Holo'; } return 'folof: off'; }
     const m = await import('../../../modules/folof/station');
@@ -230,16 +232,17 @@ export class BroadcastEngine {
     if (this.folof && !this.folof.gone) {
       this.folof.show();
       if (this.folof.preset !== preset) this.folof.ask({ preset });
-      return `folof ${preset}: melding`;
+      if (drift !== undefined) this.folof.setDrift(drift);
+      return `folof ${preset}: ${this.folof.preset === preset ? 'showing' : 'melding'}`;
     }
     this.folof?.dispose(); this.folof = null;
     try {
-      const n = new m.StationFolof({ preset, control }, this.analyser, { w: W, h: H });
+      const n = new m.StationFolof({ preset, control, drift: drift ?? null }, this.analyser, { w: W, h: H });
       // the log gets the command word only, never the rest of a line
       n.onLine = (line, from) => this.event('folof', `${from}: ${line.split(/\s/)[0]}`);
       n.onPreset = () => { this.sceneAt = performance.now(); this.emit(); };
       this.folof = n; this.sceneAt = performance.now(); this.emit();
-      return `folof ${preset}: fading in${control ? ', following the control channel' : ''}`;
+      return `folof ${preset}: fading in${control ? ', following the control channel' : ''}${drift && n.drifting ? `, drifting (${drift})` : ''}`;
     } catch (e) { return `folof did not start: ${(e as Error).message}`; }
   }
 
@@ -573,7 +576,7 @@ export class BroadcastEngine {
       now: d ? { title: d.slot.title, kind: d.slot.kind, endsIn: Math.max(0, this.remaining(d)), gainDb: d.slot.kind === 'song' ? d.slot.gainDb ?? 0 : 0 } : null,
       next: null,
       look: row ? { id: row.id, name: row.name, licence: row.licence } : null,
-      folof: this.folof ? { preset: this.folof.preset, name: this.folof.name, mix: Math.round(this.folof.mix * 100) / 100, seeThrough: this.folof.seeThrough } : null,
+      folof: this.folof ? { preset: this.folof.preset, name: this.folof.name, mix: Math.round(this.folof.mix * 100) / 100, seeThrough: this.folof.seeThrough, drift: this.folof.drifting } : null,
       picture: this.picture(),
       space: this.settings?.space ?? { on: false, amount: 0.5 },
       loadedAt: this.loadedAt, reloadAt: this.loadedAt + this.reloadHours * 3600_000,
@@ -610,7 +613,12 @@ export class BroadcastEngine {
     const ch = virtualSet(v, raw), said: string[] = [];
     if ('theme' in ch || 'lockup' in ch) said.push(`theme ${v.theme ?? 'station'} · ${v.lockup ?? 'station'}`);
     if ('hide' in ch) said.push(v.hide.length ? `overlays hidden: ${v.hide.join(', ')}` : 'every overlay shows');
-    if ('folof' in ch) void this.setFolof(v.folof, v.folofControl).then((say) => this.event('set', say));
+    if ('folof' in ch) void this.setFolof(v.folof ?? (v.drift ? driftFirst(v.drift) : null), v.folofControl, 'drift' in ch ? v.drift : undefined).then((say) => this.event('set', say));
+    if ('drift' in ch && !('folof' in ch)) {
+      // the drift alone: change the running layer's drift, or start folof on the drift's first look
+      if (this.folof && !this.folof.leaving) said.push(this.folof.setDrift(v.drift) ? (v.drift ? `drift ${v.drift}` : 'drift off') : `drift: not a drift (${v.drift})`);
+      else if (v.drift) void this.setFolof(driftFirst(v.drift), v.folofControl, v.drift).then((say) => this.event('set', say));
+    }
     if ('look' in ch && this.seq && this.stage) {
       if (v.look && this.onAirIds.has(v.look)) { this.seq.go(v.look, 'virtual', this.stage.bus.features); said.push(`look ${v.look}`); }
       else if (v.look) said.push(`look ${v.look} is not on air: keeping the rotation`);
