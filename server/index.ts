@@ -116,6 +116,9 @@ if (fetefRoutes) MODULES.push(fetefRoutes.routes);
 // (~/.config/ozo/web-rail.json). Dev server only, this Mac or its owner on the tailnet. A public server never imports it.
 const webRailRoutes: typeof import('../modules/web-rail/routes') | null = DEV ? await import('../modules/web-rail/routes') : null;
 if (webRailRoutes) MODULES.push(webRailRoutes.routes);
+// Previews (the Browser place's Preview Bench): each site's preview server, with Start and Stop from previews.json. Dev server only.
+const previewRoutes: typeof import('../modules/previews/routes') | null = DEV ? await import('../modules/previews/routes') : null;
+if (previewRoutes) MODULES.push(previewRoutes.routes);
 // Start voice queue (the Command center's top card): what's left in the voice queue (counts only), and a press that opens
 // a Claude Code session with /voice-queue. Dev server only. Reads: this Mac or its owner on the tailnet; the start: the
 // page on this Mac only (loopback, Host and Origin, X-Starfield-Confirm). A public server never imports it.
