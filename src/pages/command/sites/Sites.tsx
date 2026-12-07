@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Badge, Collapsible, CopyButton, EmptyState, GlassCard, LinkButton, PillButton, Tabs } from 'maia-ui';
 import { Page } from '../../../ui/bits';
 import Approve, { hostOf } from './Approve';
+import { Attention, CardActions, GatePrompt, SitePreview } from './SiteCards';
 import { behindText, CHECKS, grams, load, loadStatus, pollMs, stateTone, TITLES, when, type Overview, type Row, type Run, type Site, type Status } from './api';
 import '../../command.css';
 import './sites.css';
@@ -38,11 +39,13 @@ function PipelineFacts({ p, site, address, onDone }: { p: NonNullable<Site['pipe
   );
 }
 
-function SiteCard({ s }: { s: Site }) {
+function SiteCard({ s, onHistory }: { s: Site; onHistory: (id: string) => void }) {
   const l = s.live;
+  const [prev, setPrev] = useState(false);
   const behind = behindText(s.repo.behind);
   return (
     <GlassCard variant="panel" className="si-site">
+      <span id={`site-${s.id}`} className="si-anchor" />
       <header className="si-site-head">
         <div className="si-min">
           <h2>{title(s.id)} <span className="faint mono si-id">{s.id}</span></h2>
@@ -52,6 +55,8 @@ function SiteCard({ s }: { s: Site }) {
           {HEALTH[s.health.state]}{s.health.code ? ` · ${s.health.code}` : ''}
         </Badge>
       </header>
+      <CardActions id={s.id} open={prev} onPreview={() => setPrev(!prev)} onHistory={() => onHistory(s.id)} />
+      {prev && <SitePreview id={s.id} />}
       {!l ? <EmptyState compact>No production deploy in the records yet.</EmptyState> : (
         <dl className="si-facts">
           <Fact k="Live commit"><span className="mono">{l.commit ?? '—'}</span></Fact>
@@ -189,13 +194,15 @@ export default function Sites() {
   const rows = d?.history[tab] ?? [];
   return (
     <div className="cc-page">
-      <Page title="Sites" line={<>What's live on each of ozo's sites, the deploy pipeline and every deploy, from the deploy records{d ? <> in <span className="mono si-wrap">{d.dir}</span></> : null}. Read only: nothing here deploys. <a href="#/command">Back to the Command Center</a>.</>}
+      <Page title="Sites" line={<>What's live on each of ozo's sites, the deploy pipeline and every deploy, from the deploy records{d ? <> in <span className="mono si-wrap">{d.dir}</span></> : null}. Reading is free; going live asks for your press on a card first. <a href="#/command">Back to the Command Center</a>.</>}
         actions={<PillButton size="sm" onClick={() => void reload()}>Refresh</PillButton>}>
         <div className="si-stack">
           {err && <EmptyState compact>{err}</EmptyState>}
           {!d && !err && <p className="faint">Reading the records…</p>}
           <Pipeline status={status} />
-          {d && <div className="si-grid">{d.sites.map((s) => <SiteCard key={s.id} s={s} />)}</div>}
+          {d && <GatePrompt d={d} />}
+          {d && <Attention d={d} />}
+          {d && <div className="si-grid">{d.sites.map((s) => <SiteCard key={s.id} s={s} onHistory={(id) => { setTab(id); document.querySelector('.si-history')?.scrollIntoView({ block: 'start' }); }} />)}</div>}
           {d && (
             <GlassCard variant="panel" className="si-history">
               <div className="si-site-head">
