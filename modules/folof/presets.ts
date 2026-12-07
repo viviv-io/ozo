@@ -280,14 +280,14 @@ export const PRESETS: Preset[] = [
   },
   // ---- chrome voxels (voxel.ts): the first shader made under the shaders rule (Parcel shaders-vs-engines) ----
   {
-    id: 'voxel-chrome', name: 'Chrome voxels', strength: 0.7,
+    id: 'voxel-chrome', name: 'Chrome voxel garden', strength: 0.7,
     from: 'An isometric chrome voxel prototype the owner pasted (a description only; rebuilt from scratch)',
     line: 'Chrome blocks under a violet sky, drifting past: the columns pump with the spectrum, the grid pulses and spreads on the beat, vines grow with the level, notes open blooms.',
     graph: solo(n('voxel', 'field', {}, [{ param: 'vine', source: 'rms', amount: 0.3, smooth: 0.6, curve: 'ease' }, { param: 'glow', source: 'low', amount: 0.15, smooth: 0.2 }]), { vignette: 0.25, grain: 0.004 }),
   },
   {
     id: 'voxel-shell', name: 'Hacker shell', strength: 0.75, director: 7,
-    from: 'Chrome voxels driven by a terminal: the shell types the commands that steer it',
+    from: 'Chrome voxel garden driven by a terminal: the shell types the commands that steer it',
     line: 'A shell in a CRT terminal window types commands over the city, and each one really changes it: palette, finish, grid, vines, camera, pump. Now and then it types sudo rave and everything sweeps colour and pumps until it types exit.',
     graph: {
       v: 1,
@@ -304,7 +304,7 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'voxel-ecto-bloom', name: 'Ecto bloom city', strength: 0.75,
-    from: 'Chrome voxels in the ecto palette, no caption',
+    from: 'Chrome voxel garden in the ecto palette, no caption',
     line: 'A taller ecto city seen lower down: vines race up with the level and flower on every note in the note\'s colour; the low end lifts the blocks a little.',
     graph: solo(n('voxel', 'field', { palette: 1, height: 6, tilt: 0.5, zoom: 13, bloom: 0.9, lift: 0.4, growth: 1.2 }, [
       { param: 'vine', source: 'rms', amount: 0.35, smooth: 0.5, curve: 'ease' }, { param: 'pulse', source: 'kick', amount: 0.2, smooth: 0.05 },
@@ -312,7 +312,7 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'voxel-overlay', name: 'Voxel overlay (see-through)', strength: 0.7,
-    from: 'Chrome voxels with the ground dropped, for a stream overlay',
+    from: 'Chrome voxel garden with the ground dropped, for a stream overlay',
     line: 'Only the blocks, vines, grid and soft shadows, on a see-through ground: lay it over a camera or a game in a stream (folof-overlay.html?preset=voxel-overlay). Opaque black anywhere else.',
     graph: solo(n('voxel', 'field', { ground: 1, density: 0.35, zoom: 14, haze: 0 }, [{ param: 'vine', source: 'rms', amount: 0.3, smooth: 0.6, curve: 'ease' }]), { vignette: 0, grain: 0 }),
   },

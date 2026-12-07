@@ -49,7 +49,7 @@ describe('chrome voxels', () => {
     }
     expect(presetGraph('voxel-overlay')!.nodes.find((n) => n.kind === 'voxel')!.params.ground).toBe(1);
   });
-  test('Chrome voxels has no text; the shell feed keeps its font through a save', () => {
+  test('Chrome voxel garden has no text; the shell feed keeps its font through a save', () => {
     expect(presetGraph('voxel-chrome')!.nodes.some((n) => n.kind === 'text')).toBe(false);
     const g = parseGraph(JSON.stringify(presetGraph('voxel-shell')));
     const shell = g.nodes.find((n) => n.id === 'shell')!;
