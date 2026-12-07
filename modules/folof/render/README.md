@@ -30,6 +30,18 @@ Vertical social cut: 1080×1350 (4:5), with audio.
 bun render.ts "<song.wav>" --format vertical --preset sacred-sri-yantra --seconds 8
 ```
 
+Portrait 3:4: 1080×1440, with audio (the chrome voxels' own shape).
+
+```bash
+bun render.ts "<song.wav>" --format portrait --preset voxel-chrome --seconds 12
+```
+
+Story 9:16: 1080×1920, with audio (a story or a short; Canvas stays 608×1080).
+
+```bash
+bun render.ts "<song.wav>" --format story --preset voxel-ecto-bloom --seconds 15
+```
+
 ## Options
 
 - `--preset <id>`: any folof preset. The default is `sacred-flower-bloom` for Canvas and `sacred-metatron-kicks` for the rest.

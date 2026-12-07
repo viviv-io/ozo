@@ -3,6 +3,7 @@
 // (maia-ui's comfort store, saved per machine), so a change in either shows in both at once.
 import { ComfortPanel, EffectsToggle, ExperimentalToggle, PerformanceToggle, Segmented } from 'maia-ui';
 import { useSyncExternalStore } from 'react';
+import HoloFoilCard from './HoloFoilCard';
 import { ThemeSetupCard } from '../theme/ThemeControls';
 import { TOP_RAIL_MODES, topRail, type TopRailMode } from '../ui/topRailPrefs';
 
@@ -29,6 +30,7 @@ export default function LookAndFeel() {
         <Segmented label="Top rail" value={top} onChange={topRail.set} options={TOP_RAIL_MODES.map((value) => ({ value, label: MODE_LABEL[value] }))} />
         <p className="dim prefs-note">Floating tabs above the page: the places, then the current place's tabs, one more row for each step deeper. Arrows move inside a row, ⌘1 to ⌘9 open the places (Ctrl in a browser), Escape goes up a level. The left rail stays either way.</p>
       </div>
+      <HoloFoilCard />
       <ThemeSetupCard />
     </div>
   );

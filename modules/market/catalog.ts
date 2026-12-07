@@ -5,7 +5,7 @@
 //
 // Bun only (it reads files and imports worklet-backed nodes through stubbed `?worker&url` imports); the page reads
 // the generated catalog.gen.json instead. Call `installWorkerStub()` before `buildCatalog()`.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { seal, type Capability, type Catalog, type Credit, type ManifestParam, type ManifestPort, type ManifestPreset, type PluginManifest } from './manifest';
 
@@ -215,9 +215,12 @@ async function popsList(): Promise<PluginManifest[]> {
       const st = await import('../fx/effects/stretch');
       params = st.STRETCH_PARAMS.map(toParam);
       presets = st.STRETCH_PRESETS.map(toPreset);
-    } else {
+    } else if (existsSync(join(dir, 'cloud.ts'))) {
       ports = await nodePorts(join(dir, 'cloud.ts'), 'CLOUD_PORTS');
       gaps.push('Its settings are not declared as param descriptors yet (the panel holds them).', 'No presets in code yet.');
+    } else {
+      // a pop with no audio ports of its own (folof's look pop draws; it makes no sound)
+      gaps.push('No ports declared: it has no cloud.ts.', 'Its settings are not declared as param descriptors yet (the panel holds them).', 'No presets in code yet.');
     }
     const name = d.title.split(' · ')[0]!;
     out.push(seal({

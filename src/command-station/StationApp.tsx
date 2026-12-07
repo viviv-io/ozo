@@ -6,6 +6,7 @@ import { EffectsProvider, GlassCard, LinkButton, PillButton, Tabs, ToastStack, c
 import { on, type Job } from '../api';
 import { navigate, useRoute } from '../router';
 import { ConfirmHost, RunLog } from '../ui/bits';
+import { StationSearch, StationSearchButton } from '../../modules/fetef/StationSearch';
 // The viviv mark (direction A, Signal: the pass's default; no direction picked yet), from viviv-site's favicon.
 const vivivMark = new URL('./viviv-mark.svg', import.meta.url).href;
 import './station.css';
@@ -73,14 +74,17 @@ export function StationApp() {
           <nav className="st-tabs" aria-label="Command center places">
             <Tabs label="Command center places" value={placeOf(sub)} tabs={PLACES} onChange={(v) => navigate(`/command${v}`)} />
           </nav>
+          <StationSearchButton />
           <LinkButton href={picksUrl()} variant="pill" size="sm" external>Design picks</LinkButton>
           <LinkButton href="/#/" variant="pill" size="sm" external>Open ozo</LinkButton>
         </header>}
+        {embedded && <div className="st-rail"><StationSearchButton /></div>}
         <main className="st-main">
           <Suspense fallback={<p className="faint st-loading">Loading…</p>}><CommandRoot /></Suspense>
         </main>
       </div>
       <Runs />
+      <StationSearch />
       <ConfirmHost />
       <Toasts />
     </EffectsProvider>

@@ -24,6 +24,9 @@ export interface PopModule {
   close?: () => void;
 }
 
+/** A group of pops in the panel (an effect family). Ids are stable; the label is what is shown. */
+export interface PopCategory { id: string; label: string; order: number }
+
 export interface PopDef {
   /** DockWindow id; also the command id `pop.<id>`. Never change it once shipped (layouts are saved by id). */
   id: string;
@@ -32,6 +35,8 @@ export interface PopDef {
   /** One line on what it does, for fetef and the folded strip. */
   line: string;
   keywords?: readonly string[];
+  /** The group it sits in inside the panel's list (effects: kerek's families, modules/fx/effects FAMILIES). `order` sorts the groups. */
+  category?: PopCategory;
   /** Its icon in the pops panel: a ui/glyphs name or 'engine:<name>'. Default: the engine glyph named by the title's
    *  first word, if there is one, else the pop glyph. */
   glyph?: string;
@@ -51,6 +56,7 @@ export interface PopListing {
   line: string;
   glyph?: string;
   keywords?: readonly string[];
+  category?: PopCategory;
   /** The shortcut-registry command that toggles it, for its key in the panel (default `pop.<id>`). */
   command?: string;
 }
@@ -85,7 +91,7 @@ export const pops = {
   /** Every pop the panel lists: the registry's, then the listed ones (an id in both counts once). */
   library(): PopListing[] {
     const out = new Map<string, PopListing>();
-    for (const d of state.defs.values()) out.set(d.id, { id: d.id, title: d.title, line: d.line, glyph: d.glyph, keywords: d.keywords });
+    for (const d of state.defs.values()) out.set(d.id, { id: d.id, title: d.title, line: d.line, glyph: d.glyph, keywords: d.keywords, category: d.category });
     for (const l of listings.values()) if (!out.has(l.id)) out.set(l.id, l);
     return [...out.values()];
   },

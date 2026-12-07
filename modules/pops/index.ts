@@ -2,6 +2,7 @@
 // once inside its DockDeck (import { PopsMount } from '../../modules/pops'); other modules register with `pops`.
 import '../binaural/pop';
 import '../dilid/pop';
+import '../folof/pop';
 import '../fxpops/register';
 import '../gigig/pop';
 import '../kekek/pop';

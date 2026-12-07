@@ -12,6 +12,8 @@ const BroadcastDash = __OZO_DEV__ || __OZO_STATION__ ? lazy(() => import('./Broa
 const BroadcastCard = __OZO_DEV__ || __OZO_STATION__ ? lazy(() => import('./BroadcastCard')) : null;
 // #/command/streams, the virtual streams (the stream manager's page): dev server and the station build only.
 const Streams = __OZO_DEV__ || __OZO_STATION__ ? lazy(() => import('./streams/Streams')) : null;
+// #/command/folof, the folof dashboard: presets, quick buttons and a shell line on folof's control channel: dev build only.
+const Folof = __OZO_DEV__ ? lazy(() => import('./folof/Folof')) : null;
 // #/command/timeline, the feature timeline (4D space and list), and its card: dev build only.
 const Timeline = __OZO_DEV__ ? lazy(() => import('./timeline/Timeline')) : null;
 const TimelineCard = __OZO_DEV__ ? lazy(() => import('./timeline/TimelineCard')) : null;
@@ -43,6 +45,8 @@ const WebRailCard = __OZO_DEV__ ? lazy(() => import('./webrail/WebRailCard')) : 
 const DocsCard = __OZO_DEV__ ? lazy(() => import('./DocsCard')) : null;
 // The Site PIN card (reveal, copy, reset the private sites' PIN from this Mac's Keychain): dev build only.
 const SitePinCard = __OZO_DEV__ ? lazy(() => import('./SitePinCard')) : null;
+// #/command/pin, the same card on its own page (fetef's Site PIN actions open it, so the card is never behind a fold): dev build only.
+const SitePinPage = __OZO_DEV__ ? lazy(() => import('./SitePinPage')) : null;
 // #/command/health, every server, login item, repo, disk and Keychain item in one read-only look, and its card: dev build only.
 const Health = __OZO_DEV__ ? lazy(() => import('./health/Health')) : null;
 const HealthCard = __OZO_DEV__ ? lazy(() => import('./health/HealthCard')) : null;
@@ -54,11 +58,13 @@ const FetefCard = __OZO_DEV__ ? lazy(() => import('../../../modules/fetef/FetefC
 export default function CommandRoot() {
   const { sub } = useRoute();
   if (FetefPage && sub.startsWith('/fetef')) return <Suspense fallback={null}><FetefPage /></Suspense>;
+  if (SitePinPage && sub.startsWith('/pin')) return <Suspense fallback={null}><SitePinPage /></Suspense>;
   if (Privacy && sub.startsWith('/privacy')) return <Suspense fallback={null}><Privacy /></Suspense>;
   if (Timeline && sub.startsWith('/timeline')) return <Suspense fallback={null}><Timeline /></Suspense>;
   if (Records && sub.startsWith('/records')) return <Suspense fallback={null}><Records /></Suspense>;
   if (Health && sub.startsWith('/health')) return <Suspense fallback={null}><Health /></Suspense>;
   if (Scripts && sub.startsWith('/scripts')) return <Suspense fallback={null}><Scripts /></Suspense>;
+  if (Folof && sub.startsWith('/folof')) return <Suspense fallback={null}><Folof /></Suspense>;
   if (Streams && sub.startsWith('/streams')) return <Suspense fallback={null}><Streams /></Suspense>;
   if (Promo && sub.startsWith('/promo')) return <Suspense fallback={null}><Promo /></Suspense>;
   if (Sites && sub.startsWith('/sites')) return <Suspense fallback={null}><Sites /></Suspense>;

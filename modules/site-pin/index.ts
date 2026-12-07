@@ -19,7 +19,9 @@ export interface Run { code: number; out: string; err: string }
 export type Exec = (cmd: string[], o?: { stdin?: string; env?: Record<string, string | undefined>; cwd?: string }) => Promise<Run>;
 export interface Push { project: string; env: string; ok: boolean; at: string; secret?: string; note?: string }
 export interface State { at: string | null; action: 'reset' | 'push' | 'guest' | 'owner-key' | 'enroll' | 'totp' | 'join' | null; pushes: Push[]; guestExpires?: string }
-export interface Overview { hasPin: boolean; length: number; service: string; projects: readonly string[]; state: State }
+/** The guest code, if one is kept and its window has not ended (the code itself is only ever returned by Reveal). */
+export interface Guest { has: boolean; expires: string | null }
+export interface Overview { hasPin: boolean; length: number; service: string; projects: readonly string[]; state: State; guest: Guest }
 
 export const exec: Exec = async (cmd, o = {}) => {
   const p = Bun.spawn(cmd, { stdin: o.stdin === undefined ? 'ignore' : new TextEncoder().encode(o.stdin), stdout: 'pipe', stderr: 'pipe', env: o.env ?? process.env, cwd: o.cwd });
@@ -83,7 +85,10 @@ function writeState(s: State, path = statePath()) {
 
 export async function overview(run: Exec = exec, path = statePath()): Promise<Overview> {
   const pin = await readPin(run);
-  return { hasPin: pin !== null, length: pin?.length ?? 0, service: SERVICE, projects: PROJECTS, state: readState(path) };
+  const state = readState(path);
+  const g = await readPin(run, GUEST_SERVICE);
+  const live = g !== null && !!state.guestExpires && Date.parse(state.guestExpires) > Date.now();
+  return { hasPin: pin !== null, length: pin?.length ?? 0, service: SERVICE, projects: PROJECTS, state, guest: { has: live, expires: live ? state.guestExpires! : null } };
 }
 
 /** A new PIN: the old one kept as SERVICE-previous, the new one saved, then its hash pushed to every project. */
@@ -115,6 +120,15 @@ export async function guest(pin: string, hours: number, run: Exec = exec, path =
   const expires = new Date(now().getTime() + hours * 3600_000).toISOString();
   const pushes = [...await pushHash(await makePinHash(pin), projects, run, now, 'GUEST_PIN_HASH'), ...await pushHash(expires, projects, run, now, 'GUEST_EXPIRES')];
   return writeState({ at: now().toISOString(), action: 'guest', pushes, guestExpires: expires }, path);
+}
+
+/** End the guest window now: GUEST_EXPIRES moved to a minute ago on every project (the gate stops the code, and ends guest sessions,
+ *  as soon as that reaches it), and the code is dropped from the Keychain. */
+export async function endGuest(run: Exec = exec, path = statePath(), projects: readonly string[] = PROJECTS, now = () => new Date()): Promise<State> {
+  const ended = new Date(now().getTime() - 60_000).toISOString();
+  const pushes = await pushHash(ended, projects, run, now, 'GUEST_EXPIRES');
+  await run(['security', 'delete-generic-password', '-s', GUEST_SERVICE, '-a', ACCOUNT]);
+  return writeState({ at: now().toISOString(), action: 'guest', pushes, guestExpires: ended }, path);
 }
 
 // Owner sign-in (gate/owner.ts): random secrets made here, kept in the Keychain (security -i, stdin) and pushed to the
