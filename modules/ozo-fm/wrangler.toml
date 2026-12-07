@@ -10,3 +10,10 @@ compatibility_date = "2026-12-01"
 [[kv_namespaces]]
 binding = "GATE_KV"
 id = "21c1fb8b579c4cfc91a241132ce4507d"
+
+# Guest code, read by the gate on each request that needs it (gate/gate.ts GATE_DB). One database shared by the gated sites.
+# Only a hash and an end time are stored in it.
+[[d1_databases]]
+binding = "GATE_DB"
+database_name = "ozo-gate"
+database_id = "88a189ce-37d9-45f5-afed-0860c6baf669"
