@@ -4,18 +4,21 @@
 // only; dark only.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  Badge, CopyButton, DOCK_ACCENTS, DockDeck, DockWindow, Dropzone, Experimental, ExperimentalBadge, ExperimentalToggle, GlassCard, Meter, Note,
+  Badge, CommandLine, CopyButton, DOCK_ACCENTS, DockDeck, DockWindow, Dropzone, Experimental, ExperimentalBadge, ExperimentalToggle, GlassCard, Meter, Note,
   PillButton, PrimaryButton, SectionHeading, Segmented, Select, Slider, StatusPill, Tabs, TextArea, TextField, XYPad, useComfort, useDockDeck,
 } from 'maia-ui';
 import { addNode, connect, disconnect, inputsOf, removeNode, renderOrder, type Graph, type GraphNode } from './graph';
 import { NOISE } from './glsl/noise';
 import { NODES, nodeDef, type ParamDef } from './nodes';
-import { DEFAULT_PRESET, PRESETS, presetById, presetGraph } from './presets';
+import { DEFAULT_PRESET, PRESETS, directorFor, presetById, presetGraph } from './presets';
 import { FolofPlayer } from './player';
 import { busSource } from './feed';
 import { playDemo } from './demo';
 import { followMotionBus } from './events';
 import { imageFromFile, pageCanvases, startCamera, startScreen, videoFromFile, type MediaHandle } from './media';
+import { captionLines } from './caption';
+import { MELD_SECONDS, followControl, runLine, sendControl } from './remote';
+import type { HostAsk } from './director';
 import { SIGNALS, type Curve, type SignalFrame, type SignalId, type SignalMap } from './signals';
 import { mutateParams, randomParams, loadSnaps, saveSnaps, type Snapshot } from './snapshots';
 import './folof.css';
@@ -79,24 +82,38 @@ function Folof() {
   useEffect(() => {
     if (!canvas.current) return;
     try {
-      const p = new FolofPlayer(canvas.current, { graph: graph.current, strength, onError: (id, m) => setErrors((e) => ({ ...e, [id]: m })), onFrame: (s) => { sig.current = s; } });
+      const p = new FolofPlayer(canvas.current, { graph: graph.current, strength, onError: (id, m) => setErrors((e) => ({ ...e, [id]: m })), onFrame: (s) => { sig.current = s; }, director: directorFor(presetId) });
       player.current = p; p.start();
     } catch (e) { setError((e as Error).message); }
+    // the control channel: lines sent from a chat session or the starfield dashboard run here too
+    const offControl = followControl((line) => { if (player.current) runLine(player.current, line, (a) => askRef.current(a)); });
     const meters = setInterval(() => setTick((t) => t + 1), 1000 / 12);
     let offMotion: (() => void) | null = null, gone = false;
     void followMotionBus().then((off) => { if (gone) off(); else offMotion = off; });
-    return () => { gone = true; offMotion?.(); clearInterval(meters); player.current?.dispose(); player.current = null; demo.current?.stop(); };
+    return () => { gone = true; offControl(); offMotion?.(); clearInterval(meters); player.current?.dispose(); player.current = null; demo.current?.stop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => { if (player.current) player.current.strength = strength; }, [strength]);
 
-  const setGraph = useCallback((g: Graph) => { graph.current = g; player.current?.setGraph(g); bump(); }, [bump]);
-  const pickPreset = (id: string) => {
+  const setGraph = useCallback((g: Graph, meld = 0) => { graph.current = g; player.current?.setGraph(g, meld); bump(); }, [bump]);
+  const pickPreset = (id: string, meld = 0) => {
     const g = presetGraph(id); if (!g) return;
     localStorage.setItem('ozo.folof.preset', id);
     setPresetId(id); setStrength(presetById(id)?.strength ?? 0.7); setErrors({});
-    setGraph(g); setSelected(g.nodes[0]?.id ?? g.out);
+    setGraph(g, meld); setSelected(g.nodes[0]?.id ?? g.out);
+    // a shell preset keeps the running shell (its history and log) when there is one
+    const p = player.current; if (!p) return;
+    const next = directorFor(id);
+    p.setDirector(next && p.director ? p.director : next);
+    if (p.director) p.director.onAsk = (a) => askRef.current(a);
   };
+  // what a shell command asks of the page: switch preset (a meld, never a cut), set strength
+  const askRef = useRef<(a: HostAsk) => void>(() => {});
+  askRef.current = (a) => {
+    if (a.strength !== undefined) setStrength(a.strength);
+    if (a.preset && presetById(a.preset)) pickPreset(a.preset, MELD_SECONDS);
+  };
+  useEffect(() => { const d = player.current?.director; if (d) d.onAsk = (a) => askRef.current(a); }, []);
 
   const startSound = async (kind: 'demo' | 'bus' | 'off') => {
     demo.current?.stop(); demo.current = null;
@@ -124,6 +141,7 @@ function Folof() {
         <Segmented label="Sound" value={sound} onChange={(v) => void startSound(v)} options={[{ value: 'off', label: 'Silent' }, { value: 'demo', label: 'Demo loop' }, { value: 'bus', label: 'What ozo plays' }]} />
         <div className="folof-strength"><Slider label="Strength" value={strength} min={0} max={1} step={0.01} display={`${Math.round(strength * 100)}%`} onChange={setStrength} defaultValue={preset?.strength ?? 0.7} /></div>
         {comfort.reduceMotion || comfort.performance || comfort.calm ? <Badge tone="info">{comfort.calm ? 'Calm: one frame held' : comfort.performance ? 'Performance: 8 fps, half size' : 'Reduce motion: slowed'}</Badge> : null}
+        {player.current && player.current.quality < 0.99 ? <Badge tone="info" variant="outline">{`Quality stepped down to ${Math.round(player.current.quality * 100)}%`}</Badge> : null}
         <PillButton size="sm" onClick={() => DOCK_IDS.forEach((id) => deck?.open(id))}>Show panels</PillButton>
       </div>
       <Tabs label="folof" value={tab} onChange={setTab} tabs={[{ value: 'presets', label: 'Presets', meta: PRESETS.length }, { value: 'noise', label: 'Noise gallery', meta: NOISE.length - 1 }, { value: 'graph', label: 'Graph', meta: graph.current.nodes.length }]} />
@@ -149,6 +167,10 @@ function Folof() {
           strip={<span className="folof-strip">{s ? `level ${Math.round(s.rms * 100)} · ${s.bpm ? `${s.bpm} BPM` : 'no tempo'}` : 'silent'}</span>}>
           <Signals s={s} />
         </DockWindow>
+        <DockWindow id="shaders-shell" title="Shell" defaultSide="bottom-right" accents={DOCK_ACCENTS}
+          strip={<span className="folof-strip">{player.current?.director ? `${player.current.director.history.length} lines run` : 'Type preset voxel-shell'}</span>}>
+          <Shell player={player} ask={(a) => askRef.current(a)} />
+        </DockWindow>
         <DockWindow id="shaders-feeds" title="Feeds" defaultSide="bottom-right" accents={DOCK_ACCENTS}
           strip={<span className="folof-strip">Images, video, camera, screen</span>}>
           <Feeds graph={graph.current} setGraph={setGraph} player={player} rev={rev} />
@@ -158,7 +180,37 @@ function Folof() {
   );
 }
 
-const DOCK_IDS = ['shaders-controls', 'shaders-signals', 'shaders-feeds'];
+const DOCK_IDS = ['shaders-controls', 'shaders-signals', 'shaders-shell', 'shaders-feeds'];
+
+// ---- shell panel ---------------------------------------------------------------------------------------------------
+
+/** The folof shell by hand: type a line (it runs here, or on every following player: the stream overlay, other tabs),
+ *  fold the terminal window on the picture, and turn the self-typing script on or off. */
+function Shell({ player, ask }: { player: React.RefObject<FolofPlayer | null>; ask: (a: HostAsk) => void }) {
+  const [everywhere, setEverywhere] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [, setTick] = useState(0);
+  useEffect(() => { const i = setInterval(() => setTick((t) => t + 1), 500); return () => clearInterval(i); }, []);
+  const d = player.current?.director ?? null;
+  const run = async (line: string) => {
+    if (everywhere) {
+      const r = await sendControl(line, 'folof page');
+      setNote(r.ok ? `Sent to ${r.listening ?? 0} following player${r.listening === 1 ? '' : 's'}` : `Not sent: ${r.error ?? 'no server'}`);
+    } else if (player.current) { runLine(player.current, line, ask, 'you'); setNote(null); }
+  };
+  return (
+    <div className="folof-shell">
+      <pre className="folof-shell-log" aria-live="polite">{d ? d.lines.slice(-10).join('\n') || 'type help' : 'This preset has no shell. Type preset voxel-shell.'}</pre>
+      <CommandLine label="folof shell" prompt="ozo@folof:~$" placeholder="help · palette rose · morph --shape hex · sudo rave" history={d?.history ?? []} onRun={(l) => void run(l)} />
+      <div className="folof-row">
+        <PillButton size="sm" disabled={!d} aria-pressed={d?.shellOpen ?? false} onClick={() => d?.run(d.shellOpen ? 'shell close' : 'shell open')}>{d?.shellOpen === false ? 'Open terminal' : 'Fold terminal'}</PillButton>
+        <PillButton size="sm" disabled={!d} aria-pressed={d?.auto ?? false} onClick={() => d?.run(d.auto ? 'auto off' : 'auto on')}>{d?.auto === false ? 'Script: off' : 'Script: on'}</PillButton>
+        <PillButton size="sm" aria-pressed={everywhere} onClick={() => setEverywhere((v) => !v)}>{everywhere ? 'Sends to every player' : 'Runs here only'}</PillButton>
+      </div>
+      {note ? <Note>{note}</Note> : null}
+    </div>
+  );
+}
 
 // ---- controls panel ------------------------------------------------------------------------------------------------
 
@@ -295,10 +347,25 @@ function FeedRow({ node, player, handles, setGraph, graph }: { node: GraphNode; 
       {node.kind === 'camera' ? (h ? <PrimaryButton danger onClick={() => use(null)}>Stop camera</PrimaryButton> : <PrimaryButton onClick={() => run(() => startCamera(() => use(null)))}>Start camera</PrimaryButton>) : null}
       {node.kind === 'screen' ? (h ? <PrimaryButton danger onClick={() => use(null)}>Stop sharing</PrimaryButton> : <PrimaryButton onClick={() => run(() => startScreen(() => use(null)))}>Share a screen or window</PrimaryButton>) : null}
       {node.kind === 'canvas' ? <CanvasPick onPick={(c, label) => use({ el: c, live: true, label, stop: () => undefined })} /> : null}
-      {node.kind === 'text' ? <TextField label="Words" value={node.text ?? 'ozo'} onChange={(v) => { node.text = v; setGraph({ ...graph }); }} /> : null}
+      {node.kind === 'text' && node.font !== 'caption' ? <TextField label="Words" value={node.text ?? 'ozo'} onChange={(v) => { node.text = v; setGraph({ ...graph }); }} /> : null}
+      {node.kind === 'text' && node.font === 'caption' ? <CaptionFields node={node} onChange={() => setGraph({ ...graph })} /> : null}
       {err ? <Note>{err}</Note> : null}
       <PillButton size="sm" danger onClick={() => { use(null); setGraph(removeNode(graph, node.id)); }}>Remove</PillButton>
     </GlassCard>
+  );
+}
+
+/** A caption feed's three lines. {date} and {time} read the clock; leave a line empty to drop it. */
+function CaptionFields({ node, onChange }: { node: GraphNode; onChange: () => void }) {
+  const lines = captionLines(node.text ?? '');
+  const set = (i: number, v: string) => { const l = [...lines]; l[i] = v.replace(/\n/g, ' '); node.text = l.join('\n'); onChange(); };
+  return (
+    <div className="folof-caption-fields">
+      <TextField label="Title" value={lines[0]} onChange={(v) => set(0, v)} />
+      <TextField label="Big line" value={lines[1]} onChange={(v) => set(1, v)} />
+      <TextField label="Sub line" value={lines[2]} onChange={(v) => set(2, v)} />
+      <Note>{'{date}'} and {'{time}'} fill in from the clock. Its ink, place, glow and progress bar are on the Caption node's controls.</Note>
+    </div>
   );
 }
 
