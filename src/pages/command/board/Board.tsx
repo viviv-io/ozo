@@ -6,7 +6,7 @@
 // /api/command-board (the last fingerprint and the design passes waiting). No token is ever made or shown here: the code
 // is this page's own tailnet address, the same link the old "On your phone" card showed.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Badge, Collapsible, ConfirmDialog, GlyphMark, HoloFoil, IconButton, LinkButton, mountHoloQr, type GlyphPart } from 'maia-ui';
+import { Badge, CodeField, Collapsible, ConfirmDialog, NumberField, Segmented, GlyphMark, HoloFoil, IconButton, LinkButton, mountHoloQr, type GlyphPart } from 'maia-ui';
 import { FlaskIcon } from 'maia-ui';
 import { get } from '../../../api';
 import { RAIL_MAP, visibleTabs } from '../../../railMap';
@@ -16,7 +16,7 @@ import { leftLine, load as loadVq, PARCEL_URL, start, type Counts, type Launched
 import { load as loadSites, type Overview as SitesOverview } from '../sites/api';
 import { load as loadBaton, type Overview as BatonOverview } from '../baton/api';
 import type { Board as BoardData } from '../../../../modules/command-board/index';
-import { useSitePin, whenText } from '../sitepin';
+import { countdown, sendEnd, sendGuest, useGuestLive, useSitePin, whenText, type SiteLive } from '../sitepin';
 import { foilProps } from 'maia-ui';
 import { holo, useCardFoil, useHoloPrefs } from './holoPref';
 import './board.css';
@@ -28,6 +28,7 @@ const PRINT: GlyphPart[] = [P('path', { d: 'M14 8 H30 L36 14 V40 H14 Z' }), P('p
 const COPY: GlyphPart[] = [P('rect', { x: 15, y: 15, width: 22, height: 26, rx: 3 }), P('path', { d: 'M11 33 V9 Q11 7 13 7 H31' })];
 const OPEN: GlyphPart[] = [P('path', { d: 'M18 10 H38 V30' }), P('path', { d: 'M38 10 L12 36' })];
 const KEY: GlyphPart[] = [P('circle', { cx: 15, cy: 24, r: 8 }), P('path', { d: 'M23 24 H42 M35 24 V31 M42 24 V29' })];
+const CLOSE: GlyphPart[] = [P('path', { d: 'M12 12 L36 36 M36 12 L12 36' })];
 const PLUS: GlyphPart[] = [P('path', { d: 'M24 10 V38 M10 24 H38' })];
 const g = (parts: GlyphPart[], size = 17, tint = 'currentColor') => <GlyphMark parts={parts} size={size} tint={tint} look="line" />;
 
@@ -137,8 +138,69 @@ function PinRow({ label, hasIt, shown, pin, onShow, busy, note }: { label: strin
     </div>
   );
 }
+
+const LENGTHS = [{ value: '1', label: '1 h' }, { value: '4', label: '4 h' }, { value: '24', label: '24 h' }, { value: '72', label: '3 d' }, { value: 'x', label: 'Custom' }] as const;
+const STATE_TEXT: Record<SiteLive['state'], string> = { live: 'Live', deploying: 'Deploying', waiting: 'Pushed, needs a deploy', failed: 'Failed', unknown: 'Not checked' };
+const siteName = (p: string) => p.replace(/^ozo-/, '');
+
+/** Set Guest Code: the code goes in the request body once, the field is cleared, and each site reports pushed, deploying, live. */
+function GuestCode({ expires, onChanged, err }: { expires: string | null; onChanged: () => void; err: (m: string) => void }) {
+  const [code, setCode] = useState('');
+  const [len, setLen] = useState<(typeof LENGTHS)[number]['value']>('4');
+  const [custom, setCustom] = useState(8);
+  const [sending, setSending] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(t); }, []);
+  const left = countdown(expires, now);
+  const open = !!expires && left !== 'ended';
+  const { sites, err: liveErr, reload } = useGuestLive(!!expires);
+  const hours = len === 'x' ? custom : Number(len);
+  const ok = /^\d{4}$/.test(code) && hours >= 1 && hours <= 168;
+  const set = async () => {
+    setSending(true); err('');
+    try { await sendGuest(code, hours); setCode(''); onChanged(); void reload(); } catch (e) { err(String((e as Error).message)); }
+    setSending(false);
+  };
+  const end = async () => {
+    setEnding(false); setSending(true); err('');
+    try { await sendEnd(); onChanged(); void reload(); } catch (e) { err(String((e as Error).message)); }
+    setSending(false);
+  };
+  const live = sites.filter((s) => s.state === 'live').length;
+  const needsDeploy = sites.some((s) => s.state === 'waiting');
+  return (
+    <div className="cb-guest">
+      <h4 className="cb-sub">Set Guest Code</h4>
+      <CodeField label="Guest code" value={code} onChange={setCode} length={4} onSubmit={() => ok && !sending && void set()} disabled={sending} />
+      <Segmented label="How long it lasts" value={len} options={LENGTHS} onChange={setLen} />
+      {len === 'x' && <NumberField label="Hours (1 to 168)" value={custom} min={1} max={168} onChange={setCustom} />}
+      <div className="cb-actions">
+        <GlyphBtn label={sending ? 'Setting the Guest Code…' : 'Set Guest Code'} onClick={() => void set()} busy={sending || !ok}><Glyph name="rise" size={16} /></GlyphBtn>
+        {open ? <GlyphBtn label="End Now" onClick={() => setEnding(true)} busy={sending}>{g(CLOSE, 15)}</GlyphBtn> : null}
+      </div>
+      {expires ? (
+        <p className="cb-note" aria-live="polite">{open ? `Open until ${whenText(expires)} (${left}).` : `The guest code ended ${whenText(expires)}. It no longer opens the sites.`}</p>
+      ) : null}
+      {expires && sites.length > 0 ? (
+        <>
+          <p className="cb-note">{live} of {sites.length} live. A new code reaches a site only with that site's next deployment.</p>
+          <ul className="cb-sitelive">
+            {sites.map((s) => <li key={`${s.project}/${s.env}`} data-state={s.state}><span aria-hidden>{s.state === 'live' ? '✓' : s.state === 'failed' ? '✗' : '…'}</span><b>{siteName(s.project)}</b><span className="cb-dim">{s.env}</span><span className="cb-live-state">{STATE_TEXT[s.state]}</span></li>)}
+          </ul>
+          {needsDeploy ? <div className="cb-actions"><GlyphBtn label="Open Sites to Deploy" href="#/command/sites">{g(OPEN, 15)}</GlyphBtn></div> : null}
+        </>
+      ) : null}
+      {liveErr ? <p className="cb-note" role="alert">{liveErr}</p> : null}
+      <ConfirmDialog open={ending} title="End the guest code now?" confirmLabel="End Now" danger
+        body="The guest code stops working as soon as each site has its next deployment (the time is moved to the past on every Pages project, and the Keychain copy is removed)."
+        onConfirm={() => void end()} onCancel={() => setEnding(false)} />
+    </div>
+  );
+}
+
 function Pins() {
-  const { o, err, shown, busy, reveal, act } = useSitePin();
+  const { o, err, shown, busy, reveal, act, setErr, load } = useSitePin();
   const [confirm, setConfirm] = useState(false);
   const pushes = o?.state.pushes ?? [];
   const failed = pushes.filter((p) => !p.ok).length;
@@ -149,6 +211,7 @@ function Pins() {
       <PinRow label="Site PIN" hasIt={!!o?.hasPin} shown={shown?.which === 'site'} pin={shown?.which === 'site' ? shown.pin : undefined} busy={busy !== ''} onShow={() => reveal('site')} />
       {guest?.has ? <PinRow label="Guest Code" hasIt shown={shown?.which === 'guest'} pin={shown?.which === 'guest' ? shown.pin : undefined} busy={busy !== ''} onShow={() => reveal('guest')} note={`until ${whenText(guest.expires)}`} /> : null}
       <p className="cb-note" role={err ? 'alert' : undefined}>{err ? err : o ? (o.state.at ? `Last ${o.state.action} ${whenText(o.state.at)}.` : 'No PIN pushed from this Mac yet.') : 'Looking…'}</p>
+      <GuestCode expires={guest?.expires ?? o?.state.guestExpires ?? null} onChanged={() => void load()} err={setErr} />
       <div className="cb-actions">
         <GlyphBtn label={busy === 'reset' ? 'Making a New PIN…' : 'Make a New PIN'} onClick={() => setConfirm(true)} busy={busy !== ''}>{g(PLUS, 15)}</GlyphBtn>
         {failed > 0 ? <GlyphBtn label="Push Again" onClick={() => void act('push')} busy={busy !== ''}><Glyph name="rise" size={16} /></GlyphBtn> : null}
