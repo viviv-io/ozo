@@ -7,10 +7,11 @@ function clock() {
   const env: TransportEnv = { now: () => t, wait: async (ms) => { t += ms; } };
   return { env, advance: (ms: number) => { t += ms; } };
 }
-function fakeCtx(level = 0.2): GatedContext & { events: [string, number, number][]; lvl: number; st: string; suspended: number } {
+function fakeCtx(level = 0.2, name = 'Audio'): GatedContext & { events: [string, number, number][]; lvl: number; st: string; suspended: number; master: { gain: { value: number } } } {
   const events: [string, number, number][] = [];
+  const mk = () => ({ value: 1, cancelScheduledValues() {}, setValueAtTime(v: number) { this.value = v; }, linearRampToValueAtTime(v: number) { this.value = v; } });
   const o = {
-    raw: {}, events, lvl: level, st: 'running', suspended: 0, currentTime: 1,
+    raw: {}, events, meta: { name, kind: 'engine', where: 'Instruments' }, master: { gain: mk() }, lvl: level, st: 'running', suspended: 0, currentTime: 1,
     get state() { return o.st; }, level: () => o.lvl,
     gate: { gain: { value: 1, cancelScheduledValues() {}, setValueAtTime(v: number, t: number) { events.push(['set', v, t]); o.gate.gain.value = v; }, linearRampToValueAtTime(v: number, t: number) { events.push(['ramp', v, t]); o.gate.gain.value = v; } } },
     async suspend() { o.st = 'suspended'; o.suspended++; }, async resume() { o.st = 'running'; },
@@ -158,5 +159,72 @@ describe('Transport', () => {
     await t2.press(); await t2.press();
     expect(s2.panicked).toBe(1);
     expect(t2.get()).toMatchObject({ mode: 'stopped', count: 0 });
+  });
+
+  test('master volume and mute land on every context stage; new contexts start there', () => {
+    const tr = new Transport(clock().env);
+    const a = fakeCtx(); tr.addContext(a);
+    tr.setVolume(0.5);
+    expect(a.master.gain.value).toBe(0.5);
+    tr.setMuted(true); expect(a.master.gain.value).toBe(0); expect(tr.get().muted).toBe(true);
+    const b = fakeCtx(); tr.addContext(b); expect(b.master.gain.value).toBe(0);
+    tr.setMuted(false); expect(b.master.gain.value).toBe(0.5); expect(tr.get().volume).toBe(0.5);
+    tr.setVolume(7); expect(tr.get().volume).toBe(1);
+  });
+
+  test('Locate lists what sounds with name, kind, where; solo silences the rest; mute toggles one', () => {
+    const tr = new Transport(clock().env);
+    const a = fakeCtx(0.2, 'wubuw'), b = fakeCtx(0.3, 'tabat'); tr.addContext(a); tr.addContext(b);
+    tr.refresh();
+    const rows = tr.locate();
+    expect(rows.map((r) => r.name).sort()).toEqual(['tabat', 'wubuw']);
+    expect(rows[0]).toMatchObject({ kind: 'engine', where: 'Instruments', muted: false, soloed: false });
+    const ida = rows.find((r) => r.name === 'wubuw')!.id, idb = rows.find((r) => r.name === 'tabat')!.id;
+    tr.soloRow(ida);
+    expect(a.master.gain.value).toBe(1); expect(b.master.gain.value).toBe(0);
+    expect(tr.locate().find((r) => r.id === ida)!.soloed).toBe(true);
+    tr.soloRow(ida); expect(b.master.gain.value).toBe(1); // solo again clears it
+    tr.muteRow(idb); expect(b.master.gain.value).toBe(0); expect(tr.locate().find((r) => r.id === idb)!.muted).toBe(true);
+    tr.muteRow(idb); expect(b.master.gain.value).toBe(1);
+    expect(tr.levelOf(ida)).toBeCloseTo(0.2, 5);
+  });
+
+  test('a named source shows once (its context is not listed again) and stops on its own', async () => {
+    const tr = new Transport(clock().env);
+    const c = fakeCtx(); tr.addContext(c);
+    const s = fakeSource('radio', c.raw as object);
+    (s as TransportSource).meta = () => ({ name: 'Deep and dubby', kind: 'radio station', where: 'Radio pop', pop: 'radio' });
+    tr.addSource(s); tr.refresh();
+    const rows = tr.locate();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ name: 'Deep and dubby', kind: 'radio station', pop: 'radio', id: 'src:radio' });
+    await tr.stopRow('src:radio');
+    expect(s.panicked).toBe(1);
+  });
+
+  test('stopping one context fades it, suspends it and leaves the others playing', async () => {
+    const tr = new Transport(clock().env);
+    const a = fakeCtx(), b = fakeCtx(); tr.addContext(a); tr.addContext(b); tr.refresh();
+    const id = tr.locate()[0]!.id;
+    await tr.stopRow(id);
+    const stopped = [a, b].filter((c) => c.st === 'suspended');
+    expect(stopped).toHaveLength(1);
+    expect([a, b].find((c) => c.st === 'running')).toBeTruthy();
+  });
+
+  test('Stop (endAll) ends everything, resets media to the start, remembers nothing, leaves the gates up', async () => {
+    const tr = new Transport(clock().env);
+    const c = fakeCtx(); tr.addContext(c);
+    const s = fakeSource('radio'); tr.addSource(s);
+    const m = fakeMedia() as MediaLike & { currentTime: number }; m.currentTime = 42; tr.addMedia(m);
+    let hook = 0; tr.onPanic('keys', () => { hook++; });
+    await tr.endAll();
+    expect(s.panicked).toBe(1); expect(hook).toBe(1);
+    expect(m.paused).toBe(true); expect(m.currentTime).toBe(0);
+    expect(c.st).toBe('suspended');
+    expect(c.events.at(-1)?.[0]).toBe('ramp'); expect(c.events.at(-1)?.[1]).toBe(1);
+    expect(tr.get().mode).toBe('idle'); expect(tr.get().count).toBe(0);
+    await tr.start(); // nothing to resume
+    expect(s.resumed).toBe(0);
   });
 });

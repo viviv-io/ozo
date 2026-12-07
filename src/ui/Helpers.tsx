@@ -52,6 +52,9 @@ export function Helpers() {
     togglePunup: () => ozoDock().toggle(PUNUP_ID),
     pressTransport: () => { void transport().press(); },
     panicTransport: () => { void transport().panic(); },
+    stopTransport: () => { void transport().endAll(); },
+    muteTransport: () => { const t = transport(); t.setMuted(!t.get().muted); },
+    locateSound: () => { document.querySelector<HTMLButtonElement>('.sound-locate-button')?.click(); },
   })), [reg]);
   // lopol, the loop station pop: Option+L opens it; its own Option keys work while it is open (modules/lopol/keys.ts)
   useEffect(() => reg.register(lopolCommands({
