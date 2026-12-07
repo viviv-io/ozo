@@ -94,3 +94,16 @@ until the owner says otherwise.
 bun run build:fm && cd modules/ozo-fm
 bunx wrangler pages dev ../../dist/fm --binding "PIN_HASH=$(bun -e "import {makePinHash} from './gate/gate'; console.log(await makePinHash('<a test PIN>'))")"
 ```
+
+## Instant guest code (one-time setup, the owner's yes)
+
+Pages secrets reach a site only with its next deployment. To make a guest code (and End Now) live at once, the gate reads it
+from one D1 row (`GATE_DB`, database `ozo-gate`, table `guest`; only a hash and an end time) on each request that needs it.
+Free plan: 5 GB and 5 million reads a day; reads happen only for guest cookies, PIN attempts and the probe. If D1 is down or
+has no row, the gate uses the `GUEST_*` secrets as before. Why D1 and not KV: KV caches reads at each edge for at least 30 s,
+so End Now could take about a minute to bite; a D1 read sees the write at once.
+
+1. `bun tools/gate-db.ts plan` shows the account changes. After the owner says yes: `CONFIRM_ACCOUNT_CHANGE=1 bun tools/gate-db.ts create`.
+2. `bun tools/gate-db.ts bind <each gated site's folder>` adds the `[[d1_databases]]` block to its `wrangler.toml`.
+3. Deploy each gated site once with the new gate (the usual owner press). From then on the Pins card sets a code live in seconds and
+   shows the measured time per site (it asks each gate for its fingerprint; no code is sent).
