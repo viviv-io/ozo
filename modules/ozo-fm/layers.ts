@@ -8,7 +8,9 @@ import { defaults } from '../synths/engine/types';
 import { KITS } from '../synths/drums/kits';
 import { PARAMS as DRUM_PARAMS, VOICE_IDS, voiceValues } from '../synths/drums/params';
 import type { PadEngine } from './genres';
-import type { DrumHit } from './compose';
+import type { DrumHit, LeadPart } from './compose';
+import { voiceFor, type LeadEngine } from './leadPick';
+import { MACRO_IDS, levelVolume, macroValues, type StationTune } from './leadTune';
 
 const DRUM_URL = new URL('../synths/drums/processor.js', import.meta.url);
 
@@ -122,4 +124,68 @@ export class Texture {
   }
 
   stop(): void { this.s?.run(false); this.now = null; this.g.gain.value = 0; }
+}
+
+const LEAD_LOAD: Record<LeadEngine, () => Promise<PadSynth>> = {
+  fm: async () => new (await import('../synths/fm/engine')).FmSynth(),
+  'three-osc': PAD_LOAD.wawaw,
+  wavetable: PAD_LOAD.tabat,
+  additive: PAD_LOAD.humuh,
+};
+
+/** The lead and arp voices (leadPick.ts): ziriz, wawaw, tabat or humuh, one instance per voice id, made on first use
+ *  and hosted in our context like the pads. A phrase's notes are played row by row, on the lookahead clock. */
+export class Leads {
+  private synths = new Map<string, PadSynth>();
+  private loading = new Map<string, Promise<PadSynth>>();
+  private by = new WeakMap<LeadPart, Map<number, LeadPart['notes']>>();
+  /** What the Instruments panel set: macros and the arps' level (null: as the presets are). */
+  private macro: Pick<StationTune, 'tone' | 'env' | 'level'> = { tone: 0, env: 0, level: 0 };
+  private arps = 1;
+  private base = new Map<string, Record<string, number>>();
+  constructor(private ctx: AudioContext, private out: AudioNode) {}
+
+  /** The macros and the arps' level now, on every loaded voice and on the ones that load later. */
+  tune(t: Pick<StationTune, 'tone' | 'env' | 'level'> & { arps?: number }): void {
+    this.macro = { tone: t.tone, env: t.env, level: t.level };
+    this.arps = t.arps ?? 1;
+    for (const [id, s] of this.synths) this.applyMacros(id, s);
+  }
+  private applyMacros(id: string, s: PadSynth): void {
+    const v = voiceFor(id), base = this.base.get(id);
+    if (!v || !base) return;
+    for (const [p, x] of Object.entries(macroValues(v.engine, base, this.macro))) (s as unknown as { setParam(i: string, n: number): void }).setParam(p, x);
+    s.setVolume(levelVolume(v.volume, this.macro.level));
+  }
+
+  private get(id: string): Promise<PadSynth> | null {
+    const v = voiceFor(id);
+    if (!v) return null;
+    let p = this.loading.get(id);
+    if (!p) {
+      p = LEAD_LOAD[v.engine]().then(async (s) => {
+        s.hostIn(this.ctx, this.out); s.loadPreset(v.preset); s.setVolume(v.volume); s.start(); await s.ready;
+        const g = s as unknown as { getParam(i: string): number };
+        this.base.set(id, Object.fromEntries(MACRO_IDS[v.engine].flatMap((p) => { try { return [[p, g.getParam(p)] as const]; } catch { return []; } })));
+        this.synths.set(id, s); this.applyMacros(id, s); return s;
+      });
+      this.loading.set(id, p);
+    }
+    return p;
+  }
+
+  /** Warm a voice up before its phrase plays. */
+  prepare(part: LeadPart | undefined): void { if (part) void this.get(part.voice); }
+
+  /** Row `r` of a phrase starts at `t`, one row lasting `d` seconds. A voice still loading skips its notes. */
+  row(part: LeadPart | undefined, r: number, t: number, d: number): void {
+    if (!part) return;
+    const s = this.synths.get(part.voice);
+    if (!s) { void this.get(part.voice); return; }
+    let m = this.by.get(part);
+    if (!m) { m = new Map(); for (const n of part.notes) { const a = m.get(n.row); if (a) a.push(n); else m.set(n.row, [n]); } this.by.set(part, m); }
+    for (const n of m.get(r) ?? []) { s.noteOn(n.note, Math.min(1, n.vel * (n.arp ? this.arps : 1)), t); s.noteOff(n.note, t + Math.max(0.04, d * n.len * 0.9)); }
+  }
+
+  stop(): void { for (const s of this.synths.values()) s.allOff(); }
 }

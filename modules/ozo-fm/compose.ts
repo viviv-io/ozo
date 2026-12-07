@@ -12,6 +12,7 @@ import type { Instrument, Song } from '../synths/chip/format';
 import { noteName } from '../synths/chip/format';
 import { blendAt, draw, lead, type Blend, type DrumKind, type PadEngine } from './genres';
 import type { Colour } from './colour';
+import { pickLead } from './leadPick';
 
 export const MODES = {
   minor: [0, 2, 3, 5, 7, 8, 10],
@@ -119,9 +120,15 @@ export interface Phrase {
   blend: { id: string; label: string; w: number }[];
   /** The colour pass's breaks, atmosphere and warp (colour.ts); absent on phrases written without it. */
   fx?: Colour;
+  /** The lead and arps on another engine than pipip (leadPick.ts); absent when pipip plays them (chip genres). */
+  lead?: LeadPart;
   /** vovov's part this phrase (vovov.ts; null or absent: none). */
   vox?: import('./vovov').VoxPart | null;
 }
+
+/** One note of the lead or arps for an engine other than pipip: `row` and `len` in rows (sixteenths), `vel` 0..1. */
+export interface LeadNote { row: number; note: number; len: number; vel: number; arp: boolean }
+export interface LeadPart { voice: string; notes: LeadNote[] }
 
 /** mulberry32: small, fast, seeded. */
 export function rng(seed: number): () => number {
@@ -298,6 +305,7 @@ export class Composer {
     }
     rows[0]![3] = withFx(rows[0]![3]!, `F${hex2(this.tempo)}`);
 
+    const leadNotes: LeadNote[] = [];
     // Channel 1: pipip's arps on the chord (0xy), C3 to C5.
     const arpOn = section !== 'intro' && this.chance(Math.min(1, 0.25 + b.chip * 1.1));
     for (let r = 0; r < ROWS && arpOn; r++) {
@@ -308,6 +316,9 @@ export class Composer {
       const third = this.fit(this.pitch(root + 2, 48), base, base + 11) - base, fifth = this.fit(this.pitch(root + 4, 48), base, base + 11) - base;
       const up = (s / step) % 4 === 3 && base + 12 + fifth <= CHIP_TOP ? 12 : 0;
       rows[r]![1] = cell(base + up, I.arp, section === 'break' ? 34 : 28, `0${third.toString(16).toUpperCase()}${fifth.toString(16).toUpperCase()}`);
+      // The same arp as plain notes (for another engine): the chord's tones in turn, a sixteenth each, over `step` rows.
+      const tones = [base + up, base + up + third, base + up + fifth, base + up + 12 <= CHIP_TOP ? base + up + 12 : base + up + third];
+      for (let j = 0; j < step && r + j < ROWS; j++) leadNotes.push({ row: r + j, note: tones[j % 4]!, len: 1, vel: section === 'break' ? 0.4 : 0.34, arp: true });
     }
 
     // Channel 0: pipip's lead tune, C4 to E5, fitted to each bar's chord.
@@ -322,6 +333,7 @@ export class Composer {
           if (h.row % 4 === 0) { const ct = [root, root + 2, root + 4, root + 7]; deg = ct.reduce((a, c) => (Math.abs(c - deg) < Math.abs(a - deg) ? c : a), ct[0]!); }
           const note = this.fit(this.pitch(deg, 60 + this.register), 60, CHIP_TOP);
           rows[r]![0] = cell(note, n % 8 < 4 ? I.lead : I.leadNarrow, section === 'break' ? 38 : 42, ...(h.len >= 4 ? ['442'] : []));
+          leadNotes.push({ row: r, note, len: Math.min(h.len, ROWS - r), vel: section === 'break' ? 0.6 : 0.68, arp: false });
           if (h.len >= 3 && r + h.len - 1 < ROWS) rows[r + h.len - 1]![0] = cell('off');
         }
       }
@@ -372,8 +384,13 @@ export class Composer {
     const padOn = section !== 'intro' && this.chance(Math.min(1, b.pad * 1.1));
     const pad = !padOn ? [] : bars.map((root) => [0, 2, 4, 6].slice(0, b.pad > 0.6 ? 4 : 3).map((d) => this.fit(this.pitch(root + d, 48), 48, 67)));
 
+    // The lead voice for this blend: pipip (undefined) keeps the rows as written; another engine takes channels 0 and 1.
+    const voice = pickLead(b, this.seed);
+    if (voice) for (const row of rows) { row[0] = EMPTY; row[1] = EMPTY; }
+
     return {
-      index: n, rows: rows.map((c) => c.join('|')), acid, acidness, drums: dr, kit, pad, padEngine, texture: section === 'build' ? null : texture,
+      index: n, rows: rows.map((c) => c.join('|')),
+      ...(voice ? { lead: { voice: voice.id, notes: leadNotes } } : {}), acid, acidness, drums: dr, kit, pad, padEngine, texture: section === 'build' ? null : texture,
       groove, tempo: this.tempo, key: this.keyName, section,
       sweepFrom: this.sweepAt(n), sweepTo: this.sweepAt(n + 1),
       chords: bars.map((d) => noteName(this.pitch(d, 48)).replace('-', '').replace(/\d$/, '')),

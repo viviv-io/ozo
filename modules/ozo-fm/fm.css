@@ -139,9 +139,9 @@ body:has(.fm-home) { overflow: auto; }
 /* The bar. C: two tiers; B: one row and the Steer card above it. */
 .pb-bar { padding: 10px 12px; border-radius: 26px; }
 .pb-top, .pb-b .pb-bar { display: grid; align-items: center; gap: 10px; }
-.pb-top { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 220px) auto auto auto auto auto; }
+.pb-top { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 220px) auto auto auto auto auto auto; }
 .pb-b { display: grid; gap: 10px; }
-.pb-b .pb-bar { grid-template-columns: auto minmax(0, 1fr) auto auto auto auto auto auto; }
+.pb-b .pb-bar { grid-template-columns: auto minmax(0, 1fr) auto auto auto auto auto auto auto; }
 .pb-now { display: grid; gap: 2px; min-width: 0; }
 .pb-now-station { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pb-now-what { font: 12px/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: rgba(246, 246, 243, 0.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -208,9 +208,9 @@ body:has(.fm-home) { overflow: auto; }
   .pb-word { display: none; }
   .pb-short { display: inline; }
   .pb-play { grid-area: play; } .pb-now { grid-area: now; } .pb-keep { grid-area: keep; } .pb-more { grid-area: more; }
-  .pb-station { grid-area: station; } .pb-sound { grid-area: sound; } .pb-keys { grid-area: keys; } .pb-vol { grid-area: vol; } .pb-hide { grid-area: hide; }
-  .pb-top { grid-template-columns: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "play now vol keep more" "station station sound keys hide"; gap: 8px 6px; }
-  .pb-b .pb-bar { grid-template-columns: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "play now vol keep more" "sound sound sound keys hide"; gap: 8px 6px; }
+  .pb-instr { grid-area: instr; } .pb-station { grid-area: station; } .pb-sound { grid-area: sound; } .pb-keys { grid-area: keys; } .pb-vol { grid-area: vol; } .pb-hide { grid-area: hide; }
+  .pb-top { grid-template-columns: auto minmax(0, 1fr) auto auto auto auto; grid-template-areas: "play now now vol keep more" "station station sound instr keys hide"; gap: 8px 6px; }
+  .pb-b .pb-bar { grid-template-columns: auto minmax(0, 1fr) auto auto auto auto; grid-template-areas: "play now now vol keep more" "sound sound sound instr keys hide"; gap: 8px 6px; }
   .pb-pad .xy-field, .pb-card .xy-field { aspect-ratio: 3 / 1; max-height: 24dvh; }
   .fm-tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   .fm-v2 .fm-overlay { width: 100%; }
@@ -239,3 +239,9 @@ html.fm-streaming, html.fm-streaming body, .fm-stream, .fm-stream * { cursor: no
 .fm-stream { pointer-events: none; user-select: none; }
 .fm-stream .fm-overlay { width: 100%; height: 100%; transition: none; }
 html.fm-streaming *, html.fm-streaming *::before, html.fm-streaming *::after { transition: none !important; animation: none !important; }
+
+/* The Instruments button on the player bar (a flask glyph and the word; the glyph alone on a narrow bar). */
+.pb-instr { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 640px) { .pb-instr .pb-word { display: none; } }
+/* The Instruments side panel keeps room: the bar stays clear of it while it is open (maia-ui writes --side-reserve). */
+@media (min-width: 1100px) { .fm-v2 .fm-dock { margin-right: var(--side-reserve, 0px); } }
