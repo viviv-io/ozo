@@ -43,6 +43,8 @@ const WebRailCard = __OZO_DEV__ ? lazy(() => import('./webrail/WebRailCard')) : 
 const DocsCard = __OZO_DEV__ ? lazy(() => import('./DocsCard')) : null;
 // The Site PIN card (reveal, copy, reset the private sites' PIN from this Mac's Keychain): dev build only.
 const SitePinCard = __OZO_DEV__ ? lazy(() => import('./SitePinCard')) : null;
+// #/command/pin, the same card on its own page (fetef's Site PIN actions open it, so the card is never behind a fold): dev build only.
+const SitePinPage = __OZO_DEV__ ? lazy(() => import('./SitePinPage')) : null;
 // #/command/health, every server, login item, repo, disk and Keychain item in one read-only look, and its card: dev build only.
 const Health = __OZO_DEV__ ? lazy(() => import('./health/Health')) : null;
 const HealthCard = __OZO_DEV__ ? lazy(() => import('./health/HealthCard')) : null;
@@ -54,6 +56,7 @@ const FetefCard = __OZO_DEV__ ? lazy(() => import('../../../modules/fetef/FetefC
 export default function CommandRoot() {
   const { sub } = useRoute();
   if (FetefPage && sub.startsWith('/fetef')) return <Suspense fallback={null}><FetefPage /></Suspense>;
+  if (SitePinPage && sub.startsWith('/pin')) return <Suspense fallback={null}><SitePinPage /></Suspense>;
   if (Privacy && sub.startsWith('/privacy')) return <Suspense fallback={null}><Privacy /></Suspense>;
   if (Timeline && sub.startsWith('/timeline')) return <Suspense fallback={null}><Timeline /></Suspense>;
   if (Records && sub.startsWith('/records')) return <Suspense fallback={null}><Records /></Suspense>;

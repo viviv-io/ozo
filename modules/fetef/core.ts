@@ -12,7 +12,9 @@
 export const FETEF_KEYS = ['Mod+k', 'Mod+Shift+Space'] as const;
 
 /** What kind of thing an entry is. Each kind has a scope and its own actions. */
-export type Kind = 'command' | 'page' | 'engine' | 'preset' | 'sound' | 'capture' | 'moment' | 'playlist' | 'love' | 'pass' | 'doc' | 'server' | 'macro' | 'sheet';
+export type Kind = 'command' | 'page' | 'engine' | 'preset' | 'sound' | 'capture' | 'moment' | 'playlist' | 'love' | 'pass' | 'doc' | 'server' | 'macro' | 'sheet'
+  /** starfield only (modules/fetef/starfield.ts): a place, one of its actions, a baton job. */
+  | 'place' | 'action' | 'job';
 
 export interface Entry {
   /** Unique across the index: `<kind>:<own id>`. */
@@ -38,6 +40,8 @@ export interface Entry {
   chord?: string;
   /** Live state for servers: up or down. */
   up?: boolean;
+  /** What Enter does, in words (starfield actions: "Show", "Open, confirm shows"). */
+  verb?: string;
 }
 
 export interface Scope { id: string; label: string; prefix: string; words: readonly string[]; kinds: readonly Kind[] }
@@ -54,6 +58,10 @@ export const SCOPES: readonly Scope[] = [
   { id: 'passes', label: 'Passes', prefix: '!', words: ['pass', 'design'], kinds: ['pass'] },
   { id: 'docs', label: 'Docs', prefix: '?', words: ['doc', 'docs'], kinds: ['doc'] },
   { id: 'servers', label: 'Servers', prefix: '@', words: ['server', 'health'], kinds: ['server'] },
+  // starfield's own groups (modules/fetef/starfield.ts); ozo's index never holds these kinds.
+  { id: 'places', label: 'Places', prefix: '=', words: ['place', 'places'], kinds: ['place'] },
+  { id: 'actions', label: 'Actions', prefix: '&', words: ['action', 'actions'], kinds: ['action'] },
+  { id: 'jobs', label: 'Jobs', prefix: '$', words: ['job', 'jobs', 'baton'], kinds: ['job'] },
 ];
 
 export interface Parsed { scope: Scope | null; text: string; terms: string[] }
@@ -76,6 +84,7 @@ export function parseQuery(q: string, forced: string | null = null): Parsed {
 /** Kinds rank in this order when scores tie: things you do first, then places, then things you have. */
 export const KIND_WEIGHT: Record<Kind, number> = {
   command: 9, macro: 9, page: 8, engine: 7, preset: 6, sheet: 6, playlist: 6, server: 5, sound: 4, capture: 4, moment: 4, pass: 3, love: 3, doc: 2,
+  action: 9, place: 8, job: 4,
 };
 
 function inOrder(needle: string, hay: string): boolean {
