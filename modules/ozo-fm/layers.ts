@@ -8,7 +8,8 @@ import { defaults } from '../synths/engine/types';
 import { KITS } from '../synths/drums/kits';
 import { PARAMS as DRUM_PARAMS, VOICE_IDS, voiceValues } from '../synths/drums/params';
 import type { PadEngine } from './genres';
-import type { DrumHit } from './compose';
+import type { DrumHit, LeadPart } from './compose';
+import { LEAD_VOICES, type LeadEngine } from './leadPick';
 
 const DRUM_URL = new URL('../synths/drums/processor.js', import.meta.url);
 
@@ -122,4 +123,49 @@ export class Texture {
   }
 
   stop(): void { this.s?.run(false); this.now = null; this.g.gain.value = 0; }
+}
+
+const LEAD_LOAD: Record<LeadEngine, () => Promise<PadSynth>> = {
+  fm: async () => new (await import('../synths/fm/engine')).FmSynth(),
+  'three-osc': PAD_LOAD.wawaw,
+  wavetable: PAD_LOAD.tabat,
+  additive: PAD_LOAD.humuh,
+};
+
+/** The lead and arp voices (leadPick.ts): ziriz, wawaw, tabat or humuh, one instance per voice id, made on first use
+ *  and hosted in our context like the pads. A phrase's notes are played row by row, on the lookahead clock. */
+export class Leads {
+  private synths = new Map<string, PadSynth>();
+  private loading = new Map<string, Promise<PadSynth>>();
+  private by = new WeakMap<LeadPart, Map<number, LeadPart['notes']>>();
+  constructor(private ctx: AudioContext, private out: AudioNode) {}
+
+  private get(id: string): Promise<PadSynth> | null {
+    const v = LEAD_VOICES[id];
+    if (!v) return null;
+    let p = this.loading.get(id);
+    if (!p) {
+      p = LEAD_LOAD[v.engine]().then(async (s) => {
+        s.hostIn(this.ctx, this.out); s.loadPreset(v.preset); s.setVolume(v.volume); s.start(); await s.ready;
+        this.synths.set(id, s); return s;
+      });
+      this.loading.set(id, p);
+    }
+    return p;
+  }
+
+  /** Warm a voice up before its phrase plays. */
+  prepare(part: LeadPart | undefined): void { if (part) void this.get(part.voice); }
+
+  /** Row `r` of a phrase starts at `t`, one row lasting `d` seconds. A voice still loading skips its notes. */
+  row(part: LeadPart | undefined, r: number, t: number, d: number): void {
+    if (!part) return;
+    const s = this.synths.get(part.voice);
+    if (!s) { void this.get(part.voice); return; }
+    let m = this.by.get(part);
+    if (!m) { m = new Map(); for (const n of part.notes) { const a = m.get(n.row); if (a) a.push(n); else m.set(n.row, [n]); } this.by.set(part, m); }
+    for (const n of m.get(r) ?? []) { s.noteOn(n.note, n.vel, t); s.noteOff(n.note, t + Math.max(0.04, d * n.len * 0.9)); }
+  }
+
+  stop(): void { for (const s of this.synths.values()) s.allOff(); }
 }
