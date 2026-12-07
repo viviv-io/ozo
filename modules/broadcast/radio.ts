@@ -1,10 +1,11 @@
-// Radio: the station's audio as HLS (AAC, 6 s segments) in a local folder, copied on to Cloudflare R2 under
-// <prefix>/<station>/ so fm's /live/<station> player can play it.
+// Radio: the station's audio as HLS (AAC, 6 s fMP4 segments) in a local folder, copied on to Cloudflare R2 under
+// <prefix>/<station>/ so fm's /live/<station> player can play it (it reads <base>/<station>/index.m3u8).
 //
 // - Credentials come from the Keychain (service ozo-r2-credentials, falling back to ava-r2-credentials; a JSON {accountId, accessKeyId, secretAccessKey},
 //   an R2 token with write access to one bucket only), read at upload time and kept in memory. Never logged.
-// - Order: every new seg-*.ts first, then live.m3u8, and the playlist only once every segment it names is up, so a
-//   listener never sees a segment that is not there yet. Segments are immutable; the playlist gets a 1 s cache.
+// - Order: init.mp4 when it changed, every new seg-*.m4s, then index.m3u8, and the playlist only once its init
+//   segment and every segment it names are up, so a listener never sees a file that is not there yet. Segments are
+//   immutable; the playlist and the init segment (rewritten under the same name when the encoder restarts) get a 1 s cache.
 // - Off unless station.json says "radio.r2.enabled": true with a bucket, and the key is there. Nothing in this file
 //   runs on its own: the station runner starts an uploader only in live mode, after the owner's go-live phrase.
 // - Old segments: a bucket lifecycle rule deletes them after a day (lifecycleRule below; the owner applies it, since
@@ -12,6 +13,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { StationConfig } from './config';
+import { HLS_NAMES } from './ffmpeg';
 import { readSecret, SERVICES } from './keychain';
 
 export interface R2Credentials { accountId: string; accessKeyId: string; secretAccessKey: string }
@@ -35,10 +37,13 @@ export const stationSlug = (s: string) => (/^[a-z0-9-]{1,32}$/.test(s) ? s : nul
 /** The object key for one file: <prefix>/<station>/<name> (an empty prefix is left out). */
 export const objectKey = (prefix: string | null, station: string, name: string) => [prefix?.replace(/^\/+|\/+$/g, ''), station, name].filter(Boolean).join('/');
 
-export const PLAYLIST = 'live.m3u8';
-export const SEGMENT_RX = /^seg-\d+\.ts$/;
-export const CACHE = { segment: 'public, max-age=86400, immutable', playlist: 'public, max-age=1, must-revalidate' } as const;
-export const TYPES = { segment: 'video/mp2t', playlist: 'application/vnd.apple.mpegurl' } as const;
+export const PLAYLIST = HLS_NAMES.playlist;
+export const INIT = HLS_NAMES.init;
+export const SEGMENT_RX = /^seg-\d+\.m4s$/;
+export const CACHE = { segment: 'public, max-age=86400, immutable', init: 'public, max-age=1, must-revalidate', playlist: 'public, max-age=1, must-revalidate' } as const;
+export const TYPES = { segment: 'video/iso.segment', init: 'audio/mp4', playlist: 'application/vnd.apple.mpegurl' } as const;
+/** Which kind of radio file a name is (null: not one to upload). */
+export const kindOf = (name: string): keyof typeof TYPES | null => (name === PLAYLIST ? 'playlist' : name === INIT ? 'init' : SEGMENT_RX.test(name) ? 'segment' : null);
 
 export function uploadPlan(cfg: StationConfig, hasKey: () => boolean = () => readSecret(SERVICES.r2) !== null): UploadPlan {
   const r2 = cfg.radio.r2, base = { credentials: SERVICES.r2, bucket: r2.bucket, prefix: r2.prefix };
@@ -48,17 +53,24 @@ export function uploadPlan(cfg: StationConfig, hasKey: () => boolean = () => rea
   return { enabled: true, why: `uploading to ${r2.bucket}/${r2.prefix ? r2.prefix + '/' : ''}<station>/`, ...base };
 }
 
-/** The segment names a playlist lists. */
-export const listed = (m3u8: string) => m3u8.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+/** The files a playlist names: its init segment (#EXT-X-MAP) and its segments. */
+export const listed = (m3u8: string) => m3u8.split('\n').map((l) => l.trim()).flatMap((l) => {
+  if (l.startsWith('#EXT-X-MAP:')) { const m = /URI="([^"]+)"/.exec(l); return m ? [m[1]!] : []; }
+  return l && !l.startsWith('#') ? [l] : [];
+});
 
-/** What to upload now, in order: segments not yet up (oldest first), then the playlist when it changed and every
- *  segment it names is up or in this batch. `done` maps a name to the mtime it was uploaded at. */
+/** What to upload now, in order: the init segment when it changed, segments not yet up (oldest first), then the
+ *  playlist when it changed and every file it names is up or in this batch. `done` maps a name to the mtime it was
+ *  uploaded at. */
 export function pending(files: readonly { name: string; mtimeMs: number }[], done: ReadonlyMap<string, number>, playlistText: string | null): string[] {
-  const segs = files.filter((f) => SEGMENT_RX.test(f.name) && done.get(f.name) !== f.mtimeMs).map((f) => f.name).sort();
+  const changed = (f: { name: string; mtimeMs: number }) => done.get(f.name) !== f.mtimeMs;
+  const init = files.filter((f) => f.name === INIT && changed(f)).map((f) => f.name);
+  const segs = files.filter((f) => SEGMENT_RX.test(f.name) && changed(f)).map((f) => f.name).sort();
+  const first = [...init, ...segs];
   const pl = files.find((f) => f.name === PLAYLIST);
-  if (!pl || done.get(PLAYLIST) === pl.mtimeMs || playlistText === null) return segs;
-  const have = new Set([...done.keys(), ...segs]);
-  return listed(playlistText).every((n) => have.has(n)) ? [...segs, PLAYLIST] : segs;
+  if (!pl || !changed(pl) || playlistText === null) return first;
+  const have = new Set([...done.keys(), ...first]);
+  return listed(playlistText).every((n) => have.has(n)) ? [...first, PLAYLIST] : first;
 }
 
 /** One PUT: the object key, the local file, its type and cache header. */
@@ -93,8 +105,8 @@ export async function uploadSegments(cfg: StationConfig, dir: string, o: { stati
   const uploaded: string[] = [];
   for (const name of pending(files, done, text)) {
     const f = files.find((x) => x.name === name)!;
-    const pl = name === PLAYLIST;
-    await put(objectKey(plan.prefix, station, name), join(dir, name), { type: pl ? TYPES.playlist : TYPES.segment, cacheControl: pl ? CACHE.playlist : CACHE.segment });
+    const kind = kindOf(name)!;
+    await put(objectKey(plan.prefix, station, name), join(dir, name), { type: TYPES[kind], cacheControl: CACHE[kind] });
     done.set(name, f.mtimeMs); uploaded.push(name);
   }
   // forget what ffmpeg has deleted locally (the bucket's lifecycle rule clears it there)
