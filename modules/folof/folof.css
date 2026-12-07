@@ -41,3 +41,19 @@
 .folof-node-name { all: unset; cursor: pointer; font-weight: 650; }
 .folof-node-name:focus-visible { outline: 2px solid var(--accent, #7cf3ff); }
 .folof-err { white-space: pre-wrap; font-size: 11px; color: var(--bad, #ff8a8a); max-height: 120px; overflow: auto; margin: 0; }
+
+/* the folof look pop: a 3:4 window */
+.folof-pop { display: grid; gap: 10px; min-width: 240px; }
+.folof-pop-stage { position: relative; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; background: #05030d; }
+.folof-pop-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* the shell panel: the director's log above a maia-ui CommandLine, phosphor on near-black like the CRT window */
+.folof-shell { display: flex; flex-direction: column; gap: 8px; min-width: 300px; }
+.folof-shell-log {
+  margin: 0; min-height: 9em; max-height: 14em; overflow: auto; padding: 8px 10px; border-radius: 8px;
+  background: rgba(2, 6, 5, 0.92); color: #7fd9b0; font: 12px/1.45 "SF Mono", ui-monospace, Menlo, monospace; white-space: pre-wrap;
+}
+
+/* the drift panel: a weight slider per look with its Take out button beside it */
+.folof-drift { display: flex; flex-direction: column; gap: 10px; min-width: 300px; }
+.folof-drift-look { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }

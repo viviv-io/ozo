@@ -8,6 +8,8 @@ import { noiseGlsl } from './glsl/noise';
 import { inputsOf, renderOrder, type Graph, type GraphNode } from './graph';
 import { onFolofEvent } from './events';
 import { nodeDef, type NodeDef } from './nodes';
+import { captionLines, fillCaption } from './caption';
+import { WINDOW_RECT } from './voxel';
 import { applyMap, mapValue, smoothTo, type SignalFrame } from './signals';
 
 interface Target { fb: WebGLFramebuffer; tex: WebGLTexture }
@@ -23,6 +25,8 @@ export interface RunnerOptions {
   pixelBudget?: number;
   /** Keep the drawing buffer for capture (offline renders). */
   preserve?: boolean;
+  /** See-through: the canvas keeps the output's alpha (a stream overlay over other video). Default opaque. */
+  transparent?: boolean;
   onError?: (nodeId: string, message: string) => void;
 }
 
@@ -47,6 +51,9 @@ export class FolofRunner {
   private w = 0; private h = 0;
   private half: boolean;
   private overrides = new Map<string, number>();
+  /** A meld: the last picture of the old graph, dissolving into the new one over `dur` seconds (t0 set on the next
+   *  frame). A preset change on air melds instead of cutting. */
+  private meld: { target: Target; t0: number | null; dur: number } | null = null;
   private morph: { from: Map<string, number>; to: Map<string, number>; t0: number; dur: number } | null = null;
   private offEvents: () => void;
   /** Mod cables (Playground): node.param → a reader of -1..1, added as half the param's range. */
@@ -55,13 +62,14 @@ export class FolofRunner {
   scale: number;
 
   constructor(readonly canvas: HTMLCanvasElement | OffscreenCanvas, private opts: RunnerOptions = {}) {
-    const gl = canvas.getContext('webgl2', { premultipliedAlpha: false, antialias: false, preserveDrawingBuffer: !!opts.preserve, alpha: false }) as WebGL2RenderingContext | null;
+    const gl = canvas.getContext('webgl2', { premultipliedAlpha: false, antialias: false, preserveDrawingBuffer: !!opts.preserve, alpha: !!opts.transparent }) as WebGL2RenderingContext | null;
     if (!gl) throw new Error('WebGL2 is not available here.');
     this.gl = gl;
     this.half = !!gl.getExtension('EXT_color_buffer_float');
     this.scale = opts.scale ?? 0.5;
     this.copy = this.compile('__copy', `#version 300 es
-precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; void main() { o = vec4(texture(uTex, vUv).rgb, 1.0); }`)!;
+precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform sampler2D uMeld; uniform float uAlpha; uniform float uMix;
+void main() { vec4 c = mix(texture(uTex, vUv), texture(uMeld, vUv), uMix); float a = mix(1.0, clamp(c.a, 0.0, 1.0), uAlpha); o = vec4(c.rgb, a); }`)!;
     this.black = this.dataTex(1, 1, new Uint8Array([0, 0, 0, 255]), true);
     this.specTex = this.dataTex(32, 1, this.specBytes, false);
     this.waveTex = this.dataTex(256, 1, this.waveBytes, false);
@@ -72,7 +80,9 @@ precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; void mai
     });
   }
 
-  setGraph(g: Graph): void {
+  /** Switch to another graph. `meld` > 0 dissolves from the current picture into it over that many seconds. */
+  setGraph(g: Graph, meld = 0): void {
+    if (meld > 0) this.captureMeld(meld); else this.dropMeld();
     this.graph = g;
     this.overrides.clear();
     for (const id of [...this.states.keys()]) if (!g.nodes.some((n) => n.id === id)) this.dropState(id);
@@ -90,8 +100,10 @@ precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; void mai
   /** Morph every param to a snapshot (node.param → value) over `seconds`. */
   morphTo(snapshot: Record<string, number>, seconds: number, now: number): void {
     if (!this.graph) return;
+    // a morph still running keeps its targets: two commands in one frame both land
+    const was = this.morph?.to;
     const from = new Map<string, number>(), to = new Map<string, number>();
-    for (const n of this.graph.nodes) for (const [k, v] of Object.entries(n.params)) { from.set(`${n.id}.${k}`, v); to.set(`${n.id}.${k}`, snapshot[`${n.id}.${k}`] ?? v); }
+    for (const n of this.graph.nodes) for (const [k, v] of Object.entries(n.params)) { const key = `${n.id}.${k}`, goal = snapshot[key] ?? was?.get(key) ?? v; from.set(key, nodeDef(n.kind)?.params.find((p) => p.id === k)?.options ? goal : v); to.set(key, goal); }
     this.morph = { from, to, t0: now, dur: Math.max(0.01, seconds) };
   }
 
@@ -166,8 +178,42 @@ precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; void mai
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.useProgram(this.copy.p);
+    gl.uniform1f(this.loc(this.copy, 'uAlpha'), this.opts.transparent ? 1 : 0);
+    if (this.opts.transparent) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
     this.bindTex(this.copy, 'uTex', 0, last?.tex ?? this.black);
+    let mix = 0;
+    if (this.meld) {
+      if (this.meld.t0 === null) this.meld.t0 = info.t;
+      const k = Math.min(1, Math.max(0, (info.t - this.meld.t0) / this.meld.dur));
+      mix = 1 - k * k * (3 - 2 * k);
+      if (k >= 1) this.dropMeld();
+    }
+    this.bindTex(this.copy, 'uMeld', 1, this.meld?.target.tex ?? this.black);
+    gl.uniform1f(this.loc(this.copy, 'uMix'), mix);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /** True while a meld is dissolving. */
+  get melding(): boolean { return this.meld !== null; }
+
+  private captureMeld(dur: number) {
+    const gl = this.gl, src = this.outputTexture();
+    if (!src || !this.w) { this.dropMeld(); return; }
+    const target = this.meld?.target ?? this.target();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fb); gl.viewport(0, 0, this.w, this.h);
+    gl.useProgram(this.copy.p);
+    gl.uniform1f(this.loc(this.copy, 'uAlpha'), 1);
+    gl.uniform1f(this.loc(this.copy, 'uMix'), 0);
+    this.bindTex(this.copy, 'uTex', 0, src);
+    this.bindTex(this.copy, 'uMeld', 1, this.black);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.meld = { target, t0: null, dur };
+  }
+
+  private dropMeld() {
+    if (!this.meld) return;
+    this.gl.deleteFramebuffer(this.meld.target.fb); this.gl.deleteTexture(this.meld.target.tex);
+    this.meld = null;
   }
 
   /** The output node's current texture (to feed another runner sharing this context). */
@@ -175,6 +221,7 @@ precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; void mai
 
   dispose(): void {
     this.offEvents();
+    this.dropMeld();
     for (const id of [...this.states.keys()]) this.dropState(id);
     for (const p of this.progs.values()) this.gl.deleteProgram(p.p);
     this.progs.clear();
@@ -188,6 +235,7 @@ precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; void mai
     if (w * h > budget) { const k = Math.sqrt(budget / (w * h)); w = Math.round(w * k); h = Math.round(h * k); }
     if (w === this.w && h === this.h) return;
     this.w = w; this.h = h;
+    this.dropMeld();
     for (const id of [...this.states.keys()]) { const s = this.states.get(id)!; this.freeTargets(s); s.targets = [this.target(), this.target()]; }
   }
 
@@ -249,13 +297,15 @@ precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; void mai
   }
 
   private textSource(st: NodeState, n: GraphNode) {
-    const text = n.text ?? 'ozo', key = `${text}|${n.font ?? 'sans'}|${this.w}x${this.h}`;
+    const raw = n.text ?? 'ozo', text = n.font === 'caption' ? fillCaption(raw) : raw, key = `${text}|${n.font ?? 'sans'}|${this.w}x${this.h}`;
     if (st.textKey === key || typeof document === 'undefined') return;
     const c = (st.textCanvas ??= document.createElement('canvas'));
     c.width = Math.max(64, this.w); c.height = Math.max(32, this.h);
     const g = c.getContext('2d')!;
     g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
     if (n.font === 'serif') titleCard(g, c.width, c.height, text);
+    else if (n.font === 'caption') captionCard(g, c.width, c.height, text);
+    else if (n.font === 'terminal') terminalCard(g, c.width, c.height, text);
     else {
       const size = Math.min(c.height * 0.32, (c.width * 1.6) / Math.max(3, text.length));
       g.font = `800 ${size}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
@@ -358,6 +408,62 @@ void main() {
 }
 
 function hash(s: string): string { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+
+/** ozo's own type (maia-ui's --font stack): captions use it. */
+export const CAPTION_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Inter", system-ui, sans-serif';
+/** A caption on black (the caption node keys it by brightness): a small title, then a big line and a sub line, centred.
+ *  Sizes follow the short side, so 3:4, 16:9 and 9:16 all read the same. */
+export function captionCard(g: CanvasRenderingContext2D, w: number, h: number, text: string): void {
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+  const [title, big, sub] = captionLines(text);
+  const m = Math.min(w, h);
+  const rows: [string, number, string, number][] = [[title, m * 0.034, '500', 0.04], [big, m * 0.085, '600', 0], [sub, m * 0.075, '600', 0]];
+  const used = rows.filter((r) => r[0]);
+  const total = used.reduce((a, r, i) => a + r[1] * (i === 0 ? 1 : 1.18), 0) + (title && (big || sub) ? m * 0.02 : 0);
+  let y = h / 2 - total / 2;
+  g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#fff';
+  for (const [line, size, weight, track] of rows) {
+    if (!line) continue;
+    g.font = `${weight} ${size}px ${CAPTION_FONT}`;
+    if ('letterSpacing' in g) (g as unknown as { letterSpacing: string }).letterSpacing = `${(size * track).toFixed(1)}px`;
+    const fit = Math.min(1, (w * 0.88) / Math.max(1, g.measureText(line).width));
+    if (fit < 1) g.font = `${weight} ${size * fit}px ${CAPTION_FONT}`;
+    g.fillText(line, w / 2, y);
+    y += size * fit * 1.18 + (line === title ? m * 0.02 : 0);
+  }
+  if ('letterSpacing' in g) (g as unknown as { letterSpacing: string }).letterSpacing = '0px';
+}
+
+/** A shell on black: the lines bottom-left in a monospace face, the newest at the bottom (the caption node keys it by
+ *  brightness and inks it). Output lines are dimmer than commands. */
+export const TERMINAL_FONT = '"SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+export function terminalCard(g: CanvasRenderingContext2D, w: number, h: number, text: string): void {
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+  // the lines are laid out in the window's own shape, then stretched to the whole feed: the window node squeezes the
+  // feed back into its rectangle, so the type keeps its proportions there
+  const vw = w * WINDOW_RECT.w, vh = h * WINDOW_RECT.h;
+  g.save(); g.setTransform(1 / WINDOW_RECT.w, 0, 0, 1 / WINDOW_RECT.h, 0, 0);
+  const m = Math.min(vw, vh), size = Math.max(8, m * 0.052), lh = size * 1.42, pad = size * 1.1;
+  // title bar: three dots and the title
+  const bar = size * 1.9;
+  g.fillStyle = '#0d1414'; g.fillRect(0, 0, vw, bar);
+  ['#ff6b6b', '#ffcf5c', '#5cff9d'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(pad + i * size * 1.1, bar / 2, size * 0.32, 0, Math.PI * 2); g.fill(); });
+  g.font = `500 ${size * 0.8}px ${TERMINAL_FONT}`; g.fillStyle = '#7d9a95'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('ozo@folof: ~ (shell)', vw / 2, bar / 2);
+  const lines = text.split('\n');
+  const rows = Math.max(1, Math.floor((vh - bar - pad * 1.2) / lh));
+  const shown = lines.slice(-rows);
+  let y = vh - pad - (shown.length - 1) * lh;
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  for (const line of shown) {
+    const cmd = line.includes('$ ') || line.startsWith('ozo folof');
+    g.font = `${cmd ? '600' : '400'} ${size}px ${TERMINAL_FONT}`;
+    g.fillStyle = line.includes('RAVE') ? '#ff8fd6' : cmd ? '#9dffd2' : '#4fa889';
+    g.fillText(line, pad, y, vw - pad * 2);
+    y += lh;
+  }
+  g.restore();
+}
 
 /** A silent-era title card on a dark ground: a double rule frame, corner diamonds and centred lines in a period serif
  *  (the first line large, the rest smaller). Warm ivory ink, never a white ground. */

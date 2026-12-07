@@ -25,3 +25,11 @@ The sacred-geometry nodes (`sacred.ts`) are written from scratch, but they lean 
 - **Dodecahedron and icosahedron** as the most of a few plane distances (generalized distance functions): Akleman and Chen, *Generalized Distance Functions* (1999), as used widely in shader code.
 - **The KIFS fractal** (kaleidoscopic iterated function system: fold, scale, repeat): Knighty's kaleidoscopic IFS posts on Fractal Forums, and Mikael Hvidtfeldt Christensen (Syntopia), [Distance Estimated 3D Fractals](http://blog.hvidtfeldts.net/index.php/2011/06/distance-estimated-3d-fractals-part-i/).
 - **The 2D figures** (Seed and Flower of Life, Metatron's Cube, Sri Yantra, vesica piscis, golden spiral, mandala) are traditional and public domain. The Sri Yantra's nine triangles are an approximation drawn for the screen, not a surveyed construction.
+
+## Chrome voxel garden
+
+The voxel shader (`voxel.ts`) is written for folof from a description of a prototype the owner pasted (an isometric chrome voxel field with vines and a grid); none of its code is used. The maths it leans on:
+
+- **Grid traversal** (walking the cells a ray crosses): Amanatides and Woo, *A Fast Voxel Traversal Algorithm for Ray Tracing* (Eurographics 1987).
+- **Ray and box** (the slab test): Kay and Kajiya, *Ray Tracing Complex Scenes* (SIGGRAPH 1986).
+- **Fresnel** on the chrome: Schlick, *An Inexpensive BRDF Model for Physically-based Rendering* (1994).

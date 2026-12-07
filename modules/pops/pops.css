@@ -15,3 +15,7 @@
 /* pops docked in the panel (maia-ui PanelDock): cards stacked above the library, with room between */
 .pops-panel-docked { margin-bottom: var(--space-3, 12px); }
 .pops-panel-docked[data-count] { padding-bottom: var(--space-3, 12px); border-bottom: 1px solid var(--hairline-soft); }
+
+/* category chips under the search (maia-ui ChipRow) and the collapsible effect groups (maia-ui Collapsible) */
+.pops-panel-chips { margin-bottom: var(--space-3, 12px); }
+.pops-panel-section .collapsible { margin-top: var(--space-1, 4px); }

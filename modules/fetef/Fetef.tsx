@@ -15,19 +15,21 @@ import { shortcuts } from '../shortcuts';
 import { sheets } from '../cheatsheets/store';
 import { addHudAction } from '../hud/slots';
 import { searchIn, type Choice, type CommandInfo } from '../palette/registry';
-import { FETEF_KEYS, SCOPES, find, parseQuery, resolveMacro, tailnetLink, PINNED, RECENT, TOP, type Entry, type Kind } from './core';
+import { FETEF_KEYS, SCOPES, find, macroEntry, parseQuery, resolveMacro, tailnetLink, PINNED, RECENT, TOP, type Entry, type Kind } from './core';
 import { designs, fetef, openNextDesign } from './store';
 import type { Design } from './designs';
+import { jobEntries, passEntries, stationEntries, stationLinks, type WaitingIssue } from './starfield';
+import { runStationAction } from './stationRun';
 import { docsFor, localEntries, refreshServer, serverCommandsNow, serverEntries, serversUp } from './sources';
 import './fetef.css';
 
 const GLYPH: Record<Kind, string> = {
   command: 'bolt', macro: 'spark', sheet: 'docs', page: 'home', engine: 'instruments', preset: 'wave', sound: 'library', capture: 'tape',
-  moment: 'star', playlist: 'song', love: 'star', pass: 'eye', doc: 'docs', server: 'grid',
+  moment: 'star', playlist: 'song', love: 'star', pass: 'eye', doc: 'docs', server: 'grid', place: 'home', action: 'bolt', job: 'flag',
 };
 const KIND_LABEL: Record<Kind, string> = {
   command: 'command', macro: 'macro', sheet: 'sheet', page: 'page', engine: 'engine', preset: 'preset', sound: 'sound', capture: 'capture',
-  moment: 'moment', playlist: 'playlist', love: 'love', pass: 'pass', doc: 'doc', server: 'server',
+  moment: 'moment', playlist: 'playlist', love: 'love', pass: 'pass', doc: 'doc', server: 'server', place: 'place', action: 'action', job: 'job',
 };
 
 // fm's own "play a playlist here" (modules/ozo-fm/playlists.ts, from the fm module). Looked up softly, so fetef works
@@ -49,6 +51,7 @@ export function actionsFor(e: Entry, pinned: boolean, recording: boolean): DeckA
   const open = e.route || e.url;
   switch (e.kind) {
     case 'command': case 'sheet': a.push({ id: 'run', label: e.kind === 'sheet' ? 'Open the sheet' : 'Run' }); if (e.route) a.push({ id: 'open', label: 'Open its page' }); break;
+    case 'action': a.push({ id: 'run', label: e.verb ?? 'Run' }); break;
     case 'macro': a.push({ id: 'run', label: 'Run every step' }, { id: 'delete', label: 'Delete macro', danger: true }); break;
     case 'sound': case 'capture':
       if (e.audio) a.push({ id: 'play', label: 'Play preview', chord: 'Alt+Enter' });
@@ -101,6 +104,7 @@ async function runCommand(e: Entry): Promise<boolean> {
 export async function perform(e: Entry, action: string, index: readonly Entry[]): Promise<boolean> {
   switch (action) {
     case 'run':
+      if (e.kind === 'action') return runStationAction(e.id.slice('action:'.length), { navigate, open: (u) => { window.open(u, '_blank', 'noopener'); } });
       if (e.kind === 'sheet') { sheets.open(`page:${e.id.slice('sheet:'.length)}`); return true; }
       if (e.kind === 'macro') { await runMacro(e, index); return true; }
       return runCommand(e);
@@ -181,12 +185,18 @@ const OWN = (draft: number | null, q: string): Entry[] => [
   { id: 'fetef:rebuild', kind: 'command', title: 'Rebuild the search index', area: 'fetef', words: 'refresh reload' },
 ];
 
-export function Fetef({ mode }: { mode: 'overlay' | 'page' }) {
+const STATION_SCOPES = new Set(['places', 'actions', 'jobs']);
+const STATION_ONLY_OK = new Set(['passes', 'docs', 'servers', 'commands']);
+
+/** `station`: starfield's own index (its places, actions, passes and baton jobs) in place of ozo's pages and tools. */
+export function Fetef({ mode, profile = 'ozo' }: { mode: 'overlay' | 'page'; profile?: 'ozo' | 'station' }) {
+  const station = profile === 'station';
   const s = useFetef();
   const shown = mode === 'page' || s.open;
   const [serverCmds, setServerCmds] = useState<CommandInfo[]>([]);
   const [, setTick] = useState(0);
   const [docs, setDocs] = useState<Entry[]>([]);
+  const [jobs, setJobs] = useState<Entry[]>([]);
   const [up, setUp] = useState<Record<string, boolean>>({});
   const docsQ = useRef('');
   const tier = useTier();
@@ -204,7 +214,8 @@ export function Fetef({ mode }: { mode: 'overlay' | 'page' }) {
 
   useEffect(() => {
     if (!shown) return;
-    void serverCommandsNow().then(setServerCmds);
+    if (station) { void get<{ waiting?: WaitingIssue[] }>('/api/baton').then((b) => setJobs(jobEntries(b.waiting ?? []))).catch(() => setJobs([])); }
+    else void serverCommandsNow().then(setServerCmds);
     void refreshServer().then((changed) => changed && setTick((t) => t + 1));
     void serversUp().then(setUp);
   }, [shown]);
@@ -221,11 +232,12 @@ export function Fetef({ mode }: { mode: 'overlay' | 'page' }) {
     return () => clearTimeout(h);
   }, [parsed.text, s.scope, shown]);
 
-  const index = useMemo(() => [
-    ...OWN(s.draft ? s.draft.length : null, s.q), ...localEntries(s.macros, serverCmds.filter((c) => shows(c.runsOn))), ...serverEntries().map((e) => (e.kind === 'server' && e.id in up ? { ...e, up: up[e.id] } : e)), ...docs,
-  ], [s.macros, s.draft, s.q, serverCmds, docs, up, s.open, tier]); // eslint-disable-line react-hooks/exhaustive-deps
+  const index = useMemo(() => (station
+    ? [...OWN(s.draft ? s.draft.length : null, s.q).filter((e) => !e.id.startsWith('fetef:next-design')), ...stationEntries(stationLinks(location)), ...jobs, ...passEntries(designs.list()), ...serverEntries().filter((e) => e.kind === 'server').map((e) => (e.id in up ? { ...e, up: up[e.id] } : e)), ...docs, ...s.macros.map(macroEntry)]
+    : [...OWN(s.draft ? s.draft.length : null, s.q), ...localEntries(s.macros, serverCmds.filter((c) => shows(c.runsOn))), ...serverEntries().map((e) => (e.kind === 'server' && e.id in up ? { ...e, up: up[e.id] } : e)), ...docs,
+  ]), [s.macros, s.draft, s.q, serverCmds, docs, up, s.open, tier, jobs, station, designs.version()]); // eslint-disable-line react-hooks/exhaustive-deps
   // Designs waiting lead the empty view (blocking first, then oldest), so a pick never sits forgotten.
-  const waiting = __OZO_DEV__ && !s.q.trim() && !s.scope ? designs.list().slice(0, 5).map(designEntry) : [];
+  const waiting = __OZO_DEV__ && !station && !s.q.trim() && !s.scope ? designs.list().slice(0, 5).map(designEntry) : [];
   const byId = useMemo(() => new Map([...index, ...waiting].map((e) => [e.id, e])), [index, waiting.map((e) => e.id).join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const found = useMemo(() => find(index, s.q, { scope: s.scope, uses: s.uses, pins: s.pins }), [index, s.q, s.scope, s.uses, s.pins]);
   const pickItems: DeckItem[] | null = picking
@@ -267,11 +279,11 @@ export function Fetef({ mode }: { mode: 'overlay' | 'page' }) {
 
   return (
     <SearchDeck mode={mode} open={shown} onClose={close} label="fetef: search everything" query={s.q} onQuery={fetef.setQ} items={items}
-      scopes={SCOPES.map((sc) => ({ id: sc.id, label: sc.label, prefix: sc.prefix, count: counts[sc.id] }))} scope={s.scope} onScope={fetef.setScope}
-      placeholder={picking ? `Pick one for ${picking.cmd.title}` : s.draft ? 'Find the next step, or type a name and pick Save' : 'Search everything:  > commands  / pages  # engines  ~ sounds  * fm  ? docs  @ servers'}
+      scopes={SCOPES.filter((sc) => (STATION_SCOPES.has(sc.id) ? station : !station || STATION_ONLY_OK.has(sc.id))).map((sc) => ({ id: sc.id, label: sc.label, prefix: sc.prefix, count: counts[sc.id] }))} scope={s.scope} onScope={fetef.setScope}
+      placeholder={picking ? `Pick one for ${picking.cmd.title}` : s.draft ? 'Find the next step, or type a name and pick Save' : station ? 'Search starfield: a place, an action, a pass, a job…   = places  & actions  ! passes  $ jobs' : 'Search everything:  > commands  / pages  # engines  ~ sounds  * fm  ? docs  @ servers'}
       crumb={picking ? picking.cmd.title : s.draft ? <>● Macro · {s.draft.length} step{s.draft.length === 1 ? '' : 's'}</> : undefined}
       onBack={picking ? () => { setPicking(null); fetef.setQ(''); } : s.draft ? () => fetef.dropDraft() : undefined}
-      tools={<><small className="fetef-count">{items.length}</small><TierSelect /></>}
+      tools={<><small className="fetef-count">{items.length}</small>{!station && <TierSelect />}</>}
       empty={picking && !picking.choices ? 'Loading the choices…' : s.q ? `Nothing for “${s.q}”. Try a scope (Tab) or fewer words.` : 'Type to search. Pins and recent picks show here.'}
       actions={(it) => { if (it.id.startsWith('choice:')) return [{ id: 'run', label: 'Run with this choice' }]; const e = byId.get(it.id); return e && !e.id.startsWith('fetef:') ? actionsFor(e, s.pins.includes(e.id), !!s.draft) : [{ id: 'run', label: 'Run' }]; }}
       onRun={(it, a) => void onRun(it, a)}
