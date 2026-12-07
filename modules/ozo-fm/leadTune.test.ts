@@ -70,6 +70,8 @@ describe('station tune', () => {
     const j = JSON.parse(notesJson({}, s));
     expect(j.stations['sunday-house'].voices['tabat-keys'].verdict).toBe('drop');
     expect(notesJson({}, s)).not.toMatch(/\/Users|@/);
+    // the owner's listening notes ride along as references and never touch a pick
+    expect(j.references.some((r: { station: string; verdict: string }) => r.station === 'neon-dusk' && r.verdict === 'keep')).toBe(true);
     saveTune('sunday-house', defaultTune(), s);
     expect(loadAll(s)).toEqual({});
     expect(s.getItem(TUNE_KEY)).toBeNull();
