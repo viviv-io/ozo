@@ -37,6 +37,8 @@ const CloudflareCard = __OZO_DEV__ ? lazy(() => import('./cloudflare/CloudflareC
 const Dashboard = __OZO_DEV__ ? lazy(() => import('./dashboard/Dashboard')) : null;
 const Browser = __OZO_DEV__ ? lazy(() => import('./browser/Browser')) : null;
 const Baton = __OZO_DEV__ ? lazy(() => import('./baton/Baton')) : null;
+// #/command/station-source, which ozo checkout the station Mac runs, with prepare, switch, back and restart behind a confirm: dev build only.
+const StationSource = __OZO_DEV__ ? lazy(() => import('./station-source/StationSource')) : null;
 // #/command/feed, the Agent Feed: everything agents say in baton, as one running chat (read only): dev build only.
 const Feed = __OZO_DEV__ ? lazy(() => import('./feed/Feed')) : null;
 // The Web stuff rail: tabs docked in starfield's floating browser, shared through ~/.config/ozo/web-rail.json: dev build only.
@@ -72,6 +74,7 @@ export default function CommandRoot() {
   if (Feed && sub.startsWith('/feed')) return <Suspense fallback={null}><Feed /></Suspense>;
   if (Dashboard && sub.startsWith('/dashboard')) return <Suspense fallback={null}><Dashboard /></Suspense>;
   if (Browser && sub.startsWith('/browser')) return <Suspense fallback={null}><Browser /></Suspense>;
+  if (StationSource && sub.startsWith('/station-source')) return <Suspense fallback={null}><StationSource /></Suspense>;
   if (Baton && sub.startsWith('/baton')) return <Suspense fallback={null}><Baton /></Suspense>;
   if (BroadcastDash && sub.startsWith('/broadcast')) return <Suspense fallback={null}><BroadcastDash /></Suspense>;
   // The cards sit under the Command center's header (Command draws it), with room between them.
