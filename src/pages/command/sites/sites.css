@@ -36,3 +36,4 @@
   .si-fact dd { margin-bottom: var(--space-2); }
 }
 .si-site .si-facts { margin-top: var(--space-2); }
+.si-approve { margin-top: var(--space-1); } .si-approve .si-small { flex-basis: 100%; }
