@@ -16,7 +16,7 @@ while (( $# )); do
     --device) devices+=$2; shift;; --dd) DD=$2; shift;;
   esac; shift
 done
-(( ${#devices} )) || devices=(Antares Electra Lyra Pollux)
+(( ${#devices} )) || devices=(Antares Deneb Lyra Pollux)
 say() { (( QUIET )) || print -- "$@"; }
 mkdir -p $DD
 say "▸ building ozo for iOS ($CONF)"
