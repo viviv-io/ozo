@@ -189,3 +189,16 @@ describe('rollback events', () => {
     expect(liveOf(rows)).toMatchObject({ kind: 'rollback', commit: 'aaa1111', deploymentId: 'd-a' });
   });
 });
+
+import { withSubjects } from './index';
+test('withSubjects: each waiting build gets its commit subject, one line; none without a checkout or for a bad hash', () => {
+  const p = { state: 'awaiting', error: null, gzip: null, build: null, lastSummary: null, awaiting: [
+    { commit: 'abc1234', url: '', smoke: 'pass', summary: '', approve: '', dist: '', at: '', superseded: false, subject: null },
+    { commit: 'not a sha', url: '', smoke: 'pass', summary: '', approve: '', dist: '', at: '', superseded: false, subject: null }] };
+  const run = (args: string[]) => ({ code: 0, out: `${args[3]} subject line\nbody` });
+  const r = withSubjects(p, '/repo', run)!;
+  expect(r.awaiting[0]!.subject).toBe('abc1234 subject line');
+  expect(r.awaiting[1]!.subject).toBeNull();
+  expect(withSubjects(p, null, run)).toBe(p);
+  expect(withSubjects(null, '/repo', run)).toBeNull();
+});

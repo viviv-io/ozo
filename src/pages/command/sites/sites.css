@@ -53,3 +53,9 @@
 .si-paddr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; margin: 0; font-size: 12.5px; }
 .si-paddr dt { color: var(--ink-dim, #999); } .si-paddr dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .si-anchor { display: block; height: 0; }
+
+.si-wait-row { display: grid; gap: 4px; padding: 8px 0; }
+.si-wait-row + .si-wait-row { border-top: 1px solid var(--hairline); }
+.si-wait-row.is-off { opacity: .55; }
+.si-wait-row.is-latest .si-when { font-weight: 600; }
+.si-subject { font-size: 13px; color: var(--fg-dim, inherit); overflow-wrap: anywhere; }
