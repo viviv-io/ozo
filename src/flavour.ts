@@ -12,6 +12,10 @@ declare global {
   /** The shared studio build (OZO_FLAVOUR=studio, modules/ozo-studio): the browser-only studio for friends behind the
    *  PIN gate. Anything that needs the owner's server or is private is left out. False everywhere else. */
   const __OZO_SHARED__: boolean;
+  /** The deserted-island build (OZO_FLAVOUR=island): the shared studio's pages plus the ones that need no server,
+   *  bundled inside the native app (apps/ozo-app, Island.xcconfig) and served from it, with no network at all. When
+   *  true, __OZO_SHARED__ is true too. False everywhere else. */
+  const __OZO_ISLAND__: boolean;
 }
 import './sharedFlag';
 
@@ -24,4 +28,6 @@ export const AI = __OZO_AI__;
 export const DEV = __OZO_DEV__;
 /** The shared studio build (modules/ozo-studio). */
 export const SHARED = __OZO_SHARED__;
-export const FLAVOUR_LABEL = { full: 'Full', offline: 'Offline', 'no-agent': 'No AI' }[__OZO_FLAVOUR__];
+/** The deserted-island build (inside the native app, no network). */
+export const ISLAND = __OZO_ISLAND__;
+export const FLAVOUR_LABEL = __OZO_ISLAND__ ? 'Island' : { full: 'Full', offline: 'Offline', 'no-agent': 'No AI' }[__OZO_FLAVOUR__];

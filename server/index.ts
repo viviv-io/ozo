@@ -65,6 +65,9 @@ if (scripts) MODULES.push(scripts.routes);
 // Docs counts (the Command center's docs card): dev server only, loopback only, read only; asks the docs app on this Mac.
 const docsPublic: typeof import('../modules/docs-public/routes') | null = DEV ? await import('../modules/docs-public/routes') : null;
 if (docsPublic) MODULES.push(docsPublic.routes);
+// Build sizes (dev only): the Command center's Build sizes card.
+const sizes: typeof import('../modules/sizes/routes') | null = DEV ? await import('../modules/sizes/routes') : null;
+if (sizes) MODULES.push(sizes.routes);
 // Health (#/command/health and the VS Code health view): dev server only, loopback only, read only; ports, states and counts.
 const healthAll: typeof import('../modules/health/routes') | null = DEV ? await import('../modules/health/routes') : null;
 if (healthAll) MODULES.push(healthAll.routes);

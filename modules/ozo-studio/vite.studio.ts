@@ -7,6 +7,12 @@
 //   - Flags: no AI, no network, not dev, not the station, __OZO_SHARED__ true.
 //   - A service worker (sw.ts) caches the whole build after unlock, so it works offline after the first load.
 // No sourcemaps, everything minified (the worklets too), nothing inlined as data: URLs (the CSP in public/_headers).
+//
+// The island variant (OZO_FLAVOUR=island, `bun run build:island`, into dist/island) is the deserted-island build: the
+// same studio, plus the pages in ISLAND_PATHS (src/routes.tsx) that need no server, bundled inside the native app
+// (apps/ozo-app with Island.xcconfig, "ozo island") and served from the app itself, so it needs no network, no Mac and
+// no service worker. Instead of sw.js it writes island-assets.json, the list the home page's "Works offline" check
+// loads one by one from the app before it says so. __OZO_ISLAND__ is true there (and __OZO_SHARED__ too).
 import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -21,13 +27,17 @@ const THEORY = realpathSync(resolve(OZO, 'node_modules/theory'));
 
 /** Pages the shared studio leaves out (every route not in SHARED_PATHS, and the dev and station pages). Their modules
  *  become NotShared.tsx, so nothing of them ships. Paths without extension, from ozo. */
-export const LEFT_OUT = [
+const LEFT_OUT_ALL = [
   'src/pages/Home', 'src/pages/command/Root', 'src/pages/Library', 'src/pages/Review', 'src/pages/Credits', 'src/pages/Tags',
   'src/pages/Meld', 'src/pages/Runs', 'src/pages/Agent', 'src/pages/Soon', 'src/pages/Songs', 'src/pages/Mixer',
   'src/pages/Projects', 'src/pages/Tidy', 'src/pages/Docs', 'src/pages/Setup', 'src/preferences/Preferences', 'src/pages/Progress', 'src/pages/broadcast/Broadcast',
   'modules/create/CreatePage', 'modules/generate/GeneratePage', 'modules/daw/DawPage', 'modules/market/MarketPage',
   'modules/retro/RetroPage',
-].map((p) => resolve(OZO, p));
+];
+export const LEFT_OUT = LEFT_OUT_ALL.map((p) => resolve(OZO, p));
+/** The pages the island build keeps on top of the studio's (they run with no server: see ISLAND_PATHS in src/routes.tsx). */
+export const ISLAND_KEEPS = ['modules/daw/DawPage', 'modules/retro/RetroPage'];
+const leftOut = (island: boolean) => (island ? LEFT_OUT_ALL.filter((p) => !ISLAND_KEEPS.includes(p)) : LEFT_OUT_ALL).map((p) => resolve(OZO, p));
 /** Pieces that only talk to the owner's machine, swapped for stubs.tsx: the Live link chip and lupul's Pool browser. */
 export const STUBBED = ['modules/livelink/Chip', 'modules/synths/sampler/SamplerPanel'].map((p) => resolve(OZO, p));
 
@@ -40,11 +50,13 @@ const clean = (code: string) => noCodename(noRacks(code)).replaceAll('https://re
   // Credits and citations (themes, shader papers) keep their addresses as plain text, without the scheme.
   .replace(/https:\/\/(?!www\.w3\.org)([a-z0-9-]+\.)+[a-z]{2,}/g, (m) => m.slice(8));
 
-export function studioConfig(command: 'serve' | 'build' = process.argv.includes('build') ? 'build' : 'serve'): UserConfig {
+export function studioConfig(command: 'serve' | 'build' = process.argv.includes('build') ? 'build' : 'serve', variant: 'studio' | 'island' = 'studio'): UserConfig {
+  const ISLAND = variant === 'island';
+  const LEFT = leftOut(ISLAND);
   return {
     root: HERE,
     base: '/',
-    publicDir: resolve(HERE, 'public'),
+    publicDir: resolve(HERE, ISLAND ? 'public-island' : 'public'),
     plugins: [
       react(),
       {
@@ -55,7 +67,7 @@ export function studioConfig(command: 'serve' | 'build' = process.argv.includes(
           if (source === './sinks' && resolve(importer, '..') === resolve(OZO, 'modules/capture')) return resolve(OZO, 'modules/ozo-fm/public-sinks.ts');
           if (!source.startsWith('.')) return null;
           const abs = resolve(importer, '..', source).replace(/\.(tsx?|jsx?)$/, '');
-          if (LEFT_OUT.includes(abs)) return resolve(HERE, 'NotShared.tsx');
+          if (LEFT.includes(abs)) return resolve(HERE, 'NotShared.tsx');
           if (STUBBED.includes(abs)) return resolve(HERE, 'stubs.tsx');
           return null;
         },
@@ -74,6 +86,12 @@ export function studioConfig(command: 'serve' | 'build' = process.argv.includes(
           }
           // Holo's shard simulation (public/holo-shards.wasm in the dev app), fetched from this origin.
           this.emitFile({ type: 'asset', fileName: 'holo-shards.wasm', source: readFileSync(resolve(OZO, 'public/holo-shards.wasm')) });
+          if (ISLAND) {
+            // Everything ships inside the app: no service worker, just the list the home page checks file by file.
+            const names = Object.keys(bundle).filter((n) => n !== 'index.html').sort();
+            this.emitFile({ type: 'asset', fileName: 'island-assets.json', source: JSON.stringify(['/', ...names.map((n) => `/${n}`), '/favicon.svg', '/island-assets.json']) });
+            return;
+          }
           // The offline cache: every file of this build, versioned by their contents.
           const names = Object.keys(bundle).filter((n) => n !== 'index.html').sort();
           const h = createHash('sha256');
@@ -85,12 +103,13 @@ export function studioConfig(command: 'serve' | 'build' = process.argv.includes(
           this.emitFile({ type: 'asset', fileName: 'sw.js', source: (await transformWithEsbuild(swSource(version, files), 'sw.js', { minify: true, legalComments: 'none' })).code });
         },
       },
+      ...(ISLAND ? [{ name: 'ozo-island-title', transformIndexHtml: (html: string) => html.replace('<title>ozo studio</title>', '<title>ozo island</title>').replace('ozo studio needs', 'ozo island needs') }] : []),
     ],
-    define: { __OZO_SHARED__: 'true', __OZO_STATION__: 'false', __OZO_FLAVOUR__: JSON.stringify('no-agent'), __OZO_NET__: 'false', __OZO_AI__: 'false', __OZO_DEV__: String(command === 'serve') },
+    define: { __OZO_SHARED__: 'true', __OZO_ISLAND__: String(ISLAND), __OZO_STATION__: 'false', __OZO_FLAVOUR__: JSON.stringify('no-agent'), __OZO_NET__: 'false', __OZO_AI__: 'false', __OZO_DEV__: String(command === 'serve') },
     resolve: { dedupe: ['react', 'react-dom'], alias: [{ find: /^holo-arsenal$/, replacement: resolve(ARSENAL, 'src/index.ts') }, { find: /^theory$/, replacement: resolve(THEORY, 'src/index.ts') }] },
     clearScreen: false,
     build: {
-      outDir: resolve(OZO, 'dist/studio'), emptyOutDir: true, sourcemap: false, minify: 'esbuild', cssMinify: true,
+      outDir: resolve(OZO, ISLAND ? 'dist/island' : 'dist/studio'), emptyOutDir: true, sourcemap: false, minify: 'esbuild', cssMinify: true,
       assetsInlineLimit: 0, modulePreload: { polyfill: false }, reportCompressedSize: false,
       rollupOptions: { input: { index: resolve(HERE, 'index.html') } },
     },

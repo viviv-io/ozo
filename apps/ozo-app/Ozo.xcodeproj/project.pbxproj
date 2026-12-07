@@ -41,6 +41,7 @@
 				D7000000000000000000B007 /* Sources */,
 				D7000000000000000000B003 /* Frameworks */,
 				D7000000000000000000B008 /* Resources */,
+				D7000000000000000000B011 /* Island web */,
 			);
 			buildRules = (
 			);
@@ -80,6 +81,24 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		D7000000000000000000B011 /* Island web */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Island web";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# ozo island only (Island.xcconfig sets OZO_ISLAND_WEB): copy the island web build into the app.\nif [ -n \"${OZO_ISLAND_WEB:-}\" ]; then\n  [ -f \"$OZO_ISLAND_WEB/index.html\" ] || { echo \"error: no island web build at $OZO_ISLAND_WEB (run bun run build:island)\"; exit 1; }\n  dest=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/island\"\n  rm -rf \"$dest\" && mkdir -p \"$dest\" && ditto \"$OZO_ISLAND_WEB\" \"$dest\"\nfi\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
 /* Begin PBXResourcesBuildPhase section */
 		D7000000000000000000B008 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */

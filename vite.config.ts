@@ -15,11 +15,13 @@ const FLAVOUR = process.env.OZO_FLAVOUR ?? 'full';
 // OZO_FLAVOUR=fm builds ozo fm, the public static demo (modules/ozo-fm, its own config) into dist/fm.
 // OZO_FLAVOUR=studio builds the shared studio (modules/ozo-studio, its own config) into dist/studio: the browser-only
 // studio for friends behind the PIN gate, with nothing that needs the owner's server.
-if (!['full', 'offline', 'no-agent', 'fm', 'studio'].includes(FLAVOUR)) throw new Error(`unknown OZO_FLAVOUR ${FLAVOUR}`);
+// OZO_FLAVOUR=island builds the deserted-island build (the studio's config, island variant) into dist/island: bundled
+// inside the native app as "ozo island" (apps/ozo-app, Island.xcconfig), served from the app itself, no network.
+if (!['full', 'offline', 'no-agent', 'fm', 'studio', 'island'].includes(FLAVOUR)) throw new Error(`unknown OZO_FLAVOUR ${FLAVOUR}`);
 // OZO_STATION=1 builds the station (full, plus the Broadcast view and its dashboard) into dist/station; no public
 // flavour carries them.
 const STATION = process.env.OZO_STATION === '1';
-const FLAGS = { __OZO_SHARED__: 'false', __OZO_STATION__: String(STATION), __OZO_FLAVOUR__: JSON.stringify(FLAVOUR), __OZO_NET__: String(FLAVOUR === 'full'), __OZO_AI__: String(FLAVOUR !== 'no-agent') };
+const FLAGS = { __OZO_SHARED__: 'false', __OZO_ISLAND__: 'false', __OZO_STATION__: String(STATION), __OZO_FLAVOUR__: JSON.stringify(FLAVOUR), __OZO_NET__: String(FLAVOUR === 'full'), __OZO_AI__: String(FLAVOUR !== 'no-agent') };
 // __OZO_DEV__ is true only on the dev server (`vite`, not `vite build`), so dev-only pages (Progress) are in no built flavour.
 const MAIA_UI = realpathSync(resolve(import.meta.dirname, 'node_modules/maia-ui'));
 // Holo's library comes straight from the holo-arsenal package's source (a path import, nothing copied): its shaders and
@@ -28,7 +30,7 @@ const ARSENAL = realpathSync(resolve(import.meta.dirname, 'node_modules/holo-ars
 const THEORY = realpathSync(resolve(import.meta.dirname, 'node_modules/theory'));
 // Push 2 support (modules/push2) reads @quasar/push-mapper's TypeScript source through its bun link, like maia-ui.
 const PUSH_MAPPER = realpathSync(resolve(import.meta.dirname, 'node_modules/@quasar/push-mapper'));
-export default FLAVOUR === 'fm' ? defineConfig(fmConfig()) : FLAVOUR === 'studio' ? defineConfig(studioConfig()) : defineConfig(({ command }) => ({
+export default FLAVOUR === 'fm' ? defineConfig(fmConfig()) : FLAVOUR === 'studio' ? defineConfig(studioConfig()) : FLAVOUR === 'island' ? defineConfig(studioConfig(undefined, 'island')) : defineConfig(({ command }) => ({
   // Offline builds carry no internet addresses: React's error text points at react.dev, so it gets the error number only.
   // (The W3C namespace URIs left in the bundle are names that SVG and MathML need, never fetched.)
   // Holo's credits keep their source addresses as plain text (github.com/...), without the scheme, so nothing in the bundle reads as an address to fetch.

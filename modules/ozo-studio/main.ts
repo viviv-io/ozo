@@ -5,4 +5,5 @@ import './studio.css';
 import { registerOffline } from './offline';
 import '../../src/main';
 
-registerOffline();
+// The island build ships inside the app (no service worker; everything is already on the device).
+if (!__OZO_ISLAND__) registerOffline();

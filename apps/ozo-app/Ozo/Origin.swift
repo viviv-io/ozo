@@ -13,7 +13,16 @@ import UIKit
 #endif
 
 enum Origin {
+    #if OZO_ISLAND
+    /// The island build: the pages ship inside the app (Island.swift), on every platform. No Mac, no tailnet.
     #if os(macOS)
+    static var base: URL { Island.base }
+    #else
+    static let pagePort = 0
+    static var base: URL? { Island.base }
+    static var host: String { get { "" } set {} }
+    #endif
+    #elseif os(macOS)
     /// Debug shows the dev server (Vite with hot updates); Release shows the offline build.
     /// `defaults write io.viviv.ozo OzoBase http://127.0.0.1:47137/` overrides either.
     static var base: URL {
@@ -55,7 +64,9 @@ enum Origin {
     }
 
     static let devPort = 5847, apiPort = 47137, offlinePort = 47138
-    #if os(macOS)
+    #if OZO_ISLAND
+    static var isDev: Bool { false }
+    #elseif os(macOS)
     static var isDev: Bool { base.port == devPort }
     #else
     static var isDev: Bool { base?.port == devPort }
@@ -64,7 +75,9 @@ enum Origin {
     /// ozo's own pages: loopback on the dev, API or offline port (or the override's port) on the Mac; on iPhone and
     /// iPad the same ports on the Mac's tailnet name (or the override's host and port).
     static func isOwn(_ u: URL?) -> Bool {
-        #if os(macOS)
+        #if OZO_ISLAND
+        return Island.isOwn(u)
+        #elseif os(macOS)
         return isOwn(u, hosts: ["127.0.0.1", "localhost", "::1", "[::1]"], extraPort: base.port)
         #else
         var hosts = [host]

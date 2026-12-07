@@ -28,6 +28,9 @@ enum WebConfig {
         let c = WKWebViewConfiguration()
         c.websiteDataStore = .default()
         c.userContentController = content
+        #if OZO_ISLAND
+        c.setURLSchemeHandler(IslandScheme.shared, forURLScheme: Island.scheme) // the bundled pages (Island.swift)
+        #endif
         #if os(macOS)
         c.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15 ozo-app/1"
         c.mediaTypesRequiringUserActionForPlayback = []

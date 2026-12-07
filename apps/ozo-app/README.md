@@ -29,6 +29,12 @@ Hot reload: `ozo-app.devhot` is registered with devhot (`devhot ls`); a saved Sw
 relaunches the app in the background. Debug builds answer `tools/probe.sh windows | snap | 'eval:<js>' | key:cmd+r`
 without coming forward (`Ozo/DebugProbe.swift`). The icon is `tools/icon.svg` (ozo's mark from `src/brand/favicon.svg`).
 
+## ozo island
+
+The deserted-island build: the same app with ozo's island web build inside, so it needs no network and no Mac, as its
+own app ("ozo island", `io.viviv.ozo.island`) next to ozo. `tools/install.sh --island`, `tools/install-ios.sh --island`.
+See [ISLAND.md](ISLAND.md), with the offline audit.
+
 ## iPhone and iPad
 
 The same shell, one WKWebView per scene (`Ozo/PhoneApp.swift`; the Mac's AppKit files are behind `#if os(macOS)`).

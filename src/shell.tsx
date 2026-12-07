@@ -82,7 +82,7 @@ function ModeBadge() {
   const online = useOnline();
   const off = FLAVOUR === 'full' && !online;
   return (
-    <a href="#/setup" className={`mode-badge mode-${FLAVOUR}${off ? ' mode-off' : ''}`} title={off ? 'Offline: features that need the internet are unavailable until you are back online' : `${FLAVOUR_LABEL} build: see Setup for what it leaves out`}>
+    <a href={__OZO_ISLAND__ ? '#/' : '#/setup'} className={`mode-badge mode-${FLAVOUR}${off ? ' mode-off' : ''}`} title={off ? 'Offline: features that need the internet are unavailable until you are back online' : __OZO_ISLAND__ ? 'The island build: everything is inside this app, no network; the home page lists what stays on the Mac' : `${FLAVOUR_LABEL} build: see Setup for what it leaves out`}>
       {off ? 'Full · offline' : FLAVOUR_LABEL}
     </a>
   );

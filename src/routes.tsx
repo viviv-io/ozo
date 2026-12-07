@@ -48,9 +48,13 @@ const ALL_ROUTES: RouteDef[] = [
 // reaching one of their addresses shows that note (StudioHome) instead of a broken page.
 export const SHARED_PATHS: readonly string[] = ['/instruments', '/kepek', '/eq', '/folof', '/holo', '/keys', '/pipip', '/tumut'];
 const FX_ROUTE: RouteDef = { path: '/fx', title: 'kerek FX and nobon', glyph: 'tools', group: 'Make', line: 'The FX rack with nobon\'s one-knob stage, and the tape looper and stretcher, played by tikit\'s arp.', page: p(() => import('../modules/ozo-studio/FxPage')) };
-export const ROUTES: RouteDef[] = __OZO_SHARED__ ? [...ALL_ROUTES.filter((r) => SHARED_PATHS.includes(r.path)), FX_ROUTE] : ALL_ROUTES;
+/** The deserted-island build (__OZO_ISLAND__, inside the native app, no network) keeps these too: they need no server
+ *  (senes plays Instruments engines on tikit's clock; the retro pack is presets and synthesised sounds). */
+export const ISLAND_PATHS: readonly string[] = ['/daw', '/retro'];
+const KEPT: readonly string[] = __OZO_ISLAND__ ? [...SHARED_PATHS, ...ISLAND_PATHS] : SHARED_PATHS;
+export const ROUTES: RouteDef[] = __OZO_SHARED__ ? [...ALL_ROUTES.filter((r) => KEPT.includes(r.path)), FX_ROUTE] : ALL_ROUTES;
 /** Pages left out of the shared build, by address and title (empty in every other build). */
-export const NOT_SHARED: readonly { path: string; title: string }[] = __OZO_SHARED__ ? ALL_ROUTES.filter((r) => !SHARED_PATHS.includes(r.path)).map((r) => ({ path: r.path, title: r.title })) : [];
+export const NOT_SHARED: readonly { path: string; title: string }[] = __OZO_SHARED__ ? ALL_ROUTES.filter((r) => !KEPT.includes(r.path)).map((r) => ({ path: r.path, title: r.title })) : [];
 export const HOME = __OZO_SHARED__ ? p(() => import('../modules/ozo-studio/StudioHome')) : p(() => import('./pages/Home'));
 
 routeIndex.list = ROUTES;

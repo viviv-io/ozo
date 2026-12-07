@@ -12,8 +12,12 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const dist = resolve(import.meta.dir, '../../../dist/studio');
-if (!existsSync(join(dist, 'index.html'))) { console.error('No dist/studio/index.html: run `bun run build:studio` first.'); process.exit(1); }
+// `bun run check:island` (argument "island") checks dist/island, the deserted-island build that ships inside the app:
+// the same content rules, no PIN gate (nothing is served to anyone), and island-assets.json in place of the offline cache.
+const ISLAND = process.argv[2] === 'island';
+const NAME = ISLAND ? 'island' : 'studio';
+const dist = resolve(import.meta.dir, `../../../dist/${NAME}`);
+if (!existsSync(join(dist, 'index.html'))) { console.error(`No dist/${NAME}/index.html: run \`bun run build:${NAME}\` first.`); process.exit(1); }
 const files = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? files(p) : [p]; });
 const rel = (f: string) => f.slice(dist.length + 1);
 const problems: string[] = [];
@@ -24,7 +28,10 @@ const WORDS = [...['ava', 'vavav', ], ...(process.env.OZO_PRIVATE_WORDS ?? '').s
 // The generic routes shared modules still name; guard.ts answers every one of them on the page.
 const API_OK = new Set(['/api/', '/api/jobs', '/api/jobs/', '/api/palette', '/api/palette/run', '/api/palette/choices', '/api/fetef/index', '/api/fetef/docs', '/api/fetef/servers', '/api/tailnet', '/api/settings', '/api/reveal', '/api/livelink/stream', '/api/holo', '/api/health', '/api/audio', '/api/sounds', '/api/sampler', '/api/pipip/songs', '/api/pipip/songs/', '/api/pipip/export', '/api/experimental', '/api/experimental/seen',
   // capture's Keep in Library sink (modules/capture/sinks.ts): guard.ts refuses it on the page, so capture falls through to its download sink.
-  '/api/library/keep']);
+  '/api/library/keep',
+  // The island build also carries senes (its Push 2 chip asks whether Live holds the Push) and the shell's baton
+  // heartbeat check; guard.ts refuses both on the page like every other route.
+  ...(ISLAND ? ['/api/push2/live', '/api/baton'] : [])]);
 const LOOPBACK_OK = ['/^http:\\/\\/(127\\.0\\.0\\.1|localhost):\\d+/', '/^http:\\/\\/(127\\.0\\.0\\.1|localhost)/'];
 const TEXT = [
   { re: /\/Users\/|\/home\/[a-z]|C:\\\\?Users|~\/(singularity|viviv|Music|Library|Workspace)/i, why: 'a home path' },
@@ -33,13 +40,13 @@ const TEXT = [
   { re: /\b(stg-\d{3,}|vt-[a-z]+-\d{3,})/i, why: 'a staged or Pool sound id' },
   { re: /\.ts\.net\b|tail[0-9a-f]{5,}/i, why: 'a tailnet name' },
 ];
-const EXPECTED = /^(index\.html|_headers|robots\.txt|favicon\.svg|sw\.js|sw-assets\.json|holo-shards\.wasm|assets\/[A-Za-z0-9._-]+\.(js|css|svg|wasm|woff2?))$/;
+const EXPECTED = /^(index\.html|_headers|robots\.txt|favicon\.svg|sw\.js|sw-assets\.json|island-assets\.json|holo-shards\.wasm|assets\/[A-Za-z0-9._-]+\.(js|css|svg|wasm|woff2?))$/;
 
 // The gate.
 const here = resolve(import.meta.dir, '..');
 const mw = join(here, 'functions/_middleware.ts');
-if (!existsSync(mw) || !/from '\.\.\/\.\.\/ozo-fm\/gate\/gate'/.test(readFileSync(mw, 'utf8'))) problems.push('functions/_middleware.ts: not running the PIN gate');
-if (readdirSync(join(here, 'functions')).join() !== '_middleware.ts') problems.push('functions/: holds more than the PIN gate');
+if (!ISLAND && !existsSync(mw) || !/from '\.\.\/\.\.\/ozo-fm\/gate\/gate'/.test(readFileSync(mw, 'utf8'))) problems.push('functions/_middleware.ts: not running the PIN gate');
+if (!ISLAND && readdirSync(join(here, 'functions')).join() !== '_middleware.ts') problems.push('functions/: holds more than the PIN gate');
 const fmGate = resolve(here, '../ozo-fm/gate');
 const site = resolve(homedir(), 'singularity/viviv/open-source/site');
 for (const f of ['gate.ts', 'owner.ts']) {
@@ -49,7 +56,7 @@ for (const f of ['gate.ts', 'owner.ts']) {
 
 let bytes = 0;
 const all = files(dist);
-for (const f of [...all, mw, join(fmGate, 'gate.ts'), join(fmGate, 'owner.ts')]) {
+for (const f of [...all, ...(ISLAND ? [] : [mw, join(fmGate, 'gate.ts'), join(fmGate, 'owner.ts')])]) {
   const inDist = f.startsWith(dist);
   const name = inDist ? rel(f) : f.slice(resolve(here, '..').length + 1);
   const buf = readFileSync(f);
@@ -72,7 +79,13 @@ for (const f of [...all, mw, join(fmGate, 'gate.ts'), join(fmGate, 'owner.ts')])
 }
 
 // The offline cache lists exactly the build (plus "/" for the page).
-try {
+if (ISLAND) try {
+  const listed = (JSON.parse(readFileSync(join(dist, 'island-assets.json'), 'utf8')) as string[]).filter((f) => f !== '/').map((f) => f.slice(1)).sort();
+  const shipped = all.map(rel).filter((n) => n !== 'index.html').sort();
+  if (JSON.stringify(listed) !== JSON.stringify(shipped)) problems.push(`island-assets.json: does not match the build (${listed.length} listed, ${shipped.length} shipped)`);
+  if (all.some((f) => /(^|\/)sw\.js$/.test(rel(f)))) problems.push('sw.js: the island build has no service worker');
+} catch (e) { problems.push(`island list: ${String(e)}`); }
+else try {
   const listed = (JSON.parse(readFileSync(join(dist, 'sw-assets.json'), 'utf8')) as string[]).filter((f) => f !== '/').map((f) => f.slice(1)).sort();
   const shipped = all.map(rel).filter((n) => !['index.html', '_headers', 'robots.txt', 'sw.js'].includes(n)).sort();
   if (JSON.stringify(listed) !== JSON.stringify(shipped)) problems.push(`sw-assets.json: does not match the build (${listed.length} listed, ${shipped.length} shipped)`);
@@ -88,4 +101,4 @@ if (existsSync(umbra)) {
 }
 
 if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
-console.log(`✓ dist/studio: ${all.length} files, ${(bytes / 1024).toFixed(0)} KB; no audio, no sourcemaps, no home paths, no owner names, no codename, no keys, only guarded /api/ names, no outside addresses, PIN gate in front, offline list matches; ${umbraNote}`);
+console.log(`✓ dist/${NAME}: ${all.length} files, ${(bytes / 1024).toFixed(0)} KB; no audio, no sourcemaps, no home paths, no owner names, no codename, no keys, only guarded /api/ names, no outside addresses, ${ISLAND ? 'no service worker, island list matches' : 'PIN gate in front, offline list matches'}; ${umbraNote}`);

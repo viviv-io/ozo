@@ -41,6 +41,8 @@ const Feed = __OZO_DEV__ ? lazy(() => import('./feed/Feed')) : null;
 const WebRailCard = __OZO_DEV__ ? lazy(() => import('./webrail/WebRailCard')) : null;
 // The docs card (private, public and waiting-review counts, linking to both docs): dev build only.
 const DocsCard = __OZO_DEV__ ? lazy(() => import('./DocsCard')) : null;
+// Build sizes per target (dev build only), from tools/build-sizes.ts's CSV.
+const SizesCard = __OZO_DEV__ ? lazy(() => import('./SizesCard')) : null;
 // The Site PIN card (reveal, copy, reset the private sites' PIN from this Mac's Keychain): dev build only.
 const SitePinCard = __OZO_DEV__ ? lazy(() => import('./SitePinCard')) : null;
 // #/command/pin, the same card on its own page (fetef's Site PIN actions open it, so the card is never behind a fold): dev build only.
@@ -73,7 +75,7 @@ export default function CommandRoot() {
   if (BroadcastDash && sub.startsWith('/broadcast')) return <Suspense fallback={null}><BroadcastDash /></Suspense>;
   // The cards sit under the Command center's header (Command draws it), with room between them.
   // The Command Center is the Card Board (dev build); the older cards sit under it in one fold so nothing is lost.
-  const more = <>{FetefCard && <Suspense fallback={null}><FetefCard /></Suspense>}{HealthCard && <Suspense fallback={null}><HealthCard /></Suspense>}{PromoCard && <Suspense fallback={null}><PromoCard /></Suspense>}{WebRailCard && <Suspense fallback={null}><WebRailCard /></Suspense>}{CloudflareCard && <Suspense fallback={null}><CloudflareCard /></Suspense>}{TimelineCard && <Suspense fallback={null}><TimelineCard /></Suspense>}{RecordsCard && <Suspense fallback={null}><RecordsCard /></Suspense>}{ScriptsCard && <Suspense fallback={null}><ScriptsCard /></Suspense>}{DocsCard && <Suspense fallback={null}><DocsCard /></Suspense>}{SitePinCard && <Suspense fallback={null}><SitePinCard /></Suspense>}{BroadcastCard && <Suspense fallback={null}><BroadcastCard /></Suspense>}{PrivacyCard && <Suspense fallback={null}><PrivacyCard /></Suspense>}</>;
+  const more = <>{FetefCard && <Suspense fallback={null}><FetefCard /></Suspense>}{HealthCard && <Suspense fallback={null}><HealthCard /></Suspense>}{PromoCard && <Suspense fallback={null}><PromoCard /></Suspense>}{WebRailCard && <Suspense fallback={null}><WebRailCard /></Suspense>}{CloudflareCard && <Suspense fallback={null}><CloudflareCard /></Suspense>}{TimelineCard && <Suspense fallback={null}><TimelineCard /></Suspense>}{RecordsCard && <Suspense fallback={null}><RecordsCard /></Suspense>}{ScriptsCard && <Suspense fallback={null}><ScriptsCard /></Suspense>}{DocsCard && <Suspense fallback={null}><DocsCard /></Suspense>}{SizesCard && <Suspense fallback={null}><SizesCard /></Suspense>}{SitePinCard && <Suspense fallback={null}><SitePinCard /></Suspense>}{BroadcastCard && <Suspense fallback={null}><BroadcastCard /></Suspense>}{PrivacyCard && <Suspense fallback={null}><PrivacyCard /></Suspense>}</>;
   if (__OZO_DEV__) return <Command board={<Board />} cards={more} />;
   return <Command cards={more} />;
 }
