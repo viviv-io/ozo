@@ -1,0 +1,18 @@
+{
+ "about": "Listening notes from the owner on the fm-synth-variety preview, kept as references for tuning other stations. They never change a pick: only the panel's own Keep and Drop do that.",
+ "references": [
+  {
+   "station": "neon-dusk",
+   "verdict": "keep",
+   "source": "owner",
+   "heard": "2026-12-07",
+   "note": "pretty cool",
+   "sounding": [
+    { "stop": 1, "genre": "synthwave / darksynth", "tempo": 80, "lead": "wavetable:Morph Keys (tabat-keys)", "bass": "wubuw, rolling", "drums": "tumut, backbeat", "pad": "tabat" },
+    { "stop": 2, "genre": "witch house", "tempo": 60, "key": "G minor (as heard)", "lead": "fm:Lantern Bell (ziriz-bell)", "bass": "wubuw, long notes", "drums": "tumut, half-time", "pad": "humuh" },
+    { "stop": 3, "genre": "synthwave / darksynth", "tempo": 80, "lead": "wavetable:Morph Keys (tabat-keys)", "bass": "wubuw, rolling", "drums": "tumut, backbeat", "pad": "tabat" }
+   ],
+   "what_worked": "A slow, dark station with a soft keys or bell lead over a pad and long or rolling bass, nothing sharp on top: the same low-register, gentle-top craft as the chiptune stations, on a different voice."
+  }
+ ]
+}
