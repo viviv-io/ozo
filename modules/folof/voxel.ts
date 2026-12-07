@@ -1,6 +1,6 @@
 // folof's chrome voxel shader and its caption layer.
 //
-// Chrome voxels (`voxel`, a look): an isometric field of chrome blocks seen through an orthographic camera that drifts
+// Chrome voxel garden (`voxel`, a look): an isometric field of chrome blocks seen through an orthographic camera that drifts
 // slowly across it. The blocks are a height field on a square grid (a seeded value-noise "city" thinned by a hash);
 // each pixel walks the grid cell by cell (a 2D DDA) and tests one box per cell, so the cost stays flat however big the
 // field. The chrome reflects a violet sky with two soft light bands; a glowing grid runs over the ground and the block
@@ -33,7 +33,7 @@ export const VOXEL_STEPS = [24, 40, 64];
 export const CAPTION_INKS = ['Salmon', 'Ecto', 'Violet', 'Ivory'];
 
 export const voxelNode: NodeDef = {
-  kind: 'voxel', name: 'Chrome voxels', family: 'look', inputs: [],
+  kind: 'voxel', name: 'Chrome voxel garden', family: 'look', inputs: [],
   line: 'An isometric field of chrome blocks under a violet sky: a glowing grid pulses with the beat, vines grow with the level and climb the blocks, notes open blooms, the camera drifts.',
   noise: ['value'],
   params: [
