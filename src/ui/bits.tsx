@@ -82,9 +82,10 @@ export function RunLog({ job, onEnd, max = 400 }: { job: Job | null; onEnd?: (st
   );
 }
 
-export function Page({ title, line, actions, children }: { title: string; line?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+/** `wide`: the page may grow past 1180 px (a page built around one big thing, like Streams' previews). */
+export function Page({ title, line, actions, wide = false, children }: { title: string; line?: ReactNode; actions?: ReactNode; wide?: boolean; children: ReactNode }) {
   return (
-    <section className="page">
+    <section className={wide ? 'page page-wide' : 'page'}>
       <header className="page-head">
         <div><h1>{title}</h1>{line && <p className="lede">{line}</p>}</div>
         {actions && <div className="row">{actions}</div>}
