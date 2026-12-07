@@ -41,3 +41,28 @@ Performance mode drops to 8 fps at half resolution. Otherwise the player steps i
 ## Using it elsewhere
 
 `<FolofLayer preset="prism-breathe" strength={0.7} />` draws a preset behind anything; it renders nothing unless the Experimental switch is on. Holo's Background tab uses it. The fm stage and stream cards are not wired yet.
+
+## The shell and the control channel
+
+Shell presets (`voxel-shell`, "Hacker shell") carry a director (`director.ts`). It types its own seeded script and runs lines typed by hand. The script is frame-exact for offline renders. The language lives in `commands.ts`: `help`, `preset <id>`, `palette`, `finish`, `morph --shape blocks|hex|pillars|spheres`, `grid`, `vines`, `camera`, `pump`, `hue`, `seed`, `strength`, `sudo rave [s]`, `exit`, `auto on|off`, `shell open|close` and `set <param> <value>`. Nothing typed runs outside the picture.
+
+- **On the page:** the Shell panel holds a maia-ui `CommandLine`, the shell's log, and buttons to fold the terminal, turn the script on or off, and choose between running a line here only or sending it to every following player.
+- **From anywhere on this machine:** `POST /api/folof/command {"line": "palette rose", "from": "chat"}` sends a line, up to 200 characters, from loopback pages only. Every player that follows `GET /api/folof/stream` (server-sent events) runs it. The folof page always follows. The stream overlay follows only with `&control=1`, so a stream changes only on purpose. `GET /api/folof/recent` lists the last 50 lines. For example, from a chat session:
+
+  ```bash
+  curl -s localhost:47137/api/folof/command -H 'content-type: application/json' -d '{"line":"sudo rave 12","from":"chat"}'
+  ```
+
+- **Meld, not cut:** `preset <id>` dissolves the old picture into the new one over 2.5 s (`setGraph(g, meld)` in the runner). A shell preset keeps the running shell's history. Two lines in one frame both land: a new morph keeps the targets of one still running, and list params (shape, palette, finish) snap instead of passing through the options in between.
+- **Reduce Motion:** a rave is held and the script stops typing. Typed lines still run.
+
+## Making a series shader (learned from Chrome voxels)
+
+1. **One node, plain name.** It defines `vec4 node(vec2 uv, vec2 p)` and registers with `registerNodes()`. Shape, palette and finish are list params, so the shell can switch them by name.
+2. **Music in params, not code.** Give it a pump amount with a "by" list (spectrum, beat wave, kick) and a height. Use `max(p_pump, p_rave)` so one rave param can drive every reaction.
+3. **A `rave` param, 0 to 1.** It sweeps hue, sways the camera, speeds up drift and brightens the glow. Sweeps only, never flashes.
+4. **A `ground` param (Floor / See-through)** gives the stream overlay alpha with no special case.
+5. **Reduce Motion gives a still frame** (`uReduce`). Quality steps (`VOXEL_STEPS`) plus the player's `QualityGovernor` keep 60 fps on an iPad mini.
+6. **Presets:** a solo look, a shell look (field, then a terminal text feed, then `crt`, then `window`), and an overlay look.
+7. **Shell words:** add the shader's list params to `commands.ts` LISTS and the director's library, so `morph --shape` and the like work for it.
+8. **Tests:** the shader compiles (no missing forward declarations), every param is in range, presets parse, and the director stays frame-exact.

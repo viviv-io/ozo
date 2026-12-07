@@ -5,6 +5,7 @@ import './sacred';
 import './retro';
 import './voxel';
 import { makeNode, type Graph, type GraphNode } from './graph';
+import { Director } from './director';
 import type { SignalMap } from './signals';
 
 export interface Preset {
@@ -19,6 +20,8 @@ export interface Preset {
   experimental?: boolean;
   strength: number;
   graph: Graph;
+  /** A terminal director types commands that steer it (director.ts); the number is its seed. */
+  director?: number;
 }
 
 const n = (kind: string, id: string, params: Record<string, number> = {}, maps: SignalMap[] = [], extra: Partial<GraphNode> = {}) => makeNode(kind, id, params, { maps, ...extra });
@@ -279,16 +282,23 @@ export const PRESETS: Preset[] = [
   {
     id: 'voxel-chrome', name: 'Chrome voxels', strength: 0.7,
     from: 'An isometric chrome voxel prototype the owner pasted (a description only; rebuilt from scratch)',
-    line: 'Chrome blocks under a violet sky, drifting past: the grid pulses on the beat, vines grow with the level, notes open blooms. A caption with the date, the time and a progress bar sits under it.',
+    line: 'Chrome blocks under a violet sky, drifting past: the columns pump with the spectrum, the grid pulses and spreads on the beat, vines grow with the level, notes open blooms.',
+    graph: solo(n('voxel', 'field', {}, [{ param: 'vine', source: 'rms', amount: 0.3, smooth: 0.6, curve: 'ease' }, { param: 'glow', source: 'low', amount: 0.15, smooth: 0.2 }]), { vignette: 0.25, grain: 0.004 }),
+  },
+  {
+    id: 'voxel-shell', name: 'Hacker shell', strength: 0.75, director: 7,
+    from: 'Chrome voxels driven by a terminal: the shell types the commands that steer it',
+    line: 'A shell in a CRT terminal window types commands over the city, and each one really changes it: palette, finish, grid, vines, camera, pump. Now and then it types sudo rave and everything sweeps colour and pumps until it types exit.',
     graph: {
       v: 1,
       nodes: [
-        n('voxel', 'field', {}, [{ param: 'vine', source: 'rms', amount: 0.3, smooth: 0.6, curve: 'ease' }, { param: 'glow', source: 'low', amount: 0.15, smooth: 0.2 }]),
-        n('text', 'words', {}, [], { text: 'now playing\n{date}\n{time}', font: 'caption' }),
-        n('caption', 'cap', { progress: 1 }),
+        n('voxel', 'field', {}, [{ param: 'vine', source: 'rms', amount: 0.3, smooth: 0.6, curve: 'ease' }]),
+        n('text', 'shell', {}, [], { text: '', font: 'terminal' }),
+        n('crt', 'tube', { amount: 0.85, curve: 0.12, roll: 0.25 }),
+        n('window', 'term', {}),
         n('output', 'out', { vignette: 0.25, grain: 0.004 }),
       ],
-      edges: [{ from: 'field', to: 'cap', port: 0 }, { from: 'words', to: 'cap', port: 1 }, { from: 'cap', to: 'out', port: 0 }],
+      edges: [{ from: 'shell', to: 'tube', port: 0 }, { from: 'field', to: 'term', port: 0 }, { from: 'tube', to: 'term', port: 1 }, { from: 'term', to: 'out', port: 0 }],
       out: 'out',
     },
   },
@@ -311,6 +321,9 @@ export const PRESETS: Preset[] = [
 export const DEFAULT_PRESET = 'prism-breathe';
 
 export function presetById(id: string): Preset | undefined { return PRESETS.find((p) => p.id === id); }
+
+/** A fresh terminal director for a preset that has one (Hacker shell), else null. */
+export function directorFor(id: string): Director | null { const d = presetById(id)?.director; return d === undefined ? null : new Director(d); }
 
 /** A fresh copy of a preset's graph (runners morph params in place, so never share one). */
 export function presetGraph(id: string): Graph | null {

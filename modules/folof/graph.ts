@@ -13,8 +13,9 @@ export interface GraphNode {
   /** Media nodes: words for a text feed. */
   text?: string;
   /** Text feeds: 'serif' draws a period title card (a framed card, lines split on a newline, a period serif);
-   *  'caption' draws a caption (title, big line, sub line, split on newlines; {date} and {time} read the clock). */
-  font?: 'sans' | 'serif' | 'caption';
+   *  'caption' draws a caption (title, big line, sub line, split on newlines; {date} and {time} read the clock);
+   *  'terminal' draws a shell's lines bottom-left in a monospace face (the director writes them). */
+  font?: 'sans' | 'serif' | 'caption' | 'terminal';
   /** Custom shader nodes: the GLSL body. */
   code?: string;
   label?: string;
@@ -116,7 +117,7 @@ export function parseGraph(input: unknown): Graph {
       const v = (n.params as Record<string, unknown> | undefined)?.[p.id];
       if (typeof v === 'number' && Number.isFinite(v)) params[p.id] = Math.min(p.max, Math.max(p.min, v));
     }
-    nodes.push({ id: n.id, kind: n.kind, params, maps: Array.isArray(n.maps) ? n.maps : undefined, text: typeof n.text === 'string' ? n.text : undefined, font: n.font === 'serif' || n.font === 'caption' || n.font === 'sans' ? n.font : undefined, code: typeof n.code === 'string' ? n.code : undefined, label: typeof n.label === 'string' ? n.label : undefined });
+    nodes.push({ id: n.id, kind: n.kind, params, maps: Array.isArray(n.maps) ? n.maps : undefined, text: typeof n.text === 'string' ? n.text : undefined, font: n.font === 'serif' || n.font === 'caption' || n.font === 'terminal' || n.font === 'sans' ? n.font : undefined, code: typeof n.code === 'string' ? n.code : undefined, label: typeof n.label === 'string' ? n.label : undefined });
   }
   const ids = new Set(nodes.map((n) => n.id));
   let g: Graph = { v: 1, nodes, edges: [], out: typeof r?.out === 'string' && ids.has(r.out) ? r.out : nodes.find((n) => n.kind === 'output')?.id ?? nodes[0]?.id ?? '' };
