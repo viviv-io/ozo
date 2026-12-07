@@ -6,7 +6,7 @@ import type { Push } from './index';
 
 export interface Dep { environment: string; created: string | null; stage: string | null; status: string | null }
 export type LiveState = 'failed' | 'waiting' | 'deploying' | 'live' | 'unknown';
-export interface SiteLive { project: string; env: string; state: LiveState; pushedAt: string | null; deployedAt: string | null; note: string }
+export interface SiteLive { project: string; env: string; state: LiveState; pushedAt: string | null; deployedAt: string | null; note: string; /** Instant mode: seconds from set to the first time this site showed the new state. */ seconds?: number }
 
 const ms = (iso: string | null | undefined) => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) ? t : NaN; };
 

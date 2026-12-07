@@ -4,6 +4,7 @@
 // and preview. Reset draws a new PIN, keeps the old one as SERVICE-previous, saves the new one and pushes its hash.
 // The PIN and the hash travel only through stdin (security -i, wrangler's piped secret), never argv, files or logs.
 // The state file (~/.config/ozo/site-pin.json) records when and where the hash went: no PIN, no hash.
+import { fingerprint, gateDb, writeRow } from './instant';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -18,7 +19,9 @@ export const statePath = (home = homedir()) => process.env.OZO_SITE_PIN_STATE ||
 export interface Run { code: number; out: string; err: string }
 export type Exec = (cmd: string[], o?: { stdin?: string; env?: Record<string, string | undefined>; cwd?: string }) => Promise<Run>;
 export interface Push { project: string; env: string; ok: boolean; at: string; secret?: string; note?: string }
-export interface State { at: string | null; action: 'reset' | 'push' | 'guest' | 'owner-key' | 'enroll' | 'totp' | 'join' | null; pushes: Push[]; guestExpires?: string }
+export interface State { at: string | null; action: 'reset' | 'push' | 'guest' | 'owner-key' | 'enroll' | 'totp' | 'join' | null; pushes: Push[]; guestExpires?: string;
+  /** Instant mode (the D1 row): the public fingerprint of what was written, when, and when each site was first seen with it. */
+  instant?: { fp: string; at: string; liveAt: Record<string, string> } }
 /** The guest code, if one is kept and its window has not ended (the code itself is only ever returned by Reveal). */
 export interface Guest { has: boolean; expires: string | null }
 export interface Overview { hasPin: boolean; length: number; service: string; projects: readonly string[]; state: State; guest: Guest }
@@ -69,6 +72,16 @@ export async function pushHash(hash: string, projects: readonly string[] = PROJE
   })));
 }
 
+/** Records when each site was first seen with the fingerprint just written (instant mode), so the measured time survives a reload. */
+export function markLive(keys: readonly string[], fp: string, path = statePath(), now = () => new Date()): State {
+  const st = readState(path);
+  if (!st.instant || st.instant.fp !== fp) return st;
+  const fresh = keys.filter((k) => !st.instant!.liveAt[k]);
+  if (!fresh.length) return st;
+  for (const k of fresh) st.instant.liveAt[k] = now().toISOString();
+  return writeState(st, path);
+}
+
 export function readState(path = statePath()): State {
   try { return JSON.parse(readFileSync(path, 'utf8')) as State; } catch { return { at: null, action: null, pushes: [] }; }
 }
@@ -113,19 +126,35 @@ export const GUEST_SERVICE = 'ozo-site-guest-pin';
 
 /** A temporary guest code (the owner's choice, given on stdin): kept in the Keychain (GUEST_SERVICE), its hash and
  *  the window's end pushed as GUEST_PIN_HASH and GUEST_EXPIRES. The gate takes it only until then. */
-export async function guest(pin: string, hours: number, run: Exec = exec, path = statePath(), projects: readonly string[] = PROJECTS, now = () => new Date()): Promise<State> {
+export async function guest(pin: string, hours: number, run: Exec = exec, path = statePath(), projects: readonly string[] = PROJECTS, now = () => new Date(), db: string | null = gateDb()): Promise<State> {
   if (!/^\d{4}$/.test(pin)) throw new Error('a guest code is four digits');
   if (!(hours > 0 && hours <= 24 * 7)) throw new Error('hours: more than 0, at most a week');
   await savePin(pin, run, GUEST_SERVICE);
   const expires = new Date(now().getTime() + hours * 3600_000).toISOString();
+  if (db) {
+    // Instant: one D1 row that every gate reads on each request, so it is live at once and no deploy is needed.
+    const hash = await makePinHash(pin);
+    const at = now().toISOString();
+    const w = await writeRow(db, hash, expires, at, run, wranglerEnv());
+    const pushes: Push[] = [{ project: 'all', env: 'all', ok: w.ok, at, secret: 'GATE_DB', ...(w.note ? { note: w.note } : {}) }];
+    if (!w.ok) return writeState({ at, action: 'guest', pushes, guestExpires: expires }, path);
+    return writeState({ at, action: 'guest', pushes, guestExpires: expires, instant: { fp: await fingerprint(hash, expires), at, liveAt: {} } }, path);
+  }
   const pushes = [...await pushHash(await makePinHash(pin), projects, run, now, 'GUEST_PIN_HASH'), ...await pushHash(expires, projects, run, now, 'GUEST_EXPIRES')];
   return writeState({ at: now().toISOString(), action: 'guest', pushes, guestExpires: expires }, path);
 }
 
 /** End the guest window now: GUEST_EXPIRES moved to a minute ago on every project (the gate stops the code, and ends guest sessions,
  *  as soon as that reaches it), and the code is dropped from the Keychain. */
-export async function endGuest(run: Exec = exec, path = statePath(), projects: readonly string[] = PROJECTS, now = () => new Date()): Promise<State> {
+export async function endGuest(run: Exec = exec, path = statePath(), projects: readonly string[] = PROJECTS, now = () => new Date(), db: string | null = gateDb()): Promise<State> {
   const ended = new Date(now().getTime() - 60_000).toISOString();
+  if (db) {
+    const at = now().toISOString();
+    const w = await writeRow(db, '', ended, at, run, wranglerEnv());
+    await run(['security', 'delete-generic-password', '-s', GUEST_SERVICE, '-a', ACCOUNT]);
+    const pushes: Push[] = [{ project: 'all', env: 'all', ok: w.ok, at, secret: 'GATE_DB', ...(w.note ? { note: w.note } : {}) }];
+    return writeState({ at, action: 'guest', pushes, guestExpires: ended, ...(w.ok ? { instant: { fp: await fingerprint('', ended), at, liveAt: {} } } : {}) }, path);
+  }
   const pushes = await pushHash(ended, projects, run, now, 'GUEST_EXPIRES');
   await run(['security', 'delete-generic-password', '-s', GUEST_SERVICE, '-a', ACCOUNT]);
   return writeState({ at: now().toISOString(), action: 'guest', pushes, guestExpires: ended }, path);

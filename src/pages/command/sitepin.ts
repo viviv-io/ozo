@@ -56,7 +56,8 @@ export function useSitePin() {
 }
 
 export type LiveState = 'failed' | 'waiting' | 'deploying' | 'live' | 'unknown';
-export interface SiteLive { project: string; env: string; state: LiveState; pushedAt: string | null; deployedAt: string | null; note: string }
+export interface SiteLive { project: string; env: string; state: LiveState; pushedAt: string | null; deployedAt: string | null; note: string; seconds?: number }
+export interface GuestLive { mode: 'instant' | 'secrets'; ready: boolean; sites: SiteLive[] }
 
 export const sendEnd = () => sendPin<SiteState>('/api/site-pin/guest-end');
 
@@ -82,14 +83,16 @@ export const countdown = (iso: string | null | undefined, now: number): string =
 
 /** What each site says about the guest code: measured from Cloudflare deployments, refreshed while a push is waiting. */
 export function useGuestLive(active: boolean) {
-  const [sites, setSites] = useState<SiteLive[]>([]);
+  const [r, setR] = useState<GuestLive>({ mode: 'secrets', ready: false, sites: [] });
   const [err, setErr] = useState('');
-  const load = useCallback(() => get<{ sites: SiteLive[] }>('/api/site-pin/status').then((r) => { setSites(r.sites); setErr(''); }).catch((e) => setErr(String(e.message ?? e))), []);
+  const load = useCallback(() => get<GuestLive>('/api/site-pin/status').then((x) => { setR(x); setErr(''); }).catch((e) => setErr(String(e.message ?? e))), []);
+  // Instant mode answers in seconds, so ask every 3 s until every site shows the new state; otherwise a slow check.
+  const pending = r.mode === 'instant' && r.sites.some((s) => s.state !== 'live' && s.state !== 'failed');
   useEffect(() => {
     if (!active) return;
     void load();
-    const t = window.setInterval(() => { if (!document.hidden) void load(); }, 20_000);
+    const t = window.setInterval(() => { if (!document.hidden) void load(); }, pending ? 3_000 : 20_000);
     return () => clearInterval(t);
-  }, [active, load]);
-  return { sites, err, reload: load };
+  }, [active, load, pending]);
+  return { sites: r.sites, mode: r.mode, ready: r.ready, err, reload: load };
 }
