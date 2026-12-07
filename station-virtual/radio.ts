@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // A songs-only radio station: no page and no browser. Only your own cleared songs (the station feed's on-air list,
 // after the rights gate in modules/broadcast/rights.ts), in rotation, each at its playback gain (about -14 LUFS), go
-// through one long-running encoder as HLS (AAC 128 kb/s, 6 s segments) into data/broadcast/radio/<station>/.
+// through one long-running encoder as HLS (AAC 128 kb/s, 6 s fMP4 segments, index.m3u8) into data/broadcast/radio/<station>/.
 //
 //   bun station-virtual/radio.ts void-token                     test: local HLS only, until Ctrl-C
 //   bun station-virtual/radio.ts void-token --seconds 600        test for ten minutes
@@ -66,7 +66,7 @@ const enc = new FfmpegSink(station, `radio ${station}`, ffmpeg, hlsPcmArgs({ dir
   exit: (why) => { if (!stopping) { say(`${why}: stopping (the login item brings it back)`); void quit(3); } },
 });
 const up = live ? new RadioUploader(cfg, dir, station, { log: say }).start() : null;
-say(`${live ? 'LIVE' : 'test'}: HLS (AAC 128k, 6 s) in data/broadcast/radio/${station}/${live ? ' · uploading to R2' : ' · no upload'}`);
+say(`${live ? 'LIVE' : 'test'}: HLS (AAC 128k, 6 s fMP4, index.m3u8) in data/broadcast/radio/${station}/${live ? ' · uploading to R2' : ' · no upload'}`);
 
 const status = join(DATA, `radio-${station}.json`);
 let now: { title: string; started: number; seconds: number } | null = null, played = 0;

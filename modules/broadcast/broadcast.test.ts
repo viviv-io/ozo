@@ -46,8 +46,9 @@ test('radio: audio only, AAC, 6 s HLS segments in the folder', () => {
   const s = hlsArgs({ input: 'webm', dir: '/r' }).join(' ');
   expect(s).toContain('-map 0:a:0 -vn');
   expect(s).toContain('-hls_time 6');
-  expect(s).toContain('/r/seg-%06d.ts');
-  expect(s.endsWith('/r/live.m3u8')).toBe(true);
+  expect(s).toContain('-hls_segment_type fmp4 -hls_fmp4_init_filename init.mp4');
+  expect(s).toContain('/r/seg-%06d.m4s');
+  expect(s.endsWith('/r/index.m3u8')).toBe(true);
 });
 test('the key is redacted everywhere it could show', () => {
   const url = rtmpUrl('rtmp://a.rtmp.youtube.com/live2/', KEY);
