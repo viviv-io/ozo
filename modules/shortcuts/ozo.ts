@@ -23,6 +23,9 @@ export interface OzoActions {
   /** The global transport (modules/transport): the key toggles Stop all / Start, a quick second press is Panic. */
   pressTransport?(): void;
   panicTransport?(): void;
+  stopTransport?(): void;
+  muteTransport?(): void;
+  locateSound?(): void;
 }
 
 /** Which scopes are live on a route: global, the page, plus engine or tracker where those keys apply. */
@@ -54,7 +57,10 @@ export function ozoCommands(a: OzoActions): CommandDef[] {
     // Run by the registry.
     { id: 'hud.toggle', label: 'Performance HUD', description: 'Show or hide the mini performance overlay: audio load, dropouts, frame rate, memory, voices, loudness', scope: 'global', group: 'View', keys: HUD_KEYS, keywords: ['cpu', 'performance', 'fps', 'xruns', 'dropouts', 'meter', 'stats', 'overlay'], run: a.toggleHud },
     { id: 'hud.collapse', label: 'Performance HUD: strip or panel', description: 'Fold the HUD to one line, or open it again', scope: 'global', group: 'View', keywords: ['hud', 'compact'], run: a.collapseHud },
-    ...(a.pressTransport ? [{ id: 'transport.toggle', label: 'Stop all / Start', description: 'Fade out and pause every sound in ozo and remember what was playing; press again to start exactly that. Twice quickly is Panic. Local only: the Nova stream output is separate', scope: 'global' as Scope, group: 'Audio', keys: TRANSPORT_KEYS, keywords: ['stop', 'start', 'play', 'pause', 'mute', 'silence', 'master', 'everything', 'all', 'transport', 'resume'], run: a.pressTransport }] : []),
+    ...(a.pressTransport ? [{ id: 'transport.toggle', label: 'Pause all / Play', description: 'Fade out and pause every sound in ozo, each holding its place; press again to play exactly that. Twice quickly is Panic. Local only: the Nova stream output is separate', scope: 'global' as Scope, group: 'Audio', keys: TRANSPORT_KEYS, keywords: ['stop', 'start', 'play', 'pause', 'mute', 'silence', 'master', 'everything', 'all', 'transport', 'resume'], run: a.pressTransport }] : []),
+    ...(a.stopTransport ? [{ id: 'transport.stop', label: 'Stop all', description: 'End every sound in ozo and reset it to the start (the radio turns off); nothing is remembered', scope: 'global' as Scope, group: 'Audio', keywords: ['stop', 'end', 'reset', 'silence', 'everything', 'all', 'transport'], run: a.stopTransport }] : []),
+    ...(a.muteTransport ? [{ id: 'transport.mute', label: 'Mute or unmute everything', description: 'The master mute: silences every sound without pausing it', scope: 'global' as Scope, group: 'Audio', keywords: ['mute', 'unmute', 'master', 'volume', 'silence', 'quiet'], run: a.muteTransport }] : []),
+    ...(a.locateSound ? [{ id: 'transport.locate', label: 'Locate sound', description: 'What is making that noise? Lists everything sounding with its kind, where it lives and a live level; go to it, solo, mute or stop it', scope: 'global' as Scope, group: 'Audio', keywords: ['locate', 'find', 'noise', 'what is playing', 'source', 'solo', 'who', 'where'], run: a.locateSound }] : []),
     ...(a.panicTransport ? [{ id: 'transport.panic', label: 'Panic: hard stop', description: 'Cut every sound at once, release every voice, stop the radio; nothing is remembered', scope: 'global' as Scope, group: 'Audio', keywords: ['panic', 'all notes off', 'kill', 'stuck', 'hung', 'silence', 'reset voices', 'stop everything'], run: a.panicTransport }] : []),
     ...(a.toggleDocks ? [{ id: 'dock.all', label: 'Hide or show all pops', description: 'Hide or show every pop at once (capture, lopol, shaders, punup…); where they sit is kept', scope: 'global' as Scope, group: 'View', keys: DOCK_KEYS, keywords: ['pops', 'panels', 'dock', 'hide', 'show', 'floating', 'tools'], run: a.toggleDocks }] : []),
     ...(a.cleanView ? [{ id: 'dock.clean', label: 'Clean view', description: 'Hide every pop and the Pops button; press again to bring them back', scope: 'global' as Scope, group: 'View', keys: CLEAN_KEYS, keywords: ['clean', 'focus', 'hide', 'panels', 'zen'], run: a.cleanView }] : []),

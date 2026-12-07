@@ -273,7 +273,6 @@ select.inp.tier-select { width: auto; flex: none; }
 .brand-logo img { display: block; width: 100%; height: auto; }
 .brand-row:has(.brand-logo) .mode-badge { margin-left: 2px; }
 .brand-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; }
-.brand-chips .master-transport { flex-wrap: nowrap; }
 .brand-chips .master-transport.is-stopped .master-transport-meter, .brand-chips .master-transport.is-idle .master-transport-meter { display: none; }
 .shell-transport, .shell-transport .master-transport-main, .shell-transport .master-transport-panic { flex: none; }
 @media (pointer: fine) {
@@ -291,3 +290,8 @@ select.inp.tier-select { width: auto; flex: none; }
 html { touch-action: manipulation; }
 @media (hover: none) { .bc-hear, .holo-show { opacity: 1; } }
 @media (pointer: coarse) { .rail-item { min-height: 40px; } .tag button { min-width: 28px; min-height: 28px; justify-content: center; align-items: center; } }
+.transport-buffer { display: grid; gap: 4px; }
+.transport-buffer small { color: var(--ink-dim); }
+.brand-chips .shell-transport { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; row-gap: 4px; }
+.brand-chips .master-transport-meter { width: 20px; }
+.brand-chips .volume-pop-button { width: 28px; height: 28px; }

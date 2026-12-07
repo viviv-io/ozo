@@ -24,7 +24,21 @@ export interface ParamLike {
   linearRampToValueAtTime(v: number, t: number): unknown;
 }
 /** One AudioContext behind its gate: everything the context plays goes through `gate.gain` first. */
+export interface SoundMeta {
+  name: string;
+  /** "radio station", "engine", "pop", "scene", "node", "demo loop", "folof feed" or "audio". */
+  kind: string;
+  /** A page or pop it lives in, for people. */
+  where?: string;
+  /** What Go opens: a route (hash path) and/or a pop id. */
+  route?: string;
+  pop?: string;
+}
 export interface GatedContext {
+  /** Who made this context (the app's guess; the Locate list shows it). */
+  readonly meta?: SoundMeta;
+  /** The per-context volume stage (master volume, mute and solo land here, after the gate). */
+  readonly master?: { gain: ParamLike };
   /** The browser's own context object (to match a source's `owns`). */
   readonly raw: unknown;
   readonly state: string;
@@ -36,6 +50,9 @@ export interface GatedContext {
   resume(): Promise<void>;
 }
 export interface MediaLike {
+  currentTime?: number;
+  /** A name for the Locate list (the app reads it from the element). */
+  meta?: SoundMeta;
   paused: boolean;
   ended?: boolean;
   volume: number;
@@ -51,6 +68,10 @@ export interface TransportSource {
   resume(): Promise<void> | void;
   /** Hard stop: release every voice (the default is pause). */
   panic?(): Promise<void> | void;
+  /** End it and reset it to the start (the default is panic, then pause). */
+  end?(): Promise<void> | void;
+  /** What the Locate list shows for it. */
+  meta?(): SoundMeta;
   /** The browser context this source plays in, so it is not counted twice. */
   owns?(): unknown;
 }
@@ -66,6 +87,17 @@ export interface TransportSnapshot {
   names: string[];
   /** Master level 0..1 (RMS across contexts), 0 while stopped. */
   level: number;
+  /** Master volume 0..1 and whether the master is muted. */
+  volume: number;
+  muted: boolean;
+}
+/** One row of the Locate list. */
+export interface LocateRow extends SoundMeta {
+  id: string;
+  muted: boolean;
+  soloed: boolean;
+  /** Levels cannot be read (a media element not routed through a context). */
+  noMeter: boolean;
 }
 
 export const realEnv: TransportEnv = { now: () => Date.now(), wait: (ms) => new Promise((r) => setTimeout(r, ms)) };
@@ -83,13 +115,19 @@ export class Transport {
   private ours = false;
   private stoppedAt = 0;
   private held = { sources: new Set<string>(), ctxs: new Set<GatedContext>(), media: new Set<MediaLike>(), names: [] as string[] };
-  private snap: TransportSnapshot = { mode: 'idle', count: 0, names: [], level: 0 };
+  private snap: TransportSnapshot = { mode: 'idle', count: 0, names: [], level: 0, volume: 1, muted: false };
+  private volume = 1;
+  private mutedAll = false;
+  private mutedIds = new Set<string>();
+  private soloId: string | null = null;
+  private ids = new Map<object, string>();
+  private seq = 0;
   private mediaVolume = new Map<MediaLike, number>();
 
   constructor(private env: TransportEnv = realEnv) {}
 
   // ---------- registration ----------
-  addContext(c: GatedContext): () => void { this.ctxs.add(c); this.refresh(); return () => { this.ctxs.delete(c); this.lastActive.delete(c); this.refresh(); }; }
+  addContext(c: GatedContext): () => void { this.ctxs.add(c); this.seedMaster(c); this.refresh(); return () => { this.ctxs.delete(c); this.lastActive.delete(c); this.refresh(); }; }
   addMedia(m: MediaLike): () => void { this.media.add(m); return () => { this.media.delete(m); }; }
   /** A media element that plays through an AudioContext (counted with that context, not on its own). */
   routedMedia(m: object): void { this.viaCtx.add(m); }
@@ -130,9 +168,9 @@ export class Transport {
     }
     const mode: TransportMode = this.stopped ? 'stopped' : names.length ? 'playing' : 'idle';
     const shown = this.stopped ? this.held.names : names;
-    const next: TransportSnapshot = { mode, count: shown.length, names: shown, level: this.stopped ? 0 : Math.min(1, Math.sqrt(power)) };
+    const next: TransportSnapshot = { mode, count: shown.length, names: shown, level: this.stopped ? 0 : Math.min(1, Math.sqrt(power)), volume: this.volume, muted: this.mutedAll };
     const a = this.snap;
-    const same = a.mode === next.mode && a.count === next.count && a.names.join() === next.names.join() && Math.abs(a.level - next.level) < 0.002;
+    const same = a.volume === next.volume && a.muted === next.muted && a.mode === next.mode && a.count === next.count && a.names.join() === next.names.join() && Math.abs(a.level - next.level) < 0.002;
     if (!same) { this.snap = next; this.emit(); }
     return this.snap;
   }
@@ -206,6 +244,128 @@ export class Transport {
     this.stopped = false;
     this.held = { sources: new Set(), ctxs: new Set(), media: new Set(), names: [] };
     this.riseAll();
+    this.refresh();
+  }
+
+  // ---------- volume, mute, solo ----------
+  private idOf(o: object, prefix: string): string {
+    let id = this.ids.get(o);
+    if (!id) { id = `${prefix}:${++this.seq}`; this.ids.set(o, id); }
+    return id;
+  }
+  /** The level a context's master stage should sit at: master volume, master mute, this one's mute and any solo. */
+  private target(c: GatedContext): number {
+    if (this.mutedAll) return 0;
+    const id = this.idOf(c, 'ctx');
+    const part = this.soloId !== null ? (this.soloId === id ? 1 : 0) : this.mutedIds.has(id) ? 0 : 1;
+    return this.volume * part;
+  }
+  /** Ramp every context's master stage to where it should be (20 ms: no click). */
+  applyLevels(): void {
+    for (const c of this.ctxs) this.rampMaster(c);
+    this.refresh();
+  }
+  rampMaster(c: GatedContext): void {
+    const g = c.master?.gain; if (!g) return;
+    const t = c.currentTime;
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(this.target(c), t + 0.02);
+  }
+  /** A context just registered: put its master stage where the volume says (no ramp, it is not playing yet). */
+  private seedMaster(c: GatedContext): void { if (c.master) c.master.gain.value = this.target(c); }
+  setVolume(v: number): void { this.volume = Math.max(0, Math.min(1, v)); this.applyLevels(); }
+  setMuted(m: boolean): void { this.mutedAll = m; this.applyLevels(); }
+
+  // ---------- the Locate list ----------
+  /** Everything making sound now (or held while paused), as rows. */
+  locate(): LocateRow[] {
+    const rows: LocateRow[] = [];
+    const owned = this.ownedRaw();
+    const live = (c: GatedContext) => (this.stopped ? this.held.ctxs.has(c) : c.state === 'running' && this.isActive(c));
+    for (const src of this.sources.values()) {
+      const on = this.stopped ? this.held.sources.has(src.id) : src.playing();
+      if (!on) continue;
+      const m = src.meta?.() ?? { name: src.label, kind: 'source' };
+      const raw = src.owns?.();
+      const ctx = raw ? [...this.ctxs].find((c) => c.raw === raw) : undefined;
+      const cid = ctx ? this.idOf(ctx, 'ctx') : null;
+      rows.push({ ...m, id: `src:${src.id}`, muted: !!cid && this.mutedIds.has(cid), soloed: !!cid && this.soloId === cid, noMeter: !ctx });
+    }
+    for (const c of this.ctxs) {
+      if (owned.has(c.raw) || !live(c)) continue;
+      const id = this.idOf(c, 'ctx');
+      rows.push({ ...(c.meta ?? { name: 'Audio', kind: 'audio' }), id, muted: this.mutedIds.has(id), soloed: this.soloId === id, noMeter: false });
+    }
+    for (const m of this.media) {
+      if (this.viaCtx.has(m) || m.paused || m.ended) continue;
+      rows.push({ ...(m.meta ?? { name: 'Media', kind: 'audio' }), id: this.idOf(m, 'media'), muted: false, soloed: false, noMeter: true });
+    }
+    return rows;
+  }
+  /** The live level of a row (RMS, 0..1). */
+  levelOf(id: string): number {
+    const c = this.ctxFor(id);
+    return c && c.state === 'running' ? c.level() : 0;
+  }
+  private ctxFor(id: string): GatedContext | undefined {
+    if (id.startsWith('src:')) { const raw = this.sources.get(id.slice(4))?.owns?.(); return raw ? [...this.ctxs].find((c) => c.raw === raw) : undefined; }
+    return [...this.ctxs].find((c) => this.ids.get(c) === id);
+  }
+  meta(id: string): SoundMeta | null {
+    if (id.startsWith('src:')) { const s = this.sources.get(id.slice(4)); return s ? s.meta?.() ?? { name: s.label, kind: 'source' } : null; }
+    const c = this.ctxFor(id); if (c) return c.meta ?? null;
+    const m = [...this.media].find((x) => this.ids.get(x) === id); return m?.meta ?? null;
+  }
+  muteRow(id: string): void {
+    const c = this.ctxFor(id); if (!c) return;
+    const cid = this.idOf(c, 'ctx');
+    if (this.mutedIds.has(cid)) this.mutedIds.delete(cid); else this.mutedIds.add(cid);
+    this.applyLevels();
+  }
+  soloRow(id: string): void {
+    const c = this.ctxFor(id); if (!c) return;
+    const cid = this.idOf(c, 'ctx');
+    this.soloId = this.soloId === cid ? null : cid;
+    this.applyLevels();
+  }
+  /** Stop one row on its own: a source ends, a context is suspended after a short fade, a media element is paused. */
+  async stopRow(id: string): Promise<void> {
+    if (id.startsWith('src:')) { const s = this.sources.get(id.slice(4)); if (s) await (s.end ?? s.panic ?? s.pause).call(s); this.refresh(); return; }
+    const c = this.ctxFor(id);
+    if (c) {
+      const g = c.gate.gain, t = c.currentTime;
+      g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + FADE_S);
+      await this.env.wait(FADE_S * 1000 + 15);
+      try { await c.suspend(); } catch { /* closed */ }
+      g.cancelScheduledValues(c.currentTime); g.setValueAtTime(1, c.currentTime);
+      this.lastActive.delete(c);
+      this.refresh(); return;
+    }
+    const m = [...this.media].find((x) => this.ids.get(x) === id);
+    if (m) { m.pause(); if (m.currentTime !== undefined) m.currentTime = 0; }
+    this.refresh();
+  }
+
+  // ---------- Stop: end and reset ----------
+  /** Fade out, end every source and reset it to the start, release voices, suspend. Nothing is remembered; the gates come
+   *  back up (silent: the contexts are asleep), so the next thing anyone plays just plays. */
+  async endAll(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      if (this.stopped) this.stopped = false;
+      this.refresh();
+      this.held = { sources: new Set(), ctxs: new Set(), media: new Set([...this.media].filter((m) => !m.paused && !m.ended)), names: [] };
+      this.fadeOut();
+      await this.env.wait(FADE_S * 1000 + 15);
+      for (const fn of this.panics.values()) { try { fn(); } catch { /* keep going */ } }
+      for (const s of this.sources.values()) { try { await (s.end ?? s.panic ?? s.pause).call(s); } catch { /* keep going */ } }
+      for (const m of this.held.media) { m.pause(); if (m.currentTime !== undefined) m.currentTime = 0; }
+      this.pauseMedia(this.held.media);
+      for (const c of this.ctxs) if (c.state === 'running') { try { await c.suspend(); } catch { /* closed */ } }
+      this.held = { sources: new Set(), ctxs: new Set(), media: new Set(), names: [] };
+      this.lastActive.clear();
+      this.riseAll();
+    } finally { this.busy = false; }
     this.refresh();
   }
 

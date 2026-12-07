@@ -3,9 +3,19 @@
 The control sits in the shell corner beside the "Full" chip (rail, under the logo) and in the Command center's header. It is
 maia-ui's `TransportButton` on one `Transport` (`core.ts`, portable and tested with fakes).
 
-- **Stop all** (press, or ⌘.): every AudioContext's gate fades to silence over 60 ms (no click), then the radio pauses,
+- **Pause all / Play** (the pill, or ⌘.): every AudioContext's gate fades to silence over 60 ms (no click), then the radio pauses,
   media elements pause and every running context suspends. What was playing is remembered (sources, contexts, media).
-- **Start**: the remembered things resume, then the gates fade up over 30 ms. Anything that was already paused stays paused.
+- **Play**: the remembered things resume, then the gates fade up over 30 ms. Anything that was already paused stays paused.
+- **Stop** (the square beside the pill, or ⌘K "Stop all"): fade out, then end every source and reset it to the start (the
+  radio turns off, media rewinds to 0), release voices, suspend. Nothing is remembered; the gates come back up.
+- **Master volume and Mute** (the speaker button): a gain after the gate on every context (`master`), ramped over 20 ms, remembered
+  between visits (`ozo.transport.v1`). New contexts start at the current level.
+- **Locate sound** (the search glass with the count, or ⌘K "Locate sound"): a list of everything sounding. Each row: name, kind
+  (radio station, engine, pop, scene, node, demo loop, folof feed, or audio), where it lives, a live level, and Go (opens its
+  pop or page), Solo, Mute, Stop (that one only). Kind and place are guessed from the module path in the stack that made the
+  context and the page it was made on (`describeFrom`); named sources like the radio say it themselves.
+- **Radio buffer** (in the Locate panel): Low latency / Balanced / Safe, remembered. Balanced adapts the scheduler's lookahead to a
+  busy page (`modules/ozo-fm/headroom.ts`); the panel shows the buffer, the steps taken and the late timers. Jam keys never use it.
 - **Panic** (hold the pill, the Panic button that shows while stopped, or ⌘. twice quickly): gates cut at once, every
   `onPanic` hook runs (Instruments engines' `allOff`, the jam keyboard's notes), the radio stops, everything pauses, nothing is
   remembered. Starting a sound afterwards (any play button) leaves the stopped state by itself (`adopt`).

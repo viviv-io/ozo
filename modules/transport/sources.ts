@@ -16,6 +16,8 @@ export function registerTransportSources(): void {
     pause: () => radio.pause(),
     resume: () => radio.play(),
     panic: () => radio.stop(),
+    end: () => radio.stop(),
+    meta: () => { const st = radio.get(); const l = radio.stations().find((x) => x.id === st.station)?.label ?? 'ozo fm'; return { name: l, kind: 'radio station', where: 'Radio pop', pop: 'radio' }; },
     owns: () => radio.context(),
   });
   // Panic releases held voices: every Instruments engine, and the jam keyboard's notes.
