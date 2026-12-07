@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+process.env.OZO_GATE_DB = '';   // these tests are about the secrets path; instant mode has its own file
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -310,4 +311,22 @@ test('endGuest: GUEST_EXPIRES moves to a minute ago on every project, the Keycha
   expect(f.keychain.has(GUEST_SERVICE)).toBe(false);
   for (const p of PROJECTS) for (const e of ENVS) expect(pushedBy.get(`GUEST_EXPIRES/${p}/${e}`)).toBe('2026-12-07T11:59:00.000Z');
   expect(readFileSync(path, 'utf8')).not.toContain('5150');
+});
+
+test('routes: instant status asks each site for its fingerprint, records the time to live once, and names a failed write', async () => {
+  const { guest: realGuest } = await import('./index');
+  void realGuest;
+  const ins = { fp: 'abc123', at: '2026-12-07T12:00:00.000Z', liveAt: {} as Record<string, string> };
+  const base = { hasPin: true, length: 4, service: 's', projects: PROJECTS, guest: { has: true, expires: null } };
+  const mk = (state: object) => makeRoutes({ ...fullApi, overview: async () => ({ ...base, state }) as never },
+    async () => null,
+    async (want) => PROJECTS.flatMap((project) => ['production', 'preview'].map((env) => ({ project, env, host: 'h', seen: project === 'ozo-fm' ? want : null, ok: project === 'ozo-fm', ...(project === 'ozo-fm' ? {} : { note: 'asked; not showing the new code yet' }) }))),
+    (keys) => { for (const k of keys) ins.liveAt[k] = '2026-12-07T12:00:04.000Z'; return { at: null, action: null, pushes: [], instant: ins } as never; });
+  const r = await mk({ at: ins.at, action: 'guest', pushes: [], instant: ins })(ctx('/api/site-pin/status'));
+  const j = await r!.json() as { mode: string; sites: { project: string; env: string; state: string; seconds?: number }[] };
+  expect(j.mode).toBe('instant');
+  expect(j.sites.find((s) => s.project === 'ozo-fm' && s.env === 'production')).toMatchObject({ state: 'live', seconds: 4 });
+  expect(j.sites.find((s) => s.project === 'ozo-site')!.state).toBe('waiting');
+  const f = await (await mk({ at: ins.at, action: 'guest', pushes: [{ project: 'all', env: 'all', ok: false, at: ins.at, secret: 'GATE_DB', note: 'no such database ozo-gate' }] })(ctx('/api/site-pin/status')))!.json() as { sites: { state: string; note: string }[] };
+  expect(f.sites.every((s) => s.state === 'failed' && s.note.includes('no such database'))).toBe(true);
 });

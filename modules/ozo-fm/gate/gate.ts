@@ -10,6 +10,8 @@
 //     draws a new salt, so the key changes and every session ends: resetting the PIN logs everyone out.
 //   Guest code: GUEST_PIN_HASH (same format) works only before GUEST_EXPIRES; its session cookies ("<expiry>.g.<sig>")
 //     end at that time too, and stop working if GUEST_EXPIRES is moved earlier or removed. The main PIN is unaffected.
+//     With a GATE_DB (D1) binding the same two values come from one row read at request time, so Set and End Now are live at
+//     once with no deploy (see GateDb below); GET /__gate/guest-probe answers a public fingerprint of that state, never the code.
 //   Attempts: each one waits at least a second, longer after each miss. MAX_FAILS misses pause the address for LOCK_MS,
 //     and each pause after that is twice as long (up to a day). Counted per IP in the edge cache (best effort, per data
 //     centre) and in a signed cookie, whichever is higher. The PIN is compared as a PBKDF2 digest, byte by byte with
@@ -20,7 +22,12 @@
 /** PIN_HASH: the secret. GATE_TITLE: the name on the PIN page (a plain var in wrangler.toml), "ozo" when unset. */
 /** GUEST_PIN_HASH and GUEST_EXPIRES (an ISO time): a temporary guest code, accepted only until then; its cookies end
  *  then too. Either missing or malformed: no guest code. */
-export interface Env extends OwnerEnv { PIN_HASH?: string; GATE_TITLE?: string; GUEST_PIN_HASH?: string; GUEST_EXPIRES?: string }
+export interface Env extends OwnerEnv { PIN_HASH?: string; GATE_TITLE?: string; GUEST_PIN_HASH?: string; GUEST_EXPIRES?: string; GATE_DB?: GateDb }
+/** The slice of a D1 binding the gate uses. GATE_DB (one database, "ozo-gate", bound in every gated site) holds the guest code's
+ *  hash and end time in one row, read on each request that needs it, so a change (and End Now) takes effect at once with no
+ *  deploy. Hashes only. A row there wins over the GUEST_* secrets (an ended code stays ended); with no binding, no row, or a
+ *  database error the secrets are used, so the gate never depends on D1 being up. */
+export interface GateDb { prepare(sql: string): { first<T = unknown>(): Promise<T | null> } }
 import { ownerRoutes, type OwnerEnv } from './owner';
 
 export interface Lock { fails: number; until: number; locks: number }
@@ -80,12 +87,30 @@ export async function sessionValue(secret: string, host: string, expiry: number,
 }
 const KIND_MSG: Record<string, string> = { '': 'ok', g: 'guest', o: 'owner' };
 
+export interface Guest { hash?: string; expires?: string }
 /** The guest window's end (ms), or 0 when there is no usable guest code. */
-export const guestUntil = (env: Env) => {
-  if (!parseHash(env.GUEST_PIN_HASH)) return 0;
-  const t = Date.parse((env.GUEST_EXPIRES ?? '').trim());
+export const guestUntil = (g: Guest) => {
+  if (!parseHash(g.hash)) return 0;
+  const t = Date.parse((g.expires ?? '').trim());
   return Number.isFinite(t) ? t : 0;
 };
+/** The guest code as the gate sees it now: the D1 row when there is one, else the secrets. */
+export async function guestOf(env: Env): Promise<Guest> {
+  if (env.GATE_DB) {
+    try {
+      const r = await env.GATE_DB.prepare('SELECT hash, expires FROM guest WHERE id = 1').first<{ hash: string | null; expires: string | null }>();
+      if (r) return { hash: r.hash ?? undefined, expires: r.expires ?? undefined };
+    } catch { /* fall back to the secrets */ }
+  }
+  return { hash: env.GUEST_PIN_HASH, expires: env.GUEST_EXPIRES };
+}
+/** A public fingerprint of the guest state ("none" when there is no usable code): it lets the owner's Mac see that a site has the
+ *  new state without any code being sent. A one-way digest of the hash and end time; it does not reveal the hash. */
+export async function guestProbe(g: Guest): Promise<string> {
+  if (!parseHash(g.hash)) return 'none';
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`probe|${g.hash!.trim()}|${(g.expires ?? '').trim()}`)));
+  return Array.from(d.slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 /** The session a cookie holds: '' none, 'ok' the PIN, 'g' a guest, 'o' the owner. */
 async function validSession(key: CryptoKey, host: string, v: string | undefined, now: number, guestEnd: number): Promise<'' | 'ok' | 'g' | 'o'> {
@@ -201,7 +226,11 @@ export async function gate(req: Request, env: Env, next: () => Promise<Response>
   if (!parsed) return page('This site is locked for now.', 503, false, [], null, title);
   const key = await hmacKey(env.PIN_HASH!.trim());
   const jar = cookies(req);
-  const guestEnd = guestUntil(env);
+  // The guest state is read only when something needs it: a guest cookie, a PIN attempt, or the probe.
+  const needGuest = req.method !== 'GET' || /\.g\./.test(jar[COOKIE] ?? '') || url.pathname === '/__gate/guest-probe';
+  const guestNow = needGuest ? await guestOf(env) : {};
+  const guestEnd = guestUntil(guestNow);
+  if (url.pathname === '/__gate/guest-probe' && req.method === 'GET') return new Response(JSON.stringify({ v: await guestProbe(guestNow) }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
   const session = await validSession(key, url.host, jar[COOKIE], now, guestEnd);
   const store = o.store ?? edgeStore(url.origin);
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -258,7 +287,7 @@ export async function gate(req: Request, env: Env, next: () => Promise<Response>
     const pin = await readPin(req);
     const ok = safeEqual(await derive(pin ?? '', parsed.salt, parsed.iter), parsed.hash) && pin !== null;
     // The guest code, only while its window is open (so after it closes it is just a wrong PIN).
-    const g = guestEnd > now ? parseHash(env.GUEST_PIN_HASH) : null;
+    const g = guestEnd > now ? parseHash(guestNow.hash) : null;
     guest = !ok && !!g && safeEqual(await derive(pin ?? '', g.salt, g.iter), g.hash) && pin !== null;
     return ok || guest;
   });
