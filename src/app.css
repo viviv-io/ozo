@@ -58,6 +58,9 @@ body { font-size: var(--text-md); }
 /* the page keeps room for the pops (maia-ui DockDeck sets --dock-reserve / --dock-reserve-right live from the docked
    zones, and the pops side panel sets --side-reserve): the end of every page scrolls clear of them */
 .main { padding: var(--space-6) calc(var(--space-7) + max(var(--dock-reserve-right, 0px), var(--side-reserve, 0px))) max(96px, calc(var(--dock-reserve, 0px) + var(--space-4, 16px))); }
+/* On a tablet or a narrow window the pops and the side panel float OVER the page: nothing is shoved aside or resized while
+   you play, and opening or closing a pop never makes the page jump (the page scrolls clear of them at its end). */
+@media (max-width: 1400px), (pointer: coarse) { .main { padding-right: var(--space-7); } }
 /* the scrolling regions are maia-ui ScrollAreas (drawn scrollbar, no native one) */
 .main-scroll { height: 100vh; min-width: 0; }
 .main-scroll > .scroll-view { height: 100%; }
