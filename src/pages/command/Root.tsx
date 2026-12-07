@@ -30,6 +30,8 @@ const Sites = __OZO_DEV__ ? lazy(() => import('./sites/Sites')) : null;
 const Cloudflare = __OZO_DEV__ ? lazy(() => import('./cloudflare/Cloudflare')) : null;
 const CloudflareCard = __OZO_DEV__ ? lazy(() => import('./cloudflare/CloudflareCard')) : null;
 // #/command/baton, the agents' job queue (viviv-io/baton through gh) with two confirmed changes, and its card: dev build only.
+// #/command/browser, the Browser place: the docked pages and site previews in a rail, the Preview Bench beside it: dev build only.
+const Browser = __OZO_DEV__ ? lazy(() => import('./browser/Browser')) : null;
 const Baton = __OZO_DEV__ ? lazy(() => import('./baton/Baton')) : null;
 // #/command/feed, the Agent Feed: everything agents say in baton, as one running chat (read only): dev build only.
 const Feed = __OZO_DEV__ ? lazy(() => import('./feed/Feed')) : null;
@@ -60,6 +62,7 @@ export default function CommandRoot() {
   if (Sites && sub.startsWith('/sites')) return <Suspense fallback={null}><Sites /></Suspense>;
   if (Cloudflare && sub.startsWith('/cloudflare')) return <Suspense fallback={null}><Cloudflare /></Suspense>;
   if (Feed && sub.startsWith('/feed')) return <Suspense fallback={null}><Feed /></Suspense>;
+  if (Browser && sub.startsWith('/browser')) return <Suspense fallback={null}><Browser /></Suspense>;
   if (Baton && sub.startsWith('/baton')) return <Suspense fallback={null}><Baton /></Suspense>;
   if (BroadcastDash && sub.startsWith('/broadcast')) return <Suspense fallback={null}><BroadcastDash /></Suspense>;
   // The cards sit under the Command center's header (Command draws it), with room between them.

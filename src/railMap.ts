@@ -32,6 +32,7 @@ export const RAIL_MAP: readonly RailTab[] = [
     { id: 'models', title: 'Local Models', to: '', soon: 'The models on this Mac and what they are for' },
     { id: 'handoffs', title: 'Hand-offs', to: '/command/baton/handoffs', only: 'dev' },
   ] },
+  { id: 'browser', only: 'dev', title: 'Browser', to: '/command/browser', glyph: 'web' },
   { id: 'sites', only: 'dev', title: 'Sites', to: '/command/sites', glyph: 'holo', tabs: [
     { id: 'deploys', title: 'Deploys', to: '/command/sites', only: 'dev' },
     { id: 'cloudflare', title: 'Cloudflare', to: '/command/cloudflare', only: 'dev', tabs: [
