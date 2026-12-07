@@ -37,3 +37,19 @@
 }
 .si-site .si-facts { margin-top: var(--space-2); }
 .si-approve { margin-top: var(--space-1); } .si-approve .si-small { flex-basis: 100%; }
+
+/* Site Cards (design pass starfield-sites, C) */
+.si-gate { display: flex; flex-direction: column; gap: var(--space-2); }
+.si-gate-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border-radius: 16px; border: 1px solid color-mix(in srgb, #ffd59a 45%, transparent); background: color-mix(in srgb, #ffd59a 7%, transparent); }
+.si-gate-t { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; }
+.si-gate-go { margin-left: auto; font-size: 13px; }
+.si-attn { display: flex; flex-direction: column; gap: var(--space-2); }
+.si-attn h2 { margin: 0; font-size: 15px; display: flex; gap: var(--space-2); align-items: center; }
+.si-attn ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.si-attn li { display: flex; gap: var(--space-2); align-items: baseline; flex-wrap: wrap; }
+.si-acts { gap: 6px; }
+.si-btn { display: inline-flex; gap: 6px; align-items: center; }
+.si-prev { display: flex; flex-direction: column; gap: var(--space-2); }
+.si-paddr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; margin: 0; font-size: 12.5px; }
+.si-paddr dt { color: var(--ink-dim, #999); } .si-paddr dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.si-anchor { display: block; height: 0; }
