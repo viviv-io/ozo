@@ -16,7 +16,7 @@
 .tl-stage:focus-visible { box-shadow: 0 0 0 2px var(--viviv-ecto), 0 30px 80px -30px rgba(124, 243, 255, 0.3); }
 .tl-space { position: relative; height: clamp(460px, calc(100vh - 330px), 980px); cursor: grab; touch-action: none; user-select: none; background: #04050a; }
 .tl-space[data-hover] { cursor: pointer; }
-.tl-space:active { cursor: grabbing; }
+.tl-space:active { cursor: grabbing; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .tl-space-fallback { display: grid; place-items: center; cursor: default; }
 .tl-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .tl-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
