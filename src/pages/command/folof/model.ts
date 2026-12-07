@@ -16,23 +16,13 @@ export const MAX_LINE = 200;
 
 export interface PresetCard { id: string; name: string; line: string; loved: boolean; experimental: boolean; shell: boolean; family: 'voxel' | 'core' | 'sacred' | 'retro' }
 
-// The Chrome voxels family (ozo PR #15, branch claude/folof-voxel). Listed here until that lands; once modules/folof's
-// own PRESETS carry them, those win and these drop out (merged by id).
-const VOXEL: readonly Omit<PresetCard, 'family' | 'loved' | 'experimental'>[] = [
-  { id: 'voxel-chrome', name: 'Chrome voxels', line: 'Chrome blocks under a violet sky: columns pump with the spectrum, the grid pulses on the beat, vines grow with the level.', shell: false },
-  { id: 'voxel-shell', name: 'Hacker shell', line: 'A CRT terminal types commands over the city, and each one changes it. Now and then: sudo rave, then exit.', shell: true },
-  { id: 'voxel-ecto-bloom', name: 'Ecto bloom city', line: 'A taller ecto city seen lower down: vines race up with the level and flower on every note.', shell: false },
-  { id: 'voxel-overlay', name: 'Voxel overlay (see-through)', line: 'Only the blocks, vines and grid on a see-through ground, for laying over a camera or a game.', shell: false },
-];
-
 const familyOf = (id: string): PresetCard['family'] => (id.startsWith('voxel-') ? 'voxel' : id.startsWith('sacred-') ? 'sacred' : id.startsWith('retro-') ? 'retro' : 'core');
 const FAMILY_ORDER: PresetCard['family'][] = ['voxel', 'core', 'sacred', 'retro'];
 
 /** Every preset as a card: the voxel family first (what the shell drives), then core, sacred and retro. */
 export function presetCards(source: readonly { id: string; name: string; line: string; loved?: boolean; experimental?: boolean; director?: number }[] = PRESETS): PresetCard[] {
   const byId = new Map<string, PresetCard>();
-  for (const v of VOXEL) byId.set(v.id, { ...v, loved: false, experimental: false, family: 'voxel' });
-  for (const p of source) byId.set(p.id, { id: p.id, name: p.name, line: p.line, loved: !!p.loved, experimental: !!p.experimental, shell: p.director !== undefined || byId.get(p.id)?.shell === true, family: familyOf(p.id) });
+  for (const p of source) byId.set(p.id, { id: p.id, name: p.name, line: p.line, loved: !!p.loved, experimental: !!p.experimental, shell: p.director !== undefined, family: familyOf(p.id) });
   const all = [...byId.values()];
   return FAMILY_ORDER.flatMap((f) => all.filter((c) => c.family === f));
 }
@@ -68,8 +58,8 @@ export function serverBase(query: string): string {
 
 export type Reach = 'checking' | 'live' | 'missing' | 'down';
 
-/** Read the answer to GET /api/folof/recent. `missing`: ozo answers but has no folof route yet (PR #15 not merged, or
- *  the server not restarted since). `down`: nothing answered. */
+/** Read the answer to GET /api/folof/recent. `missing`: ozo answers but has no folof route yet (the server not restarted
+ *  since ozo #15). `down`: nothing answered. */
 export function classifyRecent(status: number | null, contentType: string | null, body: unknown): Reach {
   if (status === null) return 'down';
   if (status >= 500 && status !== 501) return 'down'; // the dev proxy answers 502/504 when ozo isn't running

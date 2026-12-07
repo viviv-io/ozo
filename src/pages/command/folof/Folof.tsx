@@ -2,7 +2,7 @@
 // shape, finish, sudo rave / exit, the shell), a command line in folof's shell language, and a live log of every line
 // sent on the channel (from here, a chat session, or the shell itself). It only talks to folof's control channel
 // (model.ts); a line changes only pictures that follow it (the stream overlay only with &control=1). No sound here.
-// Until the ozo server has the folof route (ozo PR #15, then a restart) the page says so and sends nothing.
+// Until the running ozo server has the folof route (ozo #15; it needs a restart on that build) the page says so and sends nothing.
 // `?server=http://127.0.0.1:<port>` points it at another ozo on this Mac (loopback only), such as a spare one.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, CommandLine, EmptyState, GlassCard, OutputLog, PillButton, TileGrid } from 'maia-ui';
@@ -30,7 +30,7 @@ export default function Folof() {
   const [busy, setBusy] = useState(false);
   const live = reach === 'live';
 
-  // Look for the route; while it isn't there, look again every 10 s (it appears after PR #15 lands and ozo restarts).
+  // Look for the route; while it isn't there, look again every 10 s (it appears once ozo restarts on a build with #15).
   const check = useCallback(async () => {
     const r = await probe(base);
     setReach(r.reach);
@@ -73,7 +73,7 @@ export default function Folof() {
       actions={<><Badge tone={b.tone} dot>{b.text}</Badge>{listening !== null && live && <Badge tone="neutral">{listening} following</Badge>}<PillButton onClick={() => void check()}>Check again</PillButton></>}>
       {reach === 'missing' && (
         <GlassCard variant="panel" className="ff-banner">
-          <p><b>No folof server.</b> ozo answers, but it has no <code>/api/folof</code> route yet. It comes with ozo PR #15 (Chrome voxels and the control channel) and shows up once that is merged and ozo restarts. This page checks again every 10 seconds and sends nothing until then.</p>
+          <p><b>No folof server.</b> ozo answers, but it has no <code>/api/folof</code> route yet. The control channel came with ozo #15 (Chrome voxels); it shows up once ozo restarts on a build that has it. This page checks again every 10 seconds and sends nothing until then.</p>
         </GlassCard>
       )}
       {reach === 'down' && (

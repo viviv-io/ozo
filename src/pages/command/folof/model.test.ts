@@ -23,11 +23,11 @@ describe('folof dashboard: presets', () => {
     expect(ids.slice(0, 4)).toEqual(['voxel-chrome', 'voxel-shell', 'voxel-ecto-bloom', 'voxel-overlay']);
     expect(cards.find((c) => c.id === 'voxel-shell')!.shell).toBe(true);
   });
-  test("folof's own entry wins over the built-in voxel list once it lands", () => {
-    const cards = presetCards([{ id: 'voxel-shell', name: 'Hacker shell v2', line: 'x', director: 7 }, { id: 'prism-breathe', name: 'Prism', line: 'y', loved: true }]);
-    expect(cards.filter((c) => c.id === 'voxel-shell')).toHaveLength(1);
-    expect(cards.find((c) => c.id === 'voxel-shell')!.name).toBe('Hacker shell v2');
-    expect(cards.find((c) => c.id === 'prism-breathe')).toMatchObject({ family: 'core', loved: true });
+  test('families in order, a preset with a director is a shell look', () => {
+    const cards = presetCards([{ id: 'retro-x', name: 'R', line: '' }, { id: 'prism-breathe', name: 'Prism', line: 'y', loved: true }, { id: 'voxel-shell', name: 'Hacker shell', line: 'x', director: 7 }, { id: 'voxel-shell', name: 'dup', line: '' }]);
+    expect(cards.map((c) => c.family)).toEqual(['voxel', 'core', 'retro']);
+    expect(cards[0]).toMatchObject({ id: 'voxel-shell', name: 'dup', shell: false });
+    expect(cards[1]).toMatchObject({ family: 'core', loved: true });
   });
 });
 
