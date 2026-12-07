@@ -84,7 +84,7 @@
 .kp-controls, .kp-mix, .kp-files { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .kp-seg { display: inline-flex; gap: 4px; align-items: center; font-size: 12.5px; margin-right: 8px; }
 .kp-seg > span { margin-right: 2px; }
-.kp-file { padding: 4px 10px; border-radius: 8px; border: 1px dashed var(--hairline); color: var(--ink); text-decoration: none; font-size: 12.5px; cursor: grab; }
+.kp-file { padding: 4px 10px; border-radius: 8px; border: 1px dashed var(--hairline); color: var(--ink); text-decoration: none; font-size: 12.5px; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .kp-file.all { border-style: solid; }
 .kp-file:hover { border-color: #c49bff; }
 @media (prefers-reduced-motion: reduce) { .kp-item, .kp-file { transition: none; } }
