@@ -9,7 +9,7 @@ folof (says "flow") is ozo's shader system: a noise library, a shader graph that
 | `glsl/noise.ts` | Noise chunks (hash, value, Perlin classic and improved, simplex 2D/3D/4D, Worley, fBm, ridged, domain warp, curl, loop), each with its credit; `noiseGlsl(ids)` pulls in dependencies once. |
 | `glsl/common.ts` | The quad vertex shader, shared uniforms, helpers (palettes, `kaleido`, `scanlines`, `specAt`, `waveAt`), and `fragmentFor()`. |
 | `nodes.ts`, `sacred.ts` | Node kinds: sources (noise, image, video, camera, screen, canvas, text), effects (displace, grade, kaleido, scan, blur, blend, feedback), looks (foil, iris, nebula, prism, stars, cells, smoke, ridges, waterfall, vapor), custom shader, output, starfield classic (the sky module from `src/command-station/sky/classic` as a live feed; its own clock, so not frame-exact offline); sacred 2D figures and raymarched 3D solids. |
-| `voxel.ts`, `caption.ts` | Chrome voxels (`voxel`): an isometric field of chrome blocks with vines, a beat-pulsed grid, note blooms, a drifting camera, a seed, four palettes, a see-through ground and three quality steps; and the caption layer (`caption` plus a text feed with font `caption`: title, big line, sub line, `{date}` and `{time}`, a progress bar). |
+| `voxel.ts`, `caption.ts` | Chrome voxel garden (`voxel`): an isometric field of chrome blocks with vines, a beat-pulsed grid, note blooms, a drifting camera, a seed, four palettes, a see-through ground and three quality steps; and the caption layer (`caption` plus a text feed with font `caption`: title, big line, sub line, `{date}` and `{time}`, a progress bar). |
 | `overlay.ts`, `folof-overlay.html` | The stream overlay: one preset full window on a see-through ground (`?preset=voxel-overlay&strength=0.7&words=…&opaque=1`), following the Live link's tempo and level. |
 | `pop.ts`, `FolofPop.tsx` | The folof look pop: any preset in a 3:4 window, with Look and Strength. |
 | `graph.ts` | The graph: nodes, edges, loop refusal with plain reasons, render order. |
@@ -24,7 +24,7 @@ folof (says "flow") is ozo's shader system: a noise library, a shader graph that
 
 ## Shaders, not engines
 
-An engine makes sound, or it is a whole instrument with its own page. A visual is a **shader**: a node in this graph, named in plain words (Foil smear, Chrome voxels). It gets a page background, the pop, the overlay, the renders and a Playground node from folof, so new visuals are built here (Parcel `shaders-vs-engines`).
+An engine makes sound, or it is a whole instrument with its own page. A visual is a **shader**: a node in this graph, named in plain words (Foil smear, Chrome voxel garden). It gets a page background, the pop, the overlay, the renders and a Playground node from folof, so new visuals are built here (Parcel `shaders-vs-engines`).
 
 ## The node contract
 
@@ -56,7 +56,7 @@ Shell presets (`voxel-shell`, "Hacker shell") carry a director (`director.ts`). 
 - **Meld, not cut:** `preset <id>` dissolves the old picture into the new one over 2.5 s (`setGraph(g, meld)` in the runner). A shell preset keeps the running shell's history. Two lines in one frame both land: a new morph keeps the targets of one still running, and list params (shape, palette, finish) snap instead of passing through the options in between.
 - **Reduce Motion:** a rave is held and the script stops typing. Typed lines still run.
 
-## Making a series shader (learned from Chrome voxels)
+## Making a series shader (learned from Chrome voxel garden)
 
 1. **One node, plain name.** It defines `vec4 node(vec2 uv, vec2 p)` and registers with `registerNodes()`. Shape, palette and finish are list params, so the shell can switch them by name.
 2. **Music in params, not code.** Give it a pump amount with a "by" list (spectrum, beat wave, kick) and a height. Use `max(p_pump, p_rave)` so one rave param can drive every reaction.
