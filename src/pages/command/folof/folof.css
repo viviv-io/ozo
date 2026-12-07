@@ -13,3 +13,11 @@
 .ff-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ff-id { font-family: var(--mono, ui-monospace, monospace); font-size: 12px; color: var(--ink-faint); overflow-wrap: anywhere; }
 .ff-line { color: var(--ink-dim); font-size: var(--text-sm, 13px); line-height: 1.35; }
+.ff-server { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.ff-server > :first-child { flex: 1 1 260px; min-width: 0; }
+.ff-drift { margin-bottom: var(--space-3, 12px); }
+.ff-drift[data-off] .ff-drift-grid { opacity: 0.55; }
+.ff-drift-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--space-3, 12px); }
+.ff-drift-col { display: flex; flex-direction: column; gap: var(--space-2, 8px); min-width: 0; }
+.ff-look { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
+.ff-look-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

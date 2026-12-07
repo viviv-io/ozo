@@ -49,11 +49,25 @@ export function lineProblem(line: string): string | null {
 }
 
 const LOOPBACK = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
-/** Where the folof server is: the page's own origin (the dev server passes /api on to ozo) unless `server=` names
- *  another loopback origin, such as a spare ozo running the folof branch. Anything else is ignored. */
-export function serverBase(query: string): string {
-  const s = new URLSearchParams(query).get('server')?.replace(/\/+$/, '') ?? '';
-  return LOOPBACK.test(s) ? s : '';
+/** The ozo server the page talks to unless set otherwise (the open-source ozo may run elsewhere for the stream). */
+export const DEFAULT_SERVER = 'http://127.0.0.1:47137';
+/** Where the chosen server is kept, per machine. */
+export const SERVER_KEY = 'ozo:folof:server:v1';
+
+/** A server address as the page uses it: a loopback origin without a trailing slash, '' for this page's own origin
+ *  (the dev server passes /api on to its ozo), or null when it isn't on this machine. */
+export function cleanServer(raw: string): string | null {
+  const s = raw.trim().replace(/\/+$/, '');
+  if (!s) return '';
+  return LOOPBACK.test(s) ? s : null;
+}
+
+/** Where the folof server is: `server=` in the address wins (loopback only), then the saved setting, then the default. */
+export function serverBase(query: string, saved: string | null = null): string {
+  const q = cleanServer(new URLSearchParams(query).get('server') ?? '');
+  if (q) return q;
+  const s = saved === null ? null : cleanServer(saved);
+  return s ?? DEFAULT_SERVER;
 }
 
 export type Reach = 'checking' | 'live' | 'missing' | 'down';
@@ -116,13 +130,59 @@ export async function sendLine(base: string, line: string, fetchImpl: typeof fet
   } catch (e) { return { ok: false, error: (e as Error).message || 'Could not reach the server.' }; }
 }
 
-/** GET /api/folof/recent and classify it. */
+/** GET /api/folof/recent and classify it. A server without the folof route also has no CORS answer for this page, so
+ *  a refused request is tried once more as no-cors: if anything answers, ozo is there but folof isn't. */
 export async function probe(base: string, fetchImpl: typeof fetch = fetch): Promise<{ reach: Reach; lines: ControlLine[] }> {
+  const url = `${base}/api/folof/recent`;
   try {
-    const r = await fetchImpl(`${base}/api/folof/recent`, { headers: { accept: 'application/json' } });
+    const r = await fetchImpl(url, { headers: { accept: 'application/json' } });
     const ct = r.headers.get('content-type');
     const body = ct?.includes('json') ? await r.json().catch(() => null) : null;
     const reach = classifyRecent(r.status, ct, body);
     return { reach, lines: reach === 'live' ? asLines((body as { lines?: unknown }).lines) : [] };
-  } catch { return { reach: 'down', lines: [] }; }
+  } catch {
+    if (!base) return { reach: 'down', lines: [] };
+    try { await fetchImpl(url, { mode: 'no-cors' }); return { reach: 'missing', lines: [] }; } catch { return { reach: 'down', lines: [] }; }
+  }
+}
+
+// Drift (folof #17): the looks evolve on their own. Every control sends an ordinary shell line (commands.ts, drift.ts).
+export interface DriftLook { id: string; weight: number }
+export type DriftNumber = 'hold' | 'vary' | 'meld' | 'wander' | 'min';
+
+/** The sliders: drift's own ranges (drift.ts applyDrift), seconds kept to a useful span. */
+export const DRIFT_SLIDERS: readonly { key: DriftNumber; label: string; min: number; max: number; step: number; unit: string }[] = [
+  { key: 'hold', label: 'Hold', min: 5, max: 600, step: 5, unit: 's' },
+  { key: 'vary', label: 'Vary', min: 0, max: 1, step: 0.05, unit: '' },
+  { key: 'meld', label: 'Meld', min: 0, max: 30, step: 0.5, unit: 's' },
+  { key: 'wander', label: 'Wander', min: 0, max: 1, step: 0.05, unit: '' },
+  { key: 'min', label: 'Shortest hold', min: 0, max: 600, step: 5, unit: 's' },
+];
+export const DENSITY = { min: 0.05, max: 1, step: 0.01 } as const;
+
+const num = (v: number) => String(Number(v.toFixed(3)));
+const ID = /^[\w-]+$/;
+export const driftOn = (on: boolean) => `drift ${on ? 'on' : 'off'}`;
+export const driftFollow = (on: boolean) => `drift follow ${on ? 'on' : 'off'}`;
+export const driftNumber = (key: DriftNumber, v: number) => `drift ${key} ${num(v)}`;
+export const densityLine = (v: number) => `density ${num(Math.min(DENSITY.max, Math.max(DENSITY.min, v)))}`;
+/** One look's weight: 0 drops it from the set. */
+export function driftWeight(id: string, w: number): string | null {
+  if (!ID.test(id)) return null;
+  const n = Math.min(10, Math.max(0, w));
+  return n <= 0 ? `drift drop ${id}` : `drift add ${id} ${num(n)}`;
+}
+/** The whole set as one line (it replaces the set and turns drift on), or null when nothing has weight or it's too long. */
+export function driftSet(looks: readonly DriftLook[]): string | null {
+  const w = looks.filter((l) => l.weight > 0 && ID.test(l.id)).map((l) => `${l.id}=${num(Math.min(10, l.weight))}`);
+  if (!w.length) return null;
+  const line = `drift ${w.join(' ')}`;
+  return line.length <= MAX_LINE ? line : null;
+}
+/** Change one look's weight in the page's copy of the set (0 takes it out). */
+export function withWeight(looks: readonly DriftLook[], id: string, w: number): DriftLook[] {
+  const n = Math.min(10, Math.max(0, w));
+  const out = looks.filter((l) => l.id !== id || n > 0).map((l) => (l.id === id ? { ...l, weight: n } : l));
+  if (n > 0 && !looks.some((l) => l.id === id)) out.push({ id, weight: n });
+  return out;
 }

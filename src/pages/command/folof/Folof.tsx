@@ -3,13 +3,16 @@
 // sent on the channel (from here, a chat session, or the shell itself). It only talks to folof's control channel
 // (model.ts); a line changes only pictures that follow it (the stream overlay only with &control=1). No sound here.
 // Until the running ozo server has the folof route (ozo #15; it needs a restart on that build) the page says so and sends nothing.
-// `?server=http://127.0.0.1:<port>` points it at another ozo on this Mac (loopback only), such as a spare one.
+// The ozo server is a setting on the page (default 127.0.0.1:47137, loopback only, saved per machine); `?server=` in
+// the address overrides it for one visit. Drift (folof #17) has its own panel: on/off, the looks and their weights,
+// the timing sliders, follow the music, and the voxel density. Sliders send once they settle, never per pixel.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, CommandLine, EmptyState, GlassCard, OutputLog, PillButton, TileGrid } from 'maia-ui';
+import { Badge, CommandLine, EmptyState, GlassCard, OutputLog, PillButton, Select, Slider, Stepper, TextField, TileGrid, Toggle, type Option } from 'maia-ui';
+import { DEFAULT_DRIFT } from '../../../../modules/folof/drift';
 import { toast } from '../../../api';
 import { useRoute } from '../../../router';
 import { Page } from '../../../ui/bits';
-import { formatLine, lastPreset, mergeLog, parseEvent, presetCards, probe, QUICK, sendLine, serverBase, type ControlLine, type PresetCard, type Reach } from './model';
+import { cleanServer, DEFAULT_SERVER, DENSITY, densityLine, DRIFT_SLIDERS, driftFollow, driftNumber, driftOn, driftSet, driftWeight, formatLine, lastPreset, mergeLog, parseEvent, presetCards, probe, QUICK, sendLine, SERVER_KEY, serverBase, withWeight, type ControlLine, type DriftLook, type DriftNumber, type PresetCard, type Reach } from './model';
 import './folof.css';
 
 const REACH_BADGE: Record<Reach, { tone: 'live' | 'warn' | 'error' | 'neutral'; text: string }> = {
@@ -21,7 +24,17 @@ const REACH_BADGE: Record<Reach, { tone: 'live' | 'warn' | 'error' | 'neutral'; 
 
 export default function Folof() {
   const { qs } = useRoute();
-  const base = serverBase(qs.toString());
+  const [saved, setSaved] = useState<string | null>(() => { try { return localStorage.getItem(SERVER_KEY); } catch { return null; } });
+  const base = serverBase(qs.toString(), saved);
+  const overridden = !!cleanServer(qs.get('server') ?? '');
+  const [draft, setDraft] = useState(base);
+  useEffect(() => setDraft(base), [base]);
+  const applyServer = (raw: string) => {
+    const c = cleanServer(raw);
+    if (c === null) { toast('Only a server on this Mac: http://127.0.0.1:<port> or http://localhost:<port>.', 'error'); return; }
+    try { localStorage.setItem(SERVER_KEY, c); } catch { /* private mode */ }
+    setSaved(c); setLog([]); setListening(null); setReach('checking');
+  };
   const cards = useMemo(() => presetCards(), []);
   const [reach, setReach] = useState<Reach>('checking');
   const [log, setLog] = useState<ControlLine[]>([]);
@@ -69,7 +82,7 @@ export default function Folof() {
   const picked = lastPreset(log);
   const b = REACH_BADGE[reach];
   return (
-    <Page title="folof" line={<>Steer folof's shaders on the control channel{base ? <> · server <code>{base}</code></> : null}. A line changes every picture that follows the channel; the stream overlay follows only with <code>&amp;control=1</code>.</>}
+    <Page title="folof" line={<>Steer folof's shaders on the control channel{<> · server <code>{base || 'this page'}</code></>}. A line changes every picture that follows the channel; the stream overlay follows only with <code>&amp;control=1</code>.</>}
       actions={<><Badge tone={b.tone} dot>{b.text}</Badge>{listening !== null && live && <Badge tone="neutral">{listening} following</Badge>}<PillButton onClick={() => void check()}>Check again</PillButton></>}>
       {reach === 'missing' && (
         <GlassCard variant="panel" className="ff-banner">
@@ -104,6 +117,8 @@ export default function Folof() {
         </GlassCard>
       </div>
 
+      <DriftPanel cards={cards} live={live} send={send} />
+
       <GlassCard variant="panel" className="ff-panel">
         <h2>Presets</h2>
         <p className="ff-dim">Each card sends <code>preset &lt;id&gt;</code>; the picture melds into the new look over 2.5 s.</p>
@@ -119,6 +134,66 @@ export default function Folof() {
             )} />
         ) : <EmptyState title="No presets">folof's preset list is empty.</EmptyState>}
       </GlassCard>
+
+      <GlassCard variant="panel" className="ff-panel">
+        <h2>Server</h2>
+        <p className="ff-dim">The ozo that carries folof's control channel. Leave it empty to use this page's own server.{overridden ? ' The address bar (server=) overrides this for now.' : ''}</p>
+        <div className="ff-server">
+          <TextField label="ozo server" value={draft} placeholder={DEFAULT_SERVER} onChange={setDraft} />
+          <PillButton onClick={() => applyServer(draft)} disabled={cleanServer(draft) === base}>Use</PillButton>
+          <PillButton onClick={() => applyServer(DEFAULT_SERVER)} disabled={base === DEFAULT_SERVER}>Default</PillButton>
+        </div>
+      </GlassCard>
     </Page>
+  );
+}
+
+/** Drift: the looks evolve on their own. The page can't read a player's drift, so it shows what it last sent (starting
+ *  from folof's defaults); every change is one shell line. */
+function DriftPanel({ cards, live, send }: { cards: PresetCard[]; live: boolean; send: (line: string) => Promise<void> }) {
+  const [on, setOn] = useState(DEFAULT_DRIFT.on);
+  const [follow, setFollow] = useState(DEFAULT_DRIFT.follow);
+  const [looks, setLooks] = useState<DriftLook[]>(DEFAULT_DRIFT.looks);
+  const [nums, setNums] = useState<Record<DriftNumber, number>>({ hold: DEFAULT_DRIFT.hold, vary: DEFAULT_DRIFT.vary, meld: DEFAULT_DRIFT.meld, wander: DEFAULT_DRIFT.wander, min: DEFAULT_DRIFT.min });
+  const [density, setDensity] = useState(0.35);
+  const [adding, setAdding] = useState('');
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  useEffect(() => () => { for (const t of Object.values(timers.current)) clearTimeout(t); }, []);
+  /** Send once a slider has been still for 400 ms. */
+  const settle = (key: string, line: string) => { clearTimeout(timers.current[key]); timers.current[key] = setTimeout(() => void send(line), 400); };
+  const name = (id: string) => cards.find((c) => c.id === id)?.name ?? id;
+  const addOpts: Option<string>[] = [{ value: '', label: 'Add a look…' }, ...cards.filter((c) => !looks.some((l) => l.id === c.id)).map((c) => ({ value: c.id, label: c.name }))];
+  const weigh = (id: string, w: number) => { const line = driftWeight(id, w); if (!line) return; setLooks((l) => withWeight(l, id, w)); settle(`w:${id}`, line); };
+  const all = driftSet(looks);
+  return (
+    <GlassCard variant="panel" className="ff-panel ff-drift" data-off={live ? undefined : ''}>
+      <h2>Drift</h2>
+      <p className="ff-dim">The looks change on their own: each holds a while, then melds into another, picked by weight. These controls show what this page last sent.</p>
+      <div className="ff-drift-grid">
+        <div className="ff-drift-col">
+          <Toggle label="Drift" description={on ? 'drift on' : 'drift off'} checked={on} onChange={(v) => { if (!live) return; setOn(v); void send(driftOn(v)); }} />
+          <Toggle label="Follow the music" description="Move on early when the music changes section" checked={follow} onChange={(v) => { if (!live) return; setFollow(v); void send(driftFollow(v)); }} />
+          {DRIFT_SLIDERS.map((d) => (
+            <Slider key={d.key} label={d.label} min={d.min} max={d.max} step={d.step} value={nums[d.key]} disabled={!live}
+              display={`${nums[d.key]}${d.unit ? ` ${d.unit}` : ''}`}
+              onChange={(v) => { setNums((n) => ({ ...n, [d.key]: v })); settle(d.key, driftNumber(d.key, v)); }} />
+          ))}
+          <Slider label="Density" min={DENSITY.min} max={DENSITY.max} step={DENSITY.step} value={density} disabled={!live} display={density.toFixed(2)}
+            onChange={(v) => { setDensity(v); settle('density', densityLine(v)); }} />
+        </div>
+        <div className="ff-drift-col">
+          <span className="ff-row-title">Looks and weights</span>
+          {looks.length ? looks.map((l) => (
+            <div key={l.id} className="ff-look">
+              <span className="ff-look-name" title={l.id}>{name(l.id)}</span>
+              <Stepper label={`Weight of ${name(l.id)}`} hideLabel value={l.weight} min={0} max={10} step={1} disabled={!live} onChange={(w) => weigh(l.id, w)} />
+              <PillButton size="sm" disabled={!live} onClick={() => weigh(l.id, 0)} title={`drift drop ${l.id}`}>Drop</PillButton>
+            </div>
+          )) : <p className="ff-dim">No looks in the set.</p>}
+          <Select label="Add a look" value={adding} options={addOpts} disabled={!live} onChange={(id) => { setAdding(''); if (id) weigh(id, 1); }} />
+          <PillButton disabled={!live || !all} title={all ?? 'No looks with weight'} onClick={() => { if (all) { setOn(true); void send(all); } }}>Send the whole set</PillButton>
+        </div>
+      </div>
+    </GlassCard>
   );
 }
