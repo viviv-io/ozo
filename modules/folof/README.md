@@ -56,6 +56,17 @@ Shell presets (`voxel-shell`, "Hacker shell") carry a director (`director.ts`). 
 - **Meld, not cut:** `preset <id>` dissolves the old picture into the new one over 2.5 s (`setGraph(g, meld)` in the runner). A shell preset keeps the running shell's history. Two lines in one frame both land: a new morph keeps the targets of one still running, and list params (shape, palette, finish) snap instead of passing through the options in between.
 - **Reduce Motion:** a rave is held and the script stops typing. Typed lines still run.
 
+## Drift: the looks evolve on their own
+
+A drift moves through a weighted set of presets without anyone steering. The Drift panel (or `drift voxel-shell=3 prism-drift=1` in the shell, or a remote line) sets which looks and how much of each.
+
+- **Holds:** each look holds for `hold` seconds, give or take `vary`, then melds (`meld` seconds) into another, picked by weight and never the same one twice in a row.
+- **Wander:** inside a look, `wander` slowly moves the shader's own params (density, height, hue, grid spread, vines), so a long hold never sits still.
+- **Follow:** with `follow` on, a `section` event from the music (the generator posts one when it moves to a new part or genre) moves the drift on early, once `min` seconds have passed.
+- **On the stream:** the overlay takes `&drift=voxel-shell:3,prism-drift:1&hold=90&meld=4&wander=0.5`, and with `&control=1` the shell's drift lines change it live.
+- **Reduce Motion:** the look holds and the wander stops.
+- **Density on its own:** `density 0.5` sets the field's density.
+
 ## Making a series shader (learned from Chrome voxel garden)
 
 1. **One node, plain name.** It defines `vec4 node(vec2 uv, vec2 p)` and registers with `registerNodes()`. Shape, palette and finish are list params, so the shell can switch them by name.

@@ -17,7 +17,7 @@ export function runLine(player: FolofPlayer, line: string, ask: (a: HostAsk) => 
   const d = player.director;
   if (d) { d.run(line, from); return; }
   const p = parseCommand(line, new Set());
-  if (p.preset || p.strength !== undefined) ask({ preset: p.preset, strength: p.strength });
+  if (p.preset || p.strength !== undefined || p.drift) ask({ preset: p.preset, strength: p.strength, drift: p.drift });
 }
 
 /** Follow the server's channel: every line it sends goes to `run`. Returns a stop function. Reconnects on its own
