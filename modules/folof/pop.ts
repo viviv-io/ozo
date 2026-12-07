@@ -1,5 +1,5 @@
 // folof's entry in the shared pop registry (modules/pops): the folof look pop, any preset playing in a small window
-// (Chrome voxels by default). Code loads on open; it draws nothing unless the Experimental switch is on.
+// (Chrome voxel garden by default). Code loads on open; it draws nothing unless the Experimental switch is on.
 import { pops } from '../pops/registry';
 
 pops.register({
