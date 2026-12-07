@@ -28,6 +28,7 @@ export const STATION_ENTRIES: readonly StationEntry[] = [
   place('cloudflare', 'Cloudflare', 'Pages, domains, DNS (read only), analytics and R2', '/command/cloudflare', 'pages dns domains analytics r2 health'),
   place('baton', 'baton', "The agents' job queue: waiting on you, the board, machines", '/command/baton', 'jobs agents queue issues waiting'),
   place('streams', 'Streams', 'The virtual streams and the station flow', '/command/streams', 'live stream radio'),
+  place('station-source', 'Station source', 'Which ozo checkout the station Mac runs: prepare, switch, switch back, restart', '/command/station-source', 'station nova standby switch restart main checkout'),
   place('folof', 'folof', "Steer folof's shaders: presets, palettes, sudo rave, the shell", '/command/folof', 'shader voxels rave shell palette visuals'),
   place('promo', 'Marketing', 'Promo gallery, captions, post calendar', '/command/promo', 'promo posts calendar captions'),
   place('health', 'Health', 'Every server, login item, repo, disk and Keychain item', '/command/health', 'servers disks keychain status'),
