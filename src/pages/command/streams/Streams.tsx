@@ -19,6 +19,7 @@ import { MOODS } from '../../../../modules/moods/model';
 import { PRESETS as FOLOF_PRESETS } from '../../../../modules/folof/presets';
 import { audioShare, capInfo, DESTS, destInfo, fmtUptime, ingestUrlProblem, keychainCommand, phraseOk, pictureInfo, QUICK, stateTone, type Link, type Prepared, type Row, type Streams as Data } from './model';
 import './streams.css';
+import BlendPanel from '../blend/BlendPanel';
 
 const AUTO = '';
 const THEME_OPTS: Option<string>[] = THEMES.map((t) => ({ value: t.id, label: `${t.id} · ${t.name}` }));
@@ -50,6 +51,7 @@ export default function Streams() {
       {d && !d.manager && <GlassCard variant="panel" className="st-banner"><p>The stream manager isn't running. It holds the browsers and encoders, so streams keep going when the dev server restarts.</p><PrimaryButton onClick={() => void act('/api/streams/manager')}>Start the manager</PrimaryButton></GlassCard>}
       {d?.ready && <GlassCard variant="panel" className="st-banner"><p>{d.ready}</p></GlassCard>}
       {d && d.problems.length > 0 && <GlassCard variant="panel" className="st-banner"><p>Config: {d.problems.join(' · ')}</p></GlassCard>}
+      <BlendPanel />
       <div className="st-grid">
         {d?.rows.map((r) => <StreamCard key={r.spec.id} r={r} tick={tick} looks={looks} act={act} build={d.build} dirty={d.dirty} gpu={d.gpu} />)}
         {d?.manager && d.rows.length === 0 && <EmptyState title="No streams yet">Add one below: it renders headless and records to a local file until you take it live.</EmptyState>}

@@ -210,11 +210,13 @@ export class FmRadio {
    * phrase. `from` defaults to the genre leading now; another `from` starts there. Stops travel, Explore and a
    * playlist's steering; moving the puck stops the meld. Returns the plan, or null for an unknown or same pair.
    */
-  meldTo(to: string, from?: string): MeldPlan | null {
+  meldTo(to: string, from?: string, opts: { scale?: number } = {}): MeldPlan | null {
     const now = lead(this.composer.blendNow).id;
     // From what plays now, at the tempo playing (the meld glides from there); another start is played at its own.
     const plan = planMeld(from ?? now, to, (from ?? now) === now ? this.composer.tempoNow : undefined);
     if (!plan) return null;
+    // a host may stretch or shorten the meld (the station's Morph): 2 to 32 phrases, the plan's own at 1
+    if (opts.scale && opts.scale !== 1) plan.phrases = Math.max(2, Math.min(32, Math.round(plan.phrases * opts.scale)));
     this.travelling = false;
     this.targets = { explore: null, playlist: null };
     this.fastLeft = 0;
@@ -229,6 +231,10 @@ export class FmRadio {
 
   /** A host page's context and output (the embeddable player): play into them, and never suspend their context. */
   private host: { ctx: AudioContext; out: AudioNode } | null = null;
+  /** A host's density lean, times each genre's own (1 = its own; 0.5 sparser, 1.5 busier). From the next phrase. */
+  setDensity(bias: number): void { this.composer.densityBias = Math.max(0.2, Math.min(2, bias)); }
+  /** The genre leading now (its id). */
+  get leadId(): string { return lead(this.composer.blendNow).id; }
   attach(ctx: AudioContext, out: AudioNode): void {
     if (this.ctx) throw new Error('attach before the first play');
     this.host = { ctx, out };
@@ -264,6 +270,9 @@ export class FmRadio {
     const g = (globalThis as { __gateAudio?: AudioContext }).__gateAudio;
     return !!g && g.state === 'running';
   }
+
+  /** Stop and let go for good (a host page's slot ended): the stats timer too. */
+  dispose(): void { this.stop(); if (this.statTimer) { clearInterval(this.statTimer); this.statTimer = null; } }
 
   stop(): void {
     if (!this.timer || !this.ctx) return;

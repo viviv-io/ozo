@@ -67,6 +67,7 @@ export const COMMANDS: readonly CommandDef[] = [
   { name: 'vowel', args: '<a|e|i|o|u>', who: 'viewer', group: 'Viewers', does: 'Colours the sound with a vowel.', example: '!vowel o', cooldown: 5 },
   { name: 'next', args: '', who: 'viewer', group: 'Viewers', does: 'Starts a poll for the next song.', example: '!next', cooldown: 60 },
   { name: 'theme', args: '', who: 'viewer', group: 'Viewers', does: 'Starts a poll for the overlay theme.', example: '!theme', cooldown: 900, limits: 'one theme poll every 15 minutes' },
+  { name: 'more', args: '<genre>', who: 'viewer', group: 'Viewers', does: 'Leans the genre blend toward a genre (a vote that fades over a few minutes).', example: '!more jungle', cooldown: 0, limits: 'only genres in the blend, while the blend is on; one vote each, your latest counts' },
   { name: 'nospotlight', args: '', who: 'viewer', group: 'Viewers', does: 'Keeps your name out of shout-outs.', example: '!nospotlight', cooldown: 0 },
   { name: 'spotlightok', args: '', who: 'viewer', group: 'Viewers', does: 'Allows shout-outs again after !nospotlight.', example: '!spotlightok', cooldown: 0 },
   // ---------- polls ----------

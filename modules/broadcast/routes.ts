@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import type { Server, ServerWebSocket, WebSocketHandler } from 'bun';
 import { body, fail, json, type Ctx } from '../../server/http';
 import { APP, SANDBOX } from '../library';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { VirtualStatus } from '../../station-virtual/config';
 import { loopback } from '../mode';
 import { allowed, readConfig } from './config';
@@ -18,12 +18,17 @@ import { Station, type PageConn } from './station';
 import { uploadPlan } from './radio';
 import { chatRoutes, makeController } from './chat/routes';
 import type { ChatController } from './chat/controller';
+import { BlendStore } from './blend';
 
 const DATA = join(APP, 'data', 'broadcast');
-const G = globalThis as unknown as { __ozoStation?: Station; __ozoFeed?: Feed | null; __ozoChat?: ChatController; __ozoStationTimer?: ReturnType<typeof setInterval>; __ozoRemote?: Server<undefined>[] };
+const G = globalThis as unknown as { __ozoStation?: Station; __ozoFeed?: Feed | null; __ozoChat?: ChatController; __ozoBlend?: BlendStore; __ozoStationTimer?: ReturnType<typeof setInterval>; __ozoRemote?: Server<undefined>[] };
 const feed = (G.__ozoFeed ??= SANDBOX ? new Feed(SANDBOX) : null);
 const onAirLooks = () => (feed ? lookRows(feed.cat).filter((r) => r.onAir).map((r) => ({ id: r.id, name: r.name })) : []);
-export const chat = (G.__ozoChat ??= makeController({ looks: onAirLooks, songs: () => (feed?.onAir() ?? []).map((t) => ({ id: t.id, title: t.title })), dataDir: DATA, ownerMods: () => readConfig().chat.ownerMods, theme: () => feed?.cat.settings.overlay.theme ?? 'D' }));
+// the genre blend (blend.ts): saved in data/broadcast/blend.json, changed live from the dashboard
+const BLEND_FILE = join(DATA, 'blend.json');
+const readJson = (f: string): unknown => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
+export const blend = (G.__ozoBlend ??= new BlendStore(readJson(BLEND_FILE), (s) => { try { mkdirSync(DATA, { recursive: true }); writeFileSync(BLEND_FILE, JSON.stringify(s, null, 2) + '\n'); } catch (e) { station.log.add('warn', `blend: could not save (${(e as Error).message})`); } }));
+export const chat = (G.__ozoChat ??= makeController({ genreVote: (u, g) => blend.vote(u, g), looks: onAirLooks, songs: () => (feed?.onAir() ?? []).map((t) => ({ id: t.id, title: t.title })), dataDir: DATA, ownerMods: () => readConfig().chat.ownerMods, theme: () => feed?.cat.settings.overlay.theme ?? 'D' }));
 export const station = (G.__ozoStation ??= new Station({ dataDir: DATA, config: () => readConfig(), feed, secret: (s) => readSecret(s), ffmpeg: () => tool('ffmpeg'), chat }));
 
 let lastScan = 0;
@@ -91,6 +96,16 @@ export async function routes({ req, p, q, m, url }: Ctx): Promise<Response | nul
   }
   if (p === '/api/broadcast/credits') return json({ since: station.credits.since, text: station.credits.text(), file: 'data/broadcast/credits.md' });
   if (p === '/api/broadcast/frame' && m === 'GET') return station.frame ? new Response(station.frame.jpeg as unknown as BodyInit, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store', 'X-Frame-Time': String(station.frame.t) } }) : fail('no frame yet', 404);
+  // the genre blend: every page reads it once a second; the dashboard changes it
+  if (p === '/api/broadcast/blend' && m === 'GET') return json(blend.view());
+  if (p === '/api/broadcast/blend' && m === 'POST') { const v = blend.set(await body(req)); station.log.add('info', `genre blend: ${v.settings.on ? 'evolving' : 'off'} · ${Object.keys(v.settings.weights).join(', ') || 'no genres'} · ${v.settings.minBars}-${v.settings.maxBars} bars`); return json(v); }
+  if (p === '/api/broadcast/blend/next' && m === 'POST') return json(blend.next());
+  if (p === '/api/broadcast/blend/now' && m === 'POST') {
+    const b = await body(req), str = (x: unknown) => (typeof x === 'string' ? x.slice(0, 40) : null), n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
+    const by = b.by === 'blend' || b.by === 'owner' ? b.by : 'start';
+    blend.report({ stream: str(b.stream) ?? 'station', genre: str(b.genre), held: n(b.held), hold: n(b.hold), by });
+    return json({ ok: true });
+  }
   if (p.startsWith('/api/broadcast/chat')) return (await chatRoutes({ req, p, q, m, url }, chat)) ?? fail('no such endpoint', 404);
   if (p === '/api/broadcast/radio') return json({ dir: 'data/broadcast/radio (or station.json radio.dir)', upload: uploadPlan(cfg), enabled: cfg.radio.enabled });
   // the feed

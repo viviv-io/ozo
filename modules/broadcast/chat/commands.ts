@@ -1,12 +1,14 @@
 // The allow-list: the only chat that does anything. Everything else is ignored, and no viewer text is ever returned
 // for display; a command carries only ids, fixed words or numbers.
+import { findGenre } from './owner';
+import { findFmGenre } from '../fmGenres';
 
 export type Vibe = 'calm' | 'steady' | 'drive';
 export const VIBES: readonly Vibe[] = ['calm', 'steady', 'drive'];
 export const VOWELS = ['a', 'e', 'i', 'o', 'u'] as const;
 export type Trigger = 'drive' | 'calm' | 'hue' | 'burst';
 /** Every viewer command kind (the registry test checks each has a viewer entry). */
-export const VIEWER_KINDS = ['look', 'vibe', 'vowel', 'next', 'vote', 'theme', 'nospotlight', 'spotlightok'] as const;
+export const VIEWER_KINDS = ['look', 'vibe', 'vowel', 'next', 'vote', 'theme', 'more', 'nospotlight', 'spotlightok'] as const;
 export type Command =
   | { kind: 'look'; id: string }
   | { kind: 'vibe'; vibe: Vibe }
@@ -14,6 +16,8 @@ export type Command =
   | { kind: 'next' }
   | { kind: 'vote'; choice: 1 | 2 | 3 | 4 }
   | { kind: 'theme' }
+  /** A vote toward a genre in the blend (it leans the blend's weights; it never switches the genre outright). */
+  | { kind: 'more'; q: string }
   | { kind: 'nospotlight' }
   | { kind: 'spotlightok' };
 export interface Look { id: string; name: string }
@@ -41,6 +45,8 @@ export function parseCommand(text: string, looks: readonly Look[]): Command | nu
     case 'next': return { kind: 'next' };
     case 'vote': { const n = Number(arg); return n === 1 || n === 2 || n === 3 || n === 4 ? { kind: 'vote', choice: n } : null; }
     case 'theme': return { kind: 'theme' };
+    // the words, kept only when they name a genre in either catalogue (the blend resolves them against the one playing)
+    case 'more': { const q = arg.replace(/[^a-z0-9 &-]/g, '').trim().slice(0, 32); return q && (findGenre(q) || findFmGenre(q)) ? { kind: 'more', q } : null; }
     case 'nospotlight': return { kind: 'nospotlight' };
     case 'spotlightok': return { kind: 'spotlightok' };
     default: return null;
@@ -74,6 +80,7 @@ export function describe(c: Command, looks: readonly Look[] = []): string {
     case 'next': return '!next';
     case 'vote': return `!vote ${c.choice}`;
     case 'theme': return '!theme';
+    case 'more': return `!more ${c.q}`;
     case 'nospotlight': return '!nospotlight';
     case 'spotlightok': return '!spotlightok';
   }

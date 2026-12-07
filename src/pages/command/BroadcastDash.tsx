@@ -16,6 +16,7 @@ import { termCard } from '../../pages/broadcast/overlay';
 import { SPECS } from '../../pages/broadcast/themes';
 import type { FeedView, HistoryPoint, SinkKind, StationStatus } from '../../../modules/broadcast/types';
 import './broadcast-dash.css';
+import BlendPanel from './blend/BlendPanel';
 
 type Track = FeedView['tracks'][number];
 const ago = (t: number | null, now = Date.now()) => (t ? `${Math.max(0, Math.round((now - t) / 1000))} s ago` : '—');
@@ -115,6 +116,7 @@ export default function BroadcastDash() {
         {s && pub && !live && <p className="bd-note">Needs {sink === 'both' ? 'both stream keys' : `the ${sink === 'twitch' ? 'Twitch' : 'YouTube'} stream key`} in the Keychain (Setup tab){sink === 'both' ? ` and about ${n1(2 * s.targetKbps / 1000, ' Mb/s')} of upload` : ''}.</p>}
         {s?.alerts.length ? <div className="bd-alerts">{s.alerts.map((a) => <Badge key={a.id} tone={a.level === 'info' ? 'info' : a.level}>{a.text}</Badge>)}</div> : s ? <Badge tone="live">No alerts</Badge> : null}
       </GlassCard>
+      <BlendPanel />
       <ConfirmDialog open={confirm} title={`Go live on ${sink === 'both' ? 'YouTube and Twitch' : sink === 'twitch' ? 'Twitch' : 'YouTube'}?`} confirmLabel="Go live" danger onCancel={() => setConfirm(false)} onConfirm={() => void go()}
         body="This sends the output to the public stream with the key from the Keychain. Stop ends it." />
 

@@ -26,6 +26,10 @@ import { pickStreamOut, STREAM_OUT_KEY, type ScreenState, type StreamOut, type S
 import { applyMonitor, MONITOR_KEY, monitorDefault } from './monitor';
 import { buildSpace, correlation, type Space } from './space';
 import { registerTap } from '../../../modules/bus/taps';
+import { blendStep, densityAt, Evolver, fmDensityBias, genreName, morphScale, pickNext, resolveGenre, type BlendView } from '../../../modules/broadcast/blend';
+import { fmGenre } from '../../../modules/broadcast/fmGenres';
+import { postEvent } from '../../../modules/folof/events';
+import type { FmRadio } from '../../../modules/ozo-fm/engine';
 
 const XFADE = 6;
 const FPS = 30;
@@ -40,6 +44,8 @@ interface Deck {
   el?: HTMLAudioElement; node?: AudioNode; gen?: { stop(): void; dispose(): void; steer(d: Record<string, number>, s?: number): void };
   /** Generate's voices station API (genres, sections, chip, vovov). */
   api?: VoicesApi;
+  /** ozo fm's engine, when the genre blend plays fm's genres. */
+  fm?: FmRadio;
   dispose(): void;
 }
 
@@ -72,6 +78,11 @@ export class BroadcastEngine {
   private fx: Effects | null = null; private fxSeen = { look: 0, bursts: 0, flourishes: 0 };
   /** The owner's chat commands (owner.ts), applied here; and the tape on the output for !rewind. */
   readonly owner: OwnerFx;
+  /** The genre blend (modules/broadcast/blend.ts): read from the station once a second; the evolver moves the genre
+   *  through it on its own (through the owner's genre path: on a bar line, crossfaded). */
+  blend: BlendView | null = null;
+  readonly evolver = new Evolver();
+  private blendSeenGenre: string | null = null; private blendReportAt = 0;
   private tape: AudioWorkletNode | null = null;
   private frozen: HTMLCanvasElement | null = null;
   private ownerView: OwnerVisuals = NO_OWNER;
@@ -187,6 +198,7 @@ export class BroadcastEngine {
     else this.timers.push(setInterval(() => void this.sendThumb(), 3000)); // a virtual stream's thumbnail, for the Streams page
     this.timers.push(setInterval(() => void this.refresh(), 10_000));
     this.timers.push(setInterval(() => void this.pollChat(), 1000));
+    this.timers.push(setInterval(() => void this.pollBlend(), 1000));
     // a hidden tab gets no animation frames: keep drawing on a timer (slowed, but the capture doesn't freeze outright)
     this.timers.push(setInterval(() => { if (document.hidden) this.frame(performance.now()); }, 1000 / FPS));
     this.connect();
@@ -319,6 +331,8 @@ export class BroadcastEngine {
       deck = { slot, fade, start: c.currentTime, ending: false, dispose: () => { fade.disconnect(); } };
       this.decks.push(deck);
       fade.connect(this.texSpace.input);
+      const bs = this.blend?.settings;
+      if (bs?.on && bs.engine === 'fm') { await this.startFm(deck, fade); this.send({ type: 'playing', kind: 'generate' }); this.emit(); return; }
       try {
         const [{ Generator }, rows] = await Promise.all([import('../../../modules/generate/generator'), this.genIndex()]);
         const gen = new Generator({ index: rows, sink: null, context: () => this.ctx, primeMs: 1500 });
@@ -356,9 +370,73 @@ export class BroadcastEngine {
     d.fade.gain.cancelScheduledValues(t); d.fade.gain.setValueAtTime(d.fade.gain.value, t); d.fade.gain.linearRampToValueAtTime(0, t + secs);
     setTimeout(() => { d.dispose(); this.decks = this.decks.filter((x) => x !== d); }, secs * 1000 + 300);
   }
+  private async pollBlend() {
+    let b: BlendView;
+    try { b = await getJson<BlendView>('/api/broadcast/blend'); } catch { return; /* keeps the last; off without one */ }
+    const was = this.blend?.settings; this.blend = b;
+    // the engine changed (Generate ⇄ fm genres) while the blend is on: crossfade into the other at once
+    const want = b.settings.on && b.settings.engine === 'fm', had = Boolean(was?.on && was.engine === 'fm');
+    const cur = this.decks.filter((d) => !d.ending).at(-1);
+    if (was && want !== had && cur?.gen && Boolean(cur.fm) !== want) { this.event('blend', want ? 'genre blend: fm genres' : 'genre blend: Generate'); this.endDeck(cur); void this.playNext(); }
+  }
+  /** A Generate slot played by ozo fm's engine: at the blend's genre (else a pick from it), no travel of its own, into
+   *  this deck's fade. The blend moves it with fm's genre meld. */
+  private async startFm(deck: Deck, fade: GainNode) {
+    try {
+      const { FmRadio } = await import('../../../modules/ozo-fm/engine');
+      const fm = new FmRadio(); fm.attach(this.ctx, fade);
+      const b = this.blend!, s = b.settings, cur = this.evolver.state.current;
+      const id = (cur && fmGenre(cur) ? cur : null) ?? pickNext(b.effective, null, [], 0, Math.random(), 'fm');
+      const g = id ? fmGenre(id) : undefined;
+      if (g) fm.setPuck(g.x, g.y);
+      fm.setTravel(false);
+      fm.setDensity(fmDensityBias(densityAt(s, performance.now() / 1000)));
+      await fm.play();
+      deck.fm = fm;
+      deck.gen = { stop: () => fm.stop(), dispose: () => fm.dispose(), steer: () => {}, state: () => { const st = fm.state(); return { bar: st.bar, tempo: st.tempo }; } } as Deck['gen'];
+      deck.dispose = () => { fm.dispose(); setTimeout(() => { try { fade.disconnect(); } catch { /* gone */ } }, 500); };
+      if (id && id !== cur) { this.evolver.adopt(id, s, b.effective, 'start'); this.section(id); }
+    } catch (e) { this.event('warn', `fm genres did not start: ${(e as Error).message}`); }
+  }
+  /** Tells folof (and anything on its bus) the music moved to a new genre, so the visuals change with it. */
+  private sectionN = 0;
+  private section(id: string) { try { postEvent({ type: 'section', at: this.ctx.currentTime, index: ++this.sectionN, name: genreName(id) }); } catch { /* no folof */ } }
+  /** Density: the blend's setting, drifting; steered every few seconds (Generate glides, fm from its next phrase). */
+  private densityAt = 0;
+  private steerDensity(deck: Deck | undefined) {
+    const b = this.blend, now = performance.now();
+    if (!b?.settings.on || !deck || now - this.densityAt < 4000) return;
+    this.densityAt = now;
+    const d = densityAt(b.settings, now / 1000);
+    if (deck.fm) deck.fm.setDensity(fmDensityBias(d)); else deck.gen?.steer({ density: d }, 4);
+  }
+  /** The blend's step: adopt a genre picked elsewhere, count bars while Generate plays, move when the hold is up. */
+  private evolve() {
+    const b = this.blend; if (!b) return;
+    const s = b.settings, ev = this.evolver;
+    const deck = this.decks.filter((d) => !d.ending).at(-1);
+    const gen = deck?.gen as unknown as GenLike | undefined;
+    // the owner's genre (an on-air id) means fm's genre of that name while fm plays
+    const owner = this.owner.genre && deck?.fm ? resolveGenre('fm', this.owner.genre) ?? this.owner.genre : this.owner.genre;
+    const r = blendStep(ev, b, owner, this.blendSeenGenre, gen ? gen.state?.().tempo ?? 145 : null, performance.now());
+    if (deck?.fm && owner !== this.blendSeenGenre && owner && owner === ev.state.current) { deck.fm.meldTo(owner, undefined, { scale: morphScale(s.morph) }); this.section(owner); }
+    this.blendSeenGenre = r.seen; const next = r.move;
+    if (next) {
+      if (deck?.fm) { const plan = deck.fm.meldTo(next, undefined, { scale: morphScale(s.morph) }); this.event('blend', `genre blend → ${genreName(next)}: meld over ${plan ? plan.phrases * 2 : '?'} bars, then ${ev.state.hold} bars`); }
+      else { this.owner.apply({ kind: 'genre', id: next }); this.event('blend', `genre blend → ${genreName(next)} for ${ev.state.hold} bars`); }
+      this.section(next);
+    }
+    this.steerDensity(deck);
+    const now = performance.now();
+    if (s.on && now - this.blendReportAt > 2000) {
+      this.blendReportAt = now; const st = ev.state;
+      void fetch('/api/broadcast/blend/now', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ stream: this.virtual?.id ?? 'station', genre: st.current, held: Math.round(st.held * 10) / 10, hold: st.hold, by: st.by }) }).catch(() => {});
+    }
+  }
   private schedule() {
     const cur = this.decks[this.decks.length - 1];
     if (!this.running) return;
+    this.evolve();
     if (!cur) { if (!this.loading) void this.playNext(); return; }
     if (cur.ending) return;
     if (this.remaining(cur) <= XFADE) {

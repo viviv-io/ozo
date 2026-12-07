@@ -157,6 +157,8 @@ interface Motif { hits: { row: number; deg: number; len: number }[] }
 
 /** The composer. `next()` writes the next two-bar phrase from the blend in force when it is asked. */
 export class Composer {
+  /** A host's density lean (the station's genre blend): times the blend's own density, 1 = the genre's own. */
+  densityBias = 1;
   private r: () => number;
   private n = 0;
   private blend: Blend;
@@ -282,7 +284,7 @@ export class Composer {
     const bass = draw(b, 'bass', this.r()), padEngine = draw(b, 'padEngine', this.r()), texture = draw(b, 'texture', this.r());
     const swing = b.swing, groove = swing >= 0.6 ? [8, 4] : swing >= 0.3 ? [7, 5] : null;
     const lvl = { intro: 0.4, groove: 0.7, full: 1, break: 0.5, build: 0.85, atmos: 0.5 }[section];
-    const density = b.density * (0.6 + 0.5 * lvl);
+    const density = Math.max(0, Math.min(1, b.density * (0.6 + 0.5 * lvl) * this.densityBias));
 
     const bars = [0, 1].map((k) => this.prog[((n * 2) + k) % this.prog.length]!);
     const rows: string[][] = Array.from({ length: ROWS }, () => [EMPTY, EMPTY, EMPTY, EMPTY]);

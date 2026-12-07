@@ -83,6 +83,8 @@ export interface ControllerDeps {
   ownerMods?: () => boolean;
   /** The theme on screen now (for the theme poll's choices). */
   theme?: () => ThemeId;
+  /** A viewer's `!more <genre>`: a vote for the genre blend (blend.ts). Answers whether it counted. */
+  genreVote?: (user: string, words: string) => 'counted' | 'off' | 'not-in-blend';
 }
 const OWNER_EVENTS = 24, NAME_MS = 600_000;
 
@@ -198,6 +200,13 @@ export class ChatController {
     // !lock: viewers don't change the look, vibe or theme (votes in a running owner poll still count)
     if (this.fx.locked && (c.kind === 'look' || c.kind === 'vibe' || c.kind === 'theme')) return;
     if (c.kind === 'theme') { if (this.startPoll('theme')) this.note('!theme', m.userHash, m.platform); return; }
+    // !more: a vote toward a genre in the blend, in direct and poll mode alike (votes add up; they never switch outright)
+    if (c.kind === 'more') {
+      if (this.fx.locked || !this.limits.check(m.userHash, 'viewer', 'more', now).ok) return;
+      const r = this.d.genreVote?.(m.userHash, c.q) ?? 'off';
+      if (r === 'counted') { this.fx.seq++; this.note(describe(c, looks), m.userHash, m.platform); }
+      return;
+    }
     // moderators skip viewer limits and polls only when they are trusted with owner commands too (ownerMods)
     const boss = m.role === 'owner' || (m.role === 'moderator' && Boolean(this.d.ownerMods?.()));
     const lim = this.limits.check(m.userHash, boss ? m.role : 'viewer', c.kind, now);
