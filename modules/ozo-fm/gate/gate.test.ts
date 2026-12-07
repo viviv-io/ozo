@@ -1,6 +1,7 @@
 // The PIN gate: refuses without a cookie, lets the right PIN in, turns wrong ones away, pauses after too many, ends
 // every session when the PIN is reset, compares in constant time, and never echoes the PIN or its hash.
 import { describe, expect, test } from 'bun:test';
+import { guestProbe, type GateDb } from './gate';
 import { COOKIE, LOCK_COOKIE, LOCK_MS, MAX_FAILS, MAX_LOCK_MS, delayFor, gate, lockFor, makePinHash, parseHash, safeEqual, type Lock, type Store } from './gate';
 
 const PIN = '4071';
@@ -291,5 +292,69 @@ describe('guest code', () => {
     const opts = at(T0);
     for (let i = 0; i < MAX_FAILS; i++) await gate(post('0000'), e, next, opts);
     expect((await gate(post(GUEST), e, next, opts)).status).toBe(429);
+  });
+});
+
+describe('guest code in D1 (instant, no deploy)', () => {
+  const GUEST = '7319';
+  const T0 = 1_900_000_000_000;
+  const END = T0 + 24 * 3600_000;
+  const at = (t: number) => ({ store: memStore(), sleep: noSleep, now: () => t });
+  /** A one-row stand-in for the D1 binding; `row` can be changed between requests, `fail` makes every read throw. */
+  const db = (row: { hash: string | null; expires: string | null } | null, fail = false) => {
+    const d = { row, fail, reads: 0, prepare: (_sql: string) => ({ first: async <T,>() => { d.reads++; if (d.fail) throw new Error('D1 down'); return d.row as T | null; } }) };
+    return d as typeof d & GateDb;
+  };
+
+  test('the D1 row opens the gate with no GUEST_* secrets; a change or End Now bites on the very next request', async () => {
+    const d = db({ hash: await makePinHash(GUEST), expires: new Date(END).toISOString() });
+    const e = { PIN_HASH: HASH, GATE_DB: d };
+    const r = await gate(post(GUEST), e, next, at(T0));
+    expect(r.status).toBe(303);
+    const v = sessionFrom(r);
+    expect((await gate(get(v), e, next, at(T0 + 1000))).status).toBe(200);
+    d.row = { hash: '', expires: new Date(T0 - 60_000).toISOString() };       // End Now
+    expect((await gate(get(v), e, next, at(T0 + 2000))).status).toBe(401);     // same cookie, refused at once
+    expect((await gate(post(GUEST), e, next, at(T0 + 3000))).status).toBe(401);
+  });
+
+  test('the row wins over the secrets: an ended code is not brought back by an older secret', async () => {
+    const d = db({ hash: '', expires: new Date(T0 - 60_000).toISOString() });
+    const e = { PIN_HASH: HASH, GATE_DB: d, GUEST_PIN_HASH: await makePinHash(GUEST), GUEST_EXPIRES: new Date(END).toISOString() };
+    expect((await gate(post(GUEST), e, next, at(T0))).status).toBe(401);
+  });
+
+  test('no row, or D1 down: the secrets are used; the PIN never needs D1', async () => {
+    const secrets = { GUEST_PIN_HASH: await makePinHash(GUEST), GUEST_EXPIRES: new Date(END).toISOString() };
+    expect((await gate(post(GUEST), { PIN_HASH: HASH, GATE_DB: db(null), ...secrets }, next, at(T0))).status).toBe(303);
+    expect((await gate(post(GUEST), { PIN_HASH: HASH, GATE_DB: db(null, true), ...secrets }, next, at(T0))).status).toBe(303);
+    const down = db(null, true);
+    expect((await gate(post(PIN), { PIN_HASH: HASH, GATE_DB: down }, next, at(T0))).status).toBe(303);
+  });
+
+  test('D1 is read only when needed: not for a plain page or a PIN or owner cookie', async () => {
+    const d = db({ hash: await makePinHash(GUEST), expires: new Date(END).toISOString() });
+    const e = { PIN_HASH: HASH, GATE_DB: d };
+    await gate(get(), e, next, at(T0));
+    const pinSession = sessionFrom(await gate(post(PIN), e, next, at(T0)));
+    const before = d.reads;
+    expect((await gate(get(pinSession), e, next, at(T0))).status).toBe(200);
+    expect(d.reads).toBe(before);
+  });
+
+  test('probe: a public fingerprint that changes with the state and reveals neither the code nor its hash', async () => {
+    const hash = await makePinHash(GUEST), expires = new Date(END).toISOString();
+    const d = db({ hash, expires });
+    const e = { PIN_HASH: HASH, GATE_DB: d };
+    const r = await gate(get(undefined, '/__gate/guest-probe'), e, next, at(T0));
+    expect(r.status).toBe(200);
+    expect(r.headers.get('Cache-Control')).toBe('no-store');
+    const text = await r.text();
+    expect(JSON.parse(text).v).toBe(await guestProbe({ hash, expires }));
+    expect(text).not.toContain(GUEST); expect(text).not.toContain(hash); expect(text).not.toContain(expires);
+    d.row = { hash: '', expires };
+    expect((await (await gate(get(undefined, '/__gate/guest-probe'), e, next, at(T0))).json() as { v: string }).v).toBe('none');
+    // not a way in
+    expect((await gate(get(undefined, '/__gate/guest-probe'), { PIN_HASH: HASH }, next, at(T0))).headers.get('X-Gate')).toBeNull();
   });
 });
