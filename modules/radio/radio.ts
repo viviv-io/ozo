@@ -11,7 +11,7 @@ export interface Station { id: string; label: string; kind: 'synced' | 'wander' 
 /** The default: ozo fm's Deep and dubby station (the fm-stations Parcel: "the studio's default background"). */
 export const DEFAULT_STATION = 'station:deep-and-dubby';
 const DEFAULT_LIST: Station[] = [{ id: DEFAULT_STATION, label: 'Station · Deep and dubby', kind: 'synced' }, { id: 'wander', label: 'Wander (the whole map)', kind: 'wander' }];
-export interface RadioState { on: boolean; paused: boolean; busy: boolean; station: string; volume: number; now: string; error: string | null }
+export interface RadioState { on: boolean; paused: boolean; busy: boolean; station: string; volume: number; now: string; error: string | null; /** The browser is holding the sound back (the AudioContext is not running although the radio is on and not paused). */ blocked?: boolean }
 
 type Listener = () => void;
 interface Inner { s: RadioState; subs: Set<Listener>; ctx: AudioContext | null; player: Player | null; stations: Station[] }
@@ -47,6 +47,19 @@ function tune(p: Player, id: string): void {
   else { p.playPlaylist(null); if (st.kind === 'genre') p.setPuck(st.x!, st.y!); else p.setTravel(true); }
 }
 
+/** A context the browser leaves suspended (autoplay rules, a webview, a device change) looks like "playing" but is
+ *  silent. Watch its state: show it, and let the next click, tap or key press start it. */
+let watching: AudioContext | null = null;
+function watchBlocked(ctx: AudioContext): void {
+  if (watching === ctx) return;
+  watching = ctx;
+  const check = () => set({ blocked: inner.s.on && !inner.s.paused && ctx.state !== 'running' });
+  ctx.addEventListener('statechange', check);
+  const nudge = () => { if (inner.s.on && !inner.s.paused && ctx.state !== 'running') void ctx.resume().then(check, check); };
+  for (const ev of ['pointerdown', 'keydown'] as const) globalThis.addEventListener?.(ev, nudge, { capture: true });
+  setTimeout(check, 1500);
+}
+
 export const radio = {
   get: (): RadioState => inner.s,
   subscribe(f: Listener): () => void { inner.subs.add(f); return () => { inner.subs.delete(f); }; },
@@ -56,7 +69,7 @@ export const radio = {
   /** Play (from a click: browsers need a gesture), or carry on after a pause. */
   async play(): Promise<void> {
     if (inner.s.busy) return;
-    if (inner.player && inner.ctx) { await inner.ctx.resume(); set({ paused: false }); return; }
+    if (inner.player && inner.ctx) { await inner.ctx.resume(); set({ paused: false, blocked: inner.ctx.state !== 'running' }); return; }
     set({ busy: true, error: null });
     try {
       const ctx = (inner.ctx ??= new AudioContext({ latencyHint: 'playback' }));
@@ -69,6 +82,7 @@ export const radio = {
       const p = await start(ctx, ctx.destination, { volume: inner.s.volume, target: -16, ...(synced ? { station: synced } : {}) });
       inner.player = p;
       if (!synced) tune(p, inner.s.station);
+      watchBlocked(ctx);
       p.onNow((n) => { nowKey.publish('radio', n.key); const t = syncedId(inner.s.station) ? `${titleOf(inner.s.station)} · ` : ''; set({ now: `${t}${n.genre} · ${n.key} · ${n.bpm} BPM` }); });
       set({ on: true, paused: false, busy: false });
     } catch (e) {
@@ -80,7 +94,7 @@ export const radio = {
     if (!inner.ctx || !inner.player) return;
     await inner.ctx.suspend();
     nowKey.publish('radio', null);
-    set({ paused: true });
+    set({ paused: true, blocked: false });
   },
   toggle(): Promise<void> { return inner.s.on && !inner.s.paused ? radio.pause() : radio.play(); },
   /** Turn it off: fades out and lets the engine go. */
