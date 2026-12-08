@@ -136,18 +136,14 @@ test('routes: dev only, loopback only, same-machine origin, GET for the list, PO
   } finally { delete process.env.OZO_SCRIPTS_REGISTRY; }
 });
 
-test('dev only: the server and the page load scripts only behind DEV / __OZO_DEV__', () => {
+test('dev only: the server loads scripts only behind DEV', () => {
   const root = join(import.meta.dir, '..', '..');
   const server = readFileSync(join(root, 'server', 'index.ts'), 'utf8');
   expect(server).not.toMatch(/^import[^\n]*modules\/scripts/m);
   const lines = server.split('\n').filter((l) => l.includes('modules/scripts'));
   expect(lines.length).toBeGreaterThan(0);
   for (const line of lines) expect(line).toMatch(/\bDEV \? await import\(/);
-  const page = readFileSync(join(root, 'src', 'pages', 'command', 'Root.tsx'), 'utf8');
-  expect(page).not.toMatch(/^import[^\n]*scripts/m);
-  const pl = page.split('\n').filter((l) => /import\('\.\/scripts/.test(l));
-  expect(pl.length).toBe(2);
-  for (const line of pl) expect(line).toMatch(/__OZO_DEV__ \? lazy\(/);
+  // The page half (starfield's Root loads the Scripts page and card only behind __OZO_DEV__) is checked in viviv-io/starfield.
 });
 
 // The project's real registry, when this checkout has one: every run command passes the allow-list, and nothing in what

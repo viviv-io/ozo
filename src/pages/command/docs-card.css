@@ -1,4 +1,0 @@
-/* The Command center's docs card (DocsCard.tsx): layout only; the controls are maia-ui's. */
-.dc-card { margin-bottom: 14px; }
-.dc-card-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.dc-card-line { margin: 2px 0 0; font-size: 13px; }
