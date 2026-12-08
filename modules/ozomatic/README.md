@@ -8,8 +8,9 @@ Ozomatic is ozo's look mixer: stack Holo looks, folof presets and still images, 
 2. Open the UI and go to **Ozomatic** (`#/ozomatic`), or pick it from Make in the rail.
 3. The stage draws the active **Holo look** (WebGL) and **folof** layer without needing Experimental. Stills draw on the canvas on top.
 4. The **Mixer** band under the stage is one strip per layer (look / folof / image): on/off, level, effect + motor chips, drag to reorder. Select a strip to edit blend / effect / motor.
-5. **Infinite song** (by the Ozomatic title): starts Generate — endless music from your library (B minor, credited samples). Keeps playing until you stop it; drives the look on stage. Needs `/api/generate/index`.
-6. **Demo audio** still there for short loops: **Demo beat 140** or **Demo amen**. Unsplash is optional — looks work with no API key.
+5. **Infinite song** (by the Ozomatic title): starts Generate — endless music from your library. Keeps playing; drives looks / mosaic.
+6. **Beat mosaic** (default stage mode): 2×2 live looks (shared Thumbs WebGL). Auto-on-music flips focus on the beat; a slam takes one cell fullscreen with a 3D flip, then returns. Per-cell look + effect (mirror / kaleido / tile). Switch back to **Layer stack** for the mixer.
+7. **Demo audio** still there for short loops. Unsplash is optional.
 
 ## What it mixes
 

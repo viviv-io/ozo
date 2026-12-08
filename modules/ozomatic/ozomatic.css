@@ -287,3 +287,93 @@
   .ozo-matic-strip { flex-basis: 6.6rem; }
   .ozo-matic-stage-wrap { min-height: min(42vh, 360px); }
 }
+
+/* Beat mosaic — 2×2 grid with 3D flip / hero takeover */
+.ozo-mosaic {
+  display: grid;
+  gap: 0.75rem;
+  perspective: 1200px;
+}
+.ozo-mosaic-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.ozo-mosaic-stage {
+  position: relative;
+  min-height: min(56vh, 520px);
+  border: 1px solid var(--ozo-matic-line);
+  background: #0b0a12;
+  overflow: hidden;
+  transform-style: preserve-3d;
+}
+.ozo-mosaic-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 3px;
+  height: min(56vh, 520px);
+  transform-style: preserve-3d;
+}
+.ozo-mosaic-cell {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  position: relative;
+  overflow: hidden;
+  background: #111;
+  color: inherit;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  transition: box-shadow 120ms ease;
+}
+.ozo-mosaic-cell[data-focus] {
+  box-shadow: inset 0 0 0 2px var(--ozo-matic-glow);
+}
+.ozo-mosaic-cell[data-hero] {
+  box-shadow: inset 0 0 0 2px #fff;
+}
+.ozo-mosaic-cv {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ozo-mosaic-tag {
+  position: absolute;
+  left: 0.45rem;
+  bottom: 0.4rem;
+  font-size: 0.72rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  text-shadow: 0 1px 4px #000;
+}
+.ozo-mosaic-tag small {
+  color: var(--ozo-matic-mute);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.58rem;
+}
+.ozo-mosaic-hero-veil {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 45%, transparent 30%, rgba(0, 0, 0, 0.55) 100%);
+  opacity: 0;
+}
+.ozo-mosaic-inspector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  align-items: end;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--ozo-matic-line) 55%, transparent);
+  background: color-mix(in oklab, #12101a 94%, transparent);
+}
+.ozo-mosaic-cell[data-effect="mirror"] .ozo-mosaic-cv { filter: hue-rotate(20deg) saturate(1.15); }
+.ozo-mosaic-cell[data-effect="kaleido"] .ozo-mosaic-cv { filter: hue-rotate(-25deg) contrast(1.1); }
+.ozo-mosaic-cell[data-effect="tile"] .ozo-mosaic-cv { filter: saturate(1.25) brightness(1.05); }

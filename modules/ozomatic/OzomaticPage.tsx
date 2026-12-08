@@ -14,6 +14,7 @@ import { MOTOR_KINDS } from './motors';
 import {
   activeLayers, addLayer, BLENDS, emptyStack, layer, layerOpacity, layerTransform, removeLayer, reorderLayer, setCut, setLayerEffect, setLayerMotor, type Blend, type Layer, type Stack,
 } from './stack';
+import { BeatMosaic } from './BeatMosaic';
 import { loadGenerateIndex, releaseInfiniteSongDrive, songPlaying, toggleInfiniteSong } from './infiniteSong';
 import { creditParts, CURATED_QUERIES, type PhotoCredit } from './unsplash';
 import './ozomatic.css';
@@ -45,6 +46,7 @@ export default function OzomaticPage() {
   const [songBusy, setSongBusy] = useState(false);
   const [songReady, setSongReady] = useState(false);
   const [songError, setSongError] = useState('');
+  const [stageMode, setStageMode] = useState<'stack' | 'mosaic'>('mosaic');
 
   useEffect(() => bus.subscribe(() => setDemoPlaying(bus.playing)), []);
   useEffect(() => {
@@ -226,8 +228,10 @@ export default function OzomaticPage() {
           {songError ? <p className="ozo-matic-note" role="status">{songError}</p> : null}
         </div>
         <div className="ozo-matic-top-actions">
+          <PillButton size="sm" pressed={stageMode === 'mosaic'} onClick={() => setStageMode('mosaic')}>Beat mosaic</PillButton>
+          <PillButton size="sm" pressed={stageMode === 'stack'} onClick={() => setStageMode('stack')}>Layer stack</PillButton>
           {starters.map((s) => (
-            <PillButton key={s.id} size="sm" pressed={stack.id === s.id} onClick={() => setStack({ ...s, layers: s.layers.map((l) => ({ ...l })), motors: s.motors.map((m) => ({ ...m })) })}>{s.name}</PillButton>
+            <PillButton key={s.id} size="sm" pressed={stack.id === s.id} onClick={() => { setStageMode('stack'); setStack({ ...s, layers: s.layers.map((l) => ({ ...l })), motors: s.motors.map((m) => ({ ...m })) }); }}>{s.name}</PillButton>
           ))}
           <PillButton size="sm" onClick={() => setStack(emptyStack())}>Empty</PillButton>
         </div>
@@ -254,6 +258,9 @@ export default function OzomaticPage() {
         <span className="ozo-matic-note">{demoNote || (songOn ? 'Infinite song playing' : demoPlaying ? `Playing · ${bus.title || 'audio'}` : 'Infinite song keeps generating; demos are short loops.')}</span>
       </div>
 
+      {stageMode === 'mosaic' ? (
+        <BeatMosaic looks={looks} />
+      ) : (
       <div className="ozo-matic-desk">
         <div className="ozo-matic-stage-wrap" aria-label="Ozomatic stage">
           {baseLook && (
@@ -348,10 +355,11 @@ export default function OzomaticPage() {
           </div>
         </aside>
       </div>
+      )}
 
       {comfort.reduceMotion && <Note>Reduce Motion is on — motion hosts hold still.</Note>}
 
-      <section className="ozo-matic-mixer" aria-label="Layer mixer" onDragOver={onDragOver} onDrop={onFileDrop}>
+      {stageMode === 'stack' && <section className="ozo-matic-mixer" aria-label="Layer mixer" onDragOver={onDragOver} onDrop={onFileDrop}>
         <div className="ozo-matic-mixer-head">
           <h2>Mixer</h2>
           <span className="ozo-matic-note">{stack.layers.length} strip{stack.layers.length === 1 ? '' : 's'} · drag to reorder · select a strip to put it on stage · drop a local image here</span>
@@ -445,7 +453,7 @@ export default function OzomaticPage() {
             <p className="ozo-matic-note">{EFFECT_LINES[selected.effect.kind]}{selected.credit ? ` · ${creditParts(selected.credit).line}` : ''}</p>
           </div>
         )}
-      </section>
+      </section>}
     </div>
   );
 }
