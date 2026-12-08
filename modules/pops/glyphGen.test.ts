@@ -27,8 +27,8 @@ describe('generated pop glyphs', () => {
     }
   });
 
-  test('the pops with their own DockWindow (listed in src/ui/Helpers.tsx) name glyphs that exist', () => {
-    const src = readFileSync(join(import.meta.dir, '../../src/ui/Helpers.tsx'), 'utf8');
+  test('the pops with their own DockWindow (listed in src/ui/popListings.ts, once Helpers.tsx) name glyphs that exist', () => {
+    const src = ['../../src/ui/popListings.ts', '../../src/ui/Helpers.tsx'].map((f) => readFileSync(join(import.meta.dir, f), 'utf8')).join('\n');
     const listed = [...src.matchAll(/pops\.listing\(\{[^}]*?glyph: '([^']+)'/g)].map((m) => m[1]!);
     expect(listed.length).toBeGreaterThanOrEqual(3);
     for (const g of listed) expect(GLYPH_NAMES).toContain(g);
