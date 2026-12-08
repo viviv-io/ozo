@@ -2,7 +2,7 @@
 // and give it its own (Follow All Cards drops that override). The controls and settings model are maia-ui's.
 import { useState } from 'react';
 import { FoilControls, Select } from 'maia-ui';
-import { BOARD_CARDS, foilFor, holo, useHoloPrefs } from '../pages/command/board/holoPref';
+import { BOARD_CARDS, foilFor, holo, useHoloPrefs } from './holoPref';
 
 export default function HoloFoilCard() {
   const p = useHoloPrefs();

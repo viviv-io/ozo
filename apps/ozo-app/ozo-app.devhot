@@ -1,6 +1,7 @@
 # devhot config for the ozo app's native shell: on a change to its Swift, JS shim, plist, icon or project file,
 # rebuild the Mac app (Debug), swap it into ~/Applications and relaunch it in the background (open -g, never takes
-# focus), then build for iOS and install and relaunch it on every reachable device.
+# focus), then build for iOS and install it on every reachable device, without launching it there: a launch from here
+# would be muted (-ozoMuted YES) and stay silent until closed, so you open it yourself.
 # The checkout's branch picks the variant, so the same file serves both:
 #   main  ozo      io.viviv.ozo      pages from the stable server (5847), ~/Applications/ozo.app
 #   dev   ozo Dev  io.viviv.ozo.dev  pages from the dev server (5857),    ~/Applications/ozo Dev.app (Dev.xcconfig)
@@ -30,7 +31,7 @@ devhot_device() {
   local -a up=(${(f)"$(devices_reachable $DEVICES)"}) on=() d
   for d in $DEVICES; do (( ${up[(Ie)$d]} )) && on+=(--device $d) || log "$d: not reachable, skipped"; done
   (( $#on )) || return 0
-  tools/install-ios.sh $OZO_VARIANT $on --dd "$DD-ios" --quiet \
-    && log "devices: installed and relaunched on ${(j:, :)${on:#--device}}" \
+  tools/install-ios.sh $OZO_VARIANT $on --no-launch --dd "$DD-ios" --quiet \
+    && log "devices: installed on ${(j:, :)${on:#--device}} (not launched: open it yourself)" \
     || { log "devices: failed for some (log: $DD-ios/ios-build.log)"; return 1; }
 }

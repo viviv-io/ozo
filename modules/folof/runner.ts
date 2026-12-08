@@ -326,7 +326,7 @@ void main() { vec4 c = mix(texture(uTex, vUv), texture(uMeld, vUv), uMix); float
     canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true });
     const feed: ClassicFeed = { canvas, handle: null, key: '', still: false, gone: false };
     st.classic = feed; st.source = canvas; st.live = true;
-    import('../../src/command-station/sky/classic').then(({ mountClassic }) => {
+    import('../sky-classic').then(({ mountClassic }) => {
       if (feed.gone) return;
       try { feed.handle = mountClassic(canvas, { maxFps: 30, maxScale: 1, pixelBudget: 600_000 }); } catch (e) { this.opts.onError?.('classic', String(e)); }
     }).catch(() => { /* module missing: the node stays black */ });

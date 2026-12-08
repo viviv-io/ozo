@@ -1,3 +1,0 @@
-/* The Start voice queue card. Dark only; nothing moves, so Reduce Motion has nothing to calm. */
-.vq-card .vq-done { margin-top: var(--space-2); }
-.vq-card .vq-fail { color: var(--error); }

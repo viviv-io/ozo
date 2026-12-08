@@ -29,7 +29,7 @@ do {
     check("stamp: build knows nothing, server does", BuildStamp.text(branch: "", commit: "", report: R(branch: "dev", head: "1234567aa", behind: 2, app: nil)) == "dev＠1234567 · 2 behind origin")
     check("stamp: nothing known", BuildStamp.text(branch: "", commit: "", report: nil) == "")
     check("stamp: app commit unknown to the server falls back to its lag", BuildStamp.text(branch: "dev", commit: "abcdef0", report: R(branch: "dev", head: "x", behind: 1, app: .init(commit: "abcdef0", behind: nil))) == "dev＠abcdef0 · 1 behind origin")
-    check("stamp url", BuildStamp.checkURL(base: URL(string: "https://h.ts.net:5857/#/daw"), commit: "abc1234")?.absoluteString == "https://h.ts.net:5857/api/checkout?commit=abc1234")
+    check("stamp url", BuildStamp.checkURL(base: URL(string: "https://h.ts.net:5857/#/daw"), commit: "abc1234", path: "apps/ozo-app")?.absoluteString == "https://h.ts.net:5857/api/checkout?commit=abc1234&path=apps/ozo-app")
 }
 do {
     check("dev origin is own", Origin.isOwn(URL(string: "http://127.0.0.1:5847/#/daw")))

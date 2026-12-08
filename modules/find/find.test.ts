@@ -13,9 +13,8 @@ describe('find key', () => {
     expect(isFindKey(ev({ metaKey: true, shiftKey: true }), true)).toBe(false);
     expect(isFindKey(ev({ metaKey: true, altKey: true }), true)).toBe(false);
   });
-  test('starfield mounts it, and the empty offer opens fetef with the typed words', () => {
-    const app = readFileSync(new URL('../../src/command-station/StationApp.tsx', import.meta.url), 'utf8');
-    expect(app).toContain('<FindHost />');
+  // starfield (viviv-io/starfield) mounts FindHost in its station app and checks that there.
+  test('the empty offer opens fetef with the typed words', () => {
     const host = readFileSync(new URL('./FindHost.tsx', import.meta.url), 'utf8');
     expect(host).toContain('fetef.open(text)');
     expect(host).toContain('Search everywhere in ⌘K');
