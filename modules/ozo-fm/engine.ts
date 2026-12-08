@@ -558,6 +558,11 @@ export class FmRadio {
   setAutomation(a: import('./automation').AutomationSound): void { this.auto.settings = { ...a, moves: { ...a.moves } }; }
   /** A deck handing over (the page's crossfade): the outro move (bass cut, filters closing, echo-out) over `bars`. */
   automationOut(bars = 2): void { const p = this.shown.phrase; this.auto.outro(bars, p.tempo, p.genre); }
+  /** beleb on the engines with their own bus (the stream's sound.eq.strips): pipip, wubuw, tumut, breaks, sasas, vovov.
+   *  humuh, wawaw, tabat and ziriz share the pad and lead buses, and the atmosphere is a return: no EQ of their own. */
+  setEq(strips: Partial<Record<string, import('../eq/design').BelebState>>): void {
+    this.auto.setEq({ chip: strips.pipip, bass: strips.wubuw, drums: strips.tumut, breaks: strips.breaks, tex: strips.sasas, vox: strips.vovov });
+  }
   // [/automation]
 
   /** Lite: fewer engines from the next phrase (vovov, the breaks layer and the atmosphere return stop). */

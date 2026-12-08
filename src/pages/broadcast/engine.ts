@@ -34,6 +34,7 @@ import { postEvent } from '../../../modules/folof/events';
 import type { FmRadio } from '../../../modules/ozo-fm/engine';
 import { engineGain, fmEngineLevels, readSound, sameSound, stationTune, type StreamSound } from '../../../modules/broadcast/sound';
 import { StreamMurum } from './murum';
+import { EqSlot } from '../../../modules/eq/slot';
 
 const XFADE = 6;
 const FPS = 30;
@@ -52,6 +53,8 @@ interface Deck {
   fm?: FmRadio;
   /** The Generate strip (the stream cockpit): a gain between Generate and this deck's fade. */
   strip?: GainNode;
+  /** beleb on the Generate strip (sound.eq.strips.generate). */
+  eq?: EqSlot;
   /** The ozo fm station this deck plays (Tune in on the Streams page's grid), on fm's shared clock. */
   station?: { id: string; driver: { tick(): unknown; position(): { inStop: number; slot: { bar: number } }; stop(): void } };
   dispose(): void;
@@ -98,6 +101,10 @@ export class BroadcastEngine {
   readonly evolver = new Evolver();
   private blendSeenGenre: string | null = null; private blendReportAt = 0;
   private tape: AudioWorkletNode | null = null;
+  /** beleb (sound.eq): on the master before the tape and limiter, and on the murum and Generate strips. A plain wire until
+   *  a state has a band that acts. */
+  private eqMaster: EqSlot | null = null;
+  private eqMurum: EqSlot | null = null;
   private frozen: HTMLCanvasElement | null = null;
   private ownerView: OwnerVisuals = NO_OWNER;
   /** The stream mix played out to its own device (BlackHole 2ch for the capture), apart from "Hear it here", which
@@ -149,13 +156,14 @@ export class BroadcastEngine {
     this.untap = registerTap('broadcast.stream', 'Broadcast stream mix', () => this.dest.stream);
     this.monitor = c.createGain(); this.monitor.gain.value = 0;
     this.outEl = new Audio(); this.outEl.autoplay = false;
-    this.master.connect(limiter);
+    this.eqMaster = new EqSlot(c);
+    this.master.connect(this.eqMaster.input); this.eqMaster.output.connect(limiter);
     // the tape for !rewind sits between the mix and the limiter, once its worklet loads (until then, and if it never
     // does, the mix goes straight on: the stream never waits on it)
     const url = URL.createObjectURL(new Blob([TAPE_WORKLET], { type: 'text/javascript' }));
     void c.audioWorklet.addModule(url).then(() => {
       const tape = new AudioWorkletNode(c, 'ozo-tape', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
-      this.master.disconnect(limiter); this.master.connect(tape).connect(limiter); this.tape = tape;
+      const eqOut = this.eqMaster!.output; eqOut.disconnect(limiter); eqOut.connect(tape).connect(limiter); this.tape = tape;
     }).catch(() => { /* no rewind */ }).finally(() => URL.revokeObjectURL(url));
     limiter.connect(this.dest);
     this.outEl.srcObject = this.dest.stream; limiter.connect(this.analyser); limiter.connect(split); limiter.connect(this.monitor).connect(c.destination);
@@ -367,7 +375,8 @@ export class BroadcastEngine {
         // Generate plays into its own analyser and the speakers: move it into this deck instead
         // through the Generate strip (the stream cockpit), with its parts switched as the sound says
         const strip = c.createGain(); strip.gain.value = this.sound ? engineGain(this.sound, 'generate') : 1; deck.strip = strip;
-        const an = gen.flow.analyserNode; if (an) { an.disconnect(); an.connect(strip).connect(fade); }
+        const eq = (deck.eq = new EqSlot(c, this.sound?.eq.strips.generate)); // beleb on the Generate strip
+        const an = gen.flow.analyserNode; if (an) { an.disconnect(); an.connect(strip).connect(eq.input); eq.output.connect(fade); }
         if (this.sound) gen.flow.setParts(this.sound.generate);
         deck.gen = gen as unknown as Deck['gen'];
         // the voices layer's station API: its genres, sections, chip tunes and vovov (stream caps: the 24/7 station)
@@ -377,7 +386,7 @@ export class BroadcastEngine {
         const q = this.fx?.queue?.id ?? null;
         this.owner.onGenerateStart(gen as unknown as GenLike, q, deck.api ?? null);
         if (q) void fetch('/api/broadcast/chat/queue', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
-        deck.dispose = () => { try { gen.stop(); gen.dispose(); } catch { /* gone */ } fade.disconnect(); };
+        deck.dispose = () => { try { gen.stop(); gen.dispose(); } catch { /* gone */ } fade.disconnect(); deck.eq?.dispose(); };
         if (this.fx) gen.steer({ energy: Math.max(0.15, Math.min(0.9, 0.5 + this.fx.energy)) }, 0);
       } catch (e) { this.event('warn', `Generate did not start: ${(e as Error).message}`); }
       this.send({ type: 'playing', kind: 'generate' });
@@ -422,10 +431,14 @@ export class BroadcastEngine {
     for (const d of this.decks) {
       if (d.fm) this.soundFm(d.fm);
       if (d.strip) d.strip.gain.setTargetAtTime(engineGain(s, 'generate'), this.ctx.currentTime, 0.015);
+      d.eq?.set(s.eq.strips.generate);
       const flow = (d.gen as unknown as { flow?: { setParts?(p: StreamSound['generate']): void } } | undefined)?.flow;
       flow?.setParts?.(s.generate);
     }
-    this.murum ??= new StreamMurum(this.ctx, this.master, (msg) => this.event('warn', msg));
+    this.eqMaster?.set(s.eq.master);
+    if (!this.eqMurum) { this.eqMurum = new EqSlot(this.ctx); this.eqMurum.output.connect(this.master); }
+    this.eqMurum.set(s.eq.strips.murum);
+    this.murum ??= new StreamMurum(this.ctx, this.eqMurum.input, (msg) => this.event('warn', msg));
     const was = this.murum.on;
     this.murum.apply(s);
     if (!first && was !== this.murum.on) this.event('sound', this.murum.on ? 'murum: fading in under the music' : 'murum: fading out');
@@ -436,6 +449,7 @@ export class BroadcastEngine {
     fm.setTune(stationTune(s));
     fm.setEngines(fmEngineLevels(s));
     fm.setVox(s.vovov);
+    fm.setEq(s.eq.strips); // beleb on fm's own-bus engines (pipip, wubuw, tumut, breaks, sasas, vovov)
     fm.setAutomation(s.automation); // EDM-style effect automation (modules/ozo-fm/automation.ts), from the next phrase
   }
   private async pollBlend() {
@@ -895,6 +909,7 @@ export class BroadcastEngine {
     this.holoHost.remove();
     this.folof?.dispose(); this.folof = null;
     this.murum?.dispose(); this.murum = null;
+    this.eqMaster?.dispose(); this.eqMurum?.dispose(); this.eqMaster = this.eqMurum = null;
     try { this.outEl.pause(); this.outEl.srcObject = null; } catch { /* gone */ }
     // Generate's dispose may already have closed the shared context: close it once, quietly
     if (this.ctx.state !== 'closed') this.ctx.close().catch(() => { /* already closed */ });

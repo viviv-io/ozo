@@ -79,6 +79,8 @@ const Q = 1, E = 0.5, ET = 1 / 3, S = 0.25;
 /** By the genre map's family (genres.gen.json `family`). */
 export const FAMILY_AUTO: Record<string, GenreAuto> = {
   'chip / tracker': fam({ build: 0.6, riser: 0.5, pump: 0.3, release: 0.4, throws: 0.3 }),
+  // metal (Pulse pit): breakdowns are the drop, so big builds and impacts, a dry mix (few throws), barely any pump
+  'chip / metal': fam({ build: 0.7, riser: 0.8, pump: 0.15, release: 0.25, throws: 0.15, breakdown: 0.9, rides: 0.3 }),
   'bass music': fam({ build: 0.9, riser: 0.9, pitchRiser: true, pump: 0.5, release: 0.4, throws: 0.4, breakdown: 0.7, rides: 0.4 }),
   'breaks / jungle / DnB': fam({ build: 0.8, riser: 0.7, pump: 0.2, release: 0.3, throws: 0.35, breakdown: 0.6 }),
   'techno / house': fam({ build: 0.8, riser: 0.6, pump: 0.5, release: 0.5, throws: 0.3, breakdown: 0.6, rides: 0.6 }),

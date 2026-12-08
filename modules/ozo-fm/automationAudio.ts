@@ -7,8 +7,10 @@
 // then ramp; never in the past), so nothing zips or clicks. A phrase is planned when its first row is scheduled.
 import { applyLane, defaultAutomation, planOutro, planPhrase, type AutoEvent, type AutoPhrase, type AutomationSound, type Param, type Plan, type Pt, type Strip } from './automation';
 import type { DrumHit } from './compose';
+import { EqSlot } from '../eq/slot';
+import type { BelebState } from '../eq/design';
 
-interface StripNodes { hp: BiquadFilterNode; lp: BiquadFilterNode; wob?: BiquadFilterNode; level: GainNode; duck: GainNode; sends: Partial<Record<'verb' | 'dly' | 'tverb', GainNode>> }
+interface StripNodes { hp: BiquadFilterNode; lp: BiquadFilterNode; wob?: BiquadFilterNode; level: GainNode; duck: GainNode; eq: EqSlot; sends: Partial<Record<'verb' | 'dly' | 'tverb', GainNode>> }
 interface Fx { dlyIn: GainNode; verbIn: GainNode; delay: DelayNode; fb: GainNode; ret: GainNode; risers: GainNode; noise: AudioBuffer }
 
 /** Which strips send where. */
@@ -34,11 +36,12 @@ export class AutoBinding {
     const fx = this.fxFor(ctx, out);
     const biquad = (type: BiquadFilterType, f: number, q: number) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
     const gain = (v: number) => { const g = ctx.createGain(); g.gain.value = v; return g; };
-    const n: StripNodes = { hp: biquad('highpass', 20, 0.707), lp: biquad('lowpass', 20000, 0.5), level: gain(1), duck: gain(1), sends: {} };
+    const n: StripNodes = { hp: biquad('highpass', 20, 0.707), lp: biquad('lowpass', 20000, 0.5), level: gain(1), duck: gain(1), eq: new EqSlot(ctx, this.eqs[name]), sends: {} };
     if (name === 'bass') n.wob = biquad('lowpass', 20000, 3);
     let at: AudioNode = n.hp.connect(n.lp);
     if (n.wob) at = at.connect(n.wob);
-    at.connect(n.level).connect(n.duck).connect(to);
+    // beleb last (sound.eq.strips): a plain wire until its state has a band that acts
+    at.connect(n.level).connect(n.duck).connect(n.eq.input); n.eq.output.connect(to);
     for (const s of SENDS[name] ?? []) { const g = (n.sends[s] = gain(0)); n.duck.connect(g).connect(s === 'dly' ? fx.dlyIn : fx.verbIn); }
     this.strips.set(name, n);
     return n.hp;
@@ -62,6 +65,13 @@ export class AutoBinding {
     const len = ctx.sampleRate * 2, noise = ctx.createBuffer(1, len, ctx.sampleRate), d = noise.getChannelData(0);
     let seed = 7; for (let i = 0; i < len; i++) { seed = (seed * 1664525 + 1013904223) >>> 0; d[i] = seed / 2147483648 - 1; }
     return (this.fx = { dlyIn, verbIn, delay, fb, ret, risers, noise });
+  }
+
+  private eqs: Partial<Record<Strip, BelebState | null>> = {};
+  /** beleb per strip (the stream's sound.eq.strips, mapped to strips by the engine): live, click-free. */
+  setEq(eqs: Partial<Record<Strip, BelebState | null>>): void {
+    this.eqs = { ...eqs };
+    for (const [name, n] of this.strips) n.eq.set(this.eqs[name] ?? null);
   }
 
   /** The engine's row hook: plans a phrase at its first row, then plays the plan's events that fall in this row. */
