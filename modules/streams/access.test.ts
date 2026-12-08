@@ -27,3 +27,30 @@ describe('Streams access', () => {
     expect(tailnetName('nope')).toBe(null);
   });
 });
+
+import { refuse } from './access';
+describe('the owner\'s own devices', () => {
+  const ask = (o: Partial<Parameters<typeof refuse>[0]> = {}) => ({ hostname: 'box.example-net.ts.net', method: 'GET', origin: null, fetchSite: null, confirm: null, viaTailnet: true, ...o });
+  const owner = { localOrOwner: true, originHere: true };
+  test('this Mac as before', () => {
+    expect(refuse(ask({ hostname: '127.0.0.1', viaTailnet: false }), false, { localOrOwner: false, originHere: false })).toBe(null);
+    expect(refuse(ask({ hostname: '127.0.0.1', viaTailnet: false, method: 'POST', origin: 'http://127.0.0.1:5847' }), false, owner)).toBe(null);
+    expect(refuse(ask({ hostname: '127.0.0.1', viaTailnet: false, method: 'POST', origin: 'https://evil.example' }), false, owner)).toBe('not from this page');
+  });
+  test('off by default: the tailnet is refused even for the owner', () => {
+    expect(refuse(ask(), false, owner)).toMatch(/this Mac only/);
+  });
+  test('on: the owner\'s login on this Mac\'s own name only', () => {
+    expect(refuse(ask(), true, owner)).toBe(null);
+    expect(refuse(ask(), true, { localOrOwner: false, originHere: true })).toMatch(/owner/);
+    expect(refuse(ask({ hostname: '100.101.102.103' }), true, { localOrOwner: false, originHere: false })).toMatch(/owner/);
+  });
+  test('on: a write also needs this page and the confirm header', () => {
+    const w = (o: Partial<Parameters<typeof refuse>[0]>, own = owner) => refuse(ask({ method: 'POST', origin: 'https://box.example-net.ts.net:5847', confirm: '1', fetchSite: 'same-origin', ...o }), true, own);
+    expect(w({})).toBe(null);
+    expect(w({ confirm: null })).toMatch(/X-Starfield-Confirm/);
+    expect(w({ origin: null })).toBe('not from this page');
+    expect(w({ fetchSite: 'cross-site' })).toBe('not from this page');
+    expect(w({}, { localOrOwner: true, originHere: false })).toBe('not from this page');
+  });
+});

@@ -4,6 +4,8 @@
 # typed `live <build hash>`.
 #   tools/station-standby.sh print       # the plist it would install (nothing changes)
 #   tools/station-standby.sh install     # write ~/Library/LaunchAgents/<label>.plist and load it (OZO_PROJECT=<dir> to name the project)
+#        A second station on a Mac that also runs ozo's dev server gives it its own ports and stream list at install:
+#        OZO_PORT=<server> OZO_STREAMS_PORT=<manager> OZO_VIRTUAL_CONFIG=<list file> (written into the plist).
 #   tools/station-standby.sh uninstall   # unload it and move the plist to the Trash
 #   tools/station-standby.sh run         # what the login item runs (the wrapper below)
 # The wrapper: waits longer after each quick crash (5 s doubling to 5 min, reset after 10 minutes up), and rotates its
@@ -17,6 +19,7 @@ logs=~/Library/Logs/ozo-station
 bun=${BUN:-$(command -v bun)}
 # OZO_PROJECT at install goes into the plist, for a checkout that doesn't sit in its project's Tools/ folder
 project=${OZO_PROJECT:+"<key>OZO_PROJECT</key><string>${OZO_PROJECT:A}</string>"}
+ports=${OZO_PORT:+"<key>OZO_PORT</key><string>$OZO_PORT</string>"}${OZO_STREAMS_PORT:+"<key>OZO_STREAMS_PORT</key><string>$OZO_STREAMS_PORT</string>"}${OZO_VIRTUAL_CONFIG:+"<key>OZO_VIRTUAL_CONFIG</key><string>${OZO_VIRTUAL_CONFIG:A}</string>"}
 [[ -z $bun ]] && { echo "bun not found"; exit 1; }
 
 body() { cat <<PLIST
@@ -31,7 +34,7 @@ body() { cat <<PLIST
   <key>ThrottleInterval</key><integer>10</integer>
   <key>ProcessType</key><string>Interactive</string>
   <key>Nice</key><integer>0</integer>
-  <key>EnvironmentVariables</key><dict><key>PATH</key><string>${bun:h}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>$project</dict>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>${bun:h}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>$project$ports</dict>
   <key>StandardOutPath</key><string>$logs/launchd.log</string>
   <key>StandardErrorPath</key><string>$logs/launchd.log</string>
 </dict></plist>
@@ -62,7 +65,7 @@ run() {
   {
     $bun tools/station.ts --no-browser &
     local server=$!
-    $bun station-virtual/run.ts serve &
+    $bun station-virtual/run.ts serve ${OZO_STREAMS_PORT:+--port $OZO_STREAMS_PORT} &
     local manager=$!
     trap 'kill $server $manager 2>/dev/null' TERM INT
     # either one ending ends both, so launchd restarts the pair

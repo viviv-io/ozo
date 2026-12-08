@@ -6,12 +6,15 @@ export async function get<T = any>(path: string): Promise<T> {
   if (!r.ok) throw new Error(j.error ?? `${r.status}`);
   return j as T;
 }
-export async function post<T = any>(path: string, body: unknown = {}): Promise<T> {
-  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+export async function post<T = any>(path: string, body: unknown = {}, headers: Record<string, string> = {}): Promise<T> {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error ?? `${r.status}`);
   return j as T;
 }
+/** The Streams page's writes: the header the owner's devices on the tailnet must send (modules/streams/access.ts). */
+export const STEER_HEADERS = { 'X-Starfield-Confirm': '1' } as const;
+export const steer = <T = any>(path: string, body: unknown = {}) => post<T>(path, body, STEER_HEADERS);
 /** Project-relative path → audio URL. */
 export const audioUrl = (p: string) => `/api/audio?p=${encodeURIComponent(p)}`;
 export const rootAudioUrl = (root: string, p: string) => `/api/audio?root=${encodeURIComponent(root)}&p=${encodeURIComponent(p)}`;

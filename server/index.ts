@@ -52,7 +52,9 @@ if (DEV) MODULES.push(progress, privacy);
 // Broadcast (the station): dev server or --station only, loopback only; loaded only then, so a public server never
 // even imports it.
 const broadcast: typeof BroadcastRoutes | null = DEV || STATION ? await import('../modules/broadcast/routes') : null;
-if (broadcast) MODULES.push(broadcast.routes);
+// The Streams page's cards on Broadcast's routes go first through Stream from (the picked station's server) and the
+// owner's devices on the tailnet when station.json allows them (modules/streams `steer`); anything else falls through.
+if (broadcast) MODULES.push((await import('../modules/streams/routes')).steer, broadcast.routes);
 // Feature timeline (#/command/timeline): dev server only, loopback only, read only; a public server never imports it.
 const timeline: typeof import('../modules/timeline/routes') | null = DEV ? await import('../modules/timeline/routes') : null;
 if (timeline) MODULES.push(timeline.routes);

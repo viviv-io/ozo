@@ -5,7 +5,7 @@
 // maia-ui's StationGrid and StationTile.
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { GlassCard, StationGrid, StationTile, Stepper, Toggle } from 'maia-ui';
-import { post, toast } from '../../../api';
+import { steer, toast } from '../../../api';
 import type { AutopilotSettings, Steering, Tuned } from '../../../../modules/broadcast/autopilot';
 import { StationGlyph, useClock } from '../../../../modules/ozo-fm/StationList';
 import { savedGlyphStyle, stationGlyph } from '../../../../modules/ozo-fm/glyphs';
@@ -22,7 +22,7 @@ export default function StationsCard({ onAir }: { onAir: boolean }) {
   const style = savedGlyphStyle();
   const load = useCallback(async () => { try { const r = await fetch('/api/broadcast/autopilot'); if (r.ok) setV(await r.json()); } catch { /* the station is starting */ } }, []);
   useEffect(() => { void load(); const t = setInterval(() => void load(), 2000); return () => clearInterval(t); }, [load]);
-  const send = async (path: string, body: unknown) => { try { setV(await post<View>(path, body)); } catch (e) { toast((e as Error).message, 'error'); } };
+  const send = async (path: string, body: unknown) => { try { setV(await steer<View>(path, body)); } catch (e) { toast((e as Error).message, 'error'); } };
   const tune = (s: StationDef) => void send('/api/broadcast/station', { id: s.id === OWN_MIX ? null : s.id });
   const auto = v?.steering.who === 'autopilot';
   const setAuto = (on: boolean) => void (on ? send('/api/broadcast/autopilot/engage', {}) : send('/api/broadcast/autopilot/touch', { from: 'auto blend off' }));

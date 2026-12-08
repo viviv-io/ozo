@@ -8,8 +8,8 @@
 // The page is wide (Page wide): one stream per row on a laptop, two side by side on a very wide window, and a card
 // never so wide that its preview is taller than the window.
 import { useCallback, useEffect, useState } from 'react';
-import { Badge, CodeBlock, Collapsible, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Readout, ReadoutStrip, Select, ShareLink, Tabs, TextField, Toggle, Workbench, type Option } from 'maia-ui';
-import { get, post, toast } from '../../../api';
+import { Badge, ChangeConfirm, CodeBlock, Collapsible, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Readout, ReadoutStrip, Segmented, Select, ShareLink, Tabs, TextField, Toggle, Workbench, type Option } from 'maia-ui';
+import { get, steer, STEER_HEADERS, toast } from '../../../api';
 import { Page } from '../../../ui/bits';
 import { GENRES_ON_AIR } from '../../../../modules/broadcast/chat/owner';
 import { LOCKS, THEMES } from '../../../../modules/broadcast/layout';
@@ -45,7 +45,7 @@ export default function Streams() {
     get<{ looks: LookRow[] }>('/api/broadcast/looks').then((l) => setLooks([{ value: AUTO, label: 'Rotation' }, ...l.looks.filter((x) => x.onAir).map((x) => ({ value: x.id, label: x.name }))])).catch(() => {});
     get<Link>('/api/streams/link').then(setLink).catch(() => {});
   }, []);
-  const act = async (path: string, body: unknown = {}) => { try { const r = await post<{ say?: string }>(path, body); if (r.say) toast(r.say); await load(); return true; } catch (e) { toast((e as Error).message, 'error'); return false; } };
+  const act = async (path: string, body: unknown = {}) => { try { const r = await steer<{ say?: string }>(path, body); if (r.say) toast(r.say); await load(); return true; } catch (e) { toast((e as Error).message, 'error'); return false; } };
 
   const running = d?.rows.filter((r) => r.status).length ?? 0;
   return (
@@ -54,6 +54,7 @@ export default function Streams() {
       {d && !d.manager && <GlassCard variant="panel" className="st-banner"><p>The stream manager isn't running. It holds the browsers and encoders, so streams keep going when the dev server restarts.</p><PrimaryButton onClick={() => void act('/api/streams/manager')}>Start the manager</PrimaryButton></GlassCard>}
       {d?.ready && <GlassCard variant="panel" className="st-banner"><p>{d.ready}</p></GlassCard>}
       {d && d.problems.length > 0 && <GlassCard variant="panel" className="st-banner"><p>Config: {d.problems.join(' · ')}</p></GlassCard>}
+      <StreamFrom onSwitched={() => void load()} />
       <StationsCard onAir={Boolean(d?.rows.some((r) => r.status?.mode === 'live' && r.status.state === 'recording'))} />
       <ViewerSheet />
       <AutopilotCard />
@@ -152,7 +153,7 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu }: { r: Row; tick: 
         </div>
       </div>
       <Workbench label={id} stage={stage} below={below} inspector={inspector} inspectorWidth={340} />
-      <ConfirmDialog open={remove} title={`Remove ${id}?`} body="It comes out of the stream list (~/.config/ozo/virtual.json). Its recordings stay." confirmLabel="Remove" danger onCancel={() => setRemove(false)} onConfirm={() => { setRemove(false); void fetch(base, { method: 'DELETE' }).then(async (x) => { const j = await x.json().catch(() => ({})); toast(j.say ?? j.error ?? 'done', x.ok ? 'ok' : 'error'); }); }} />
+      <ConfirmDialog open={remove} title={`Remove ${id}?`} body="It comes out of the stream list (~/.config/ozo/virtual.json). Its recordings stay." confirmLabel="Remove" danger onCancel={() => setRemove(false)} onConfirm={() => { setRemove(false); void fetch(base, { method: 'DELETE', headers: STEER_HEADERS }).then(async (x) => { const j = await x.json().catch(() => ({})); toast(j.say ?? j.error ?? 'done', x.ok ? 'ok' : 'error'); }); }} />
       {live && <GoLive id={id} dest={s.dest} base={base} build={build} dirty={dirty} onClose={() => setLive(false)} act={act} />}
     </GlassCard>
   );
@@ -192,7 +193,7 @@ function GoLive({ id, dest, base, build, dirty, onClose, act }: { id: string; de
   const [c, setC] = useState<Prepared | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
-  const prepare = useCallback(() => { setC(null); setErr(null); setTyped(''); post<Prepared>(`${base}/live/prepare`).then(setC).catch((e) => setErr((e as Error).message)); }, [base]);
+  const prepare = useCallback(() => { setC(null); setErr(null); setTyped(''); steer<Prepared>(`${base}/live/prepare`).then(setC).catch((e) => setErr((e as Error).message)); }, [base]);
   useEffect(prepare, [prepare]);
   const ok = c !== null && phraseOk(typed, c.phrase);
   return (
@@ -237,6 +238,42 @@ function PhoneLink({ link }: { link: Link | null }) {
     <GlassCard variant="panel" className="st-add">
       <h2>On your phone</h2>
       {link.url && link.tailnet ? <ShareLink url={link.url} label="Streams page (tailnet)" compact /> : <p className="dim">{link.url ? `Tailnet link: ${link.url} — ` : ''}{link.why ?? 'not available'}</p>}
+    </GlassCard>
+  );
+}
+
+interface FromRow { id: string; name: string; here: boolean; live: string[] | null }
+interface From { stations: FromRow[]; from: string | null; default: string | null; why: string | null }
+/** Stream from: which station Mac this page drives (modules/streams/stations.ts). One is live per stream key: a switch
+ *  away from a live station stops its streams first, behind a ChangeConfirm that says so; going live stays the owner's. */
+function StreamFrom({ onSwitched }: { onSwitched: () => void }) {
+  const [f, setF] = useState<From | null>(null);
+  const [to, setTo] = useState<FromRow | null>(null);
+  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const load = useCallback(() => { get<From>('/api/streams/from').then(setF).catch(() => setF(null)); }, []);
+  useEffect(() => { load(); const t = setInterval(load, 10_000); return () => clearInterval(t); }, [load]);
+  if (!f || !f.stations.length) return f?.why ? <GlassCard variant="panel" className="st-banner"><p>Stream from: {f.why}</p></GlassCard> : null;
+  const cur = f.stations.find((s) => s.id === f.from) ?? f.stations[0];
+  const say = (s: FromRow) => (s.live === null ? 'not answering' : s.live.length ? `live: ${s.live.join(', ')}` : 'not live');
+  const confirm = async () => {
+    if (!to) return;
+    setBusy(true); setErr('');
+    try { const r = await steer<{ say: string }>('/api/streams/from', { to: to.id, stopLive: Boolean(cur.live?.length) }); toast(r.say); setTo(null); load(); onSwitched(); }
+    catch (e) { setErr((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <GlassCard variant="panel" className="st-from">
+      <div className="st-from-row">
+        <Segmented label="Stream from" showLabel value={cur.id} options={f.stations.map((s) => ({ value: s.id, label: `${s.name}${s.id === f.default ? ' (default)' : ''}` }))}
+          onChange={(id) => { const s = f.stations.find((x) => x.id === id); if (s && s.id !== cur.id) { setErr(''); setTo(s); } }} />
+        <p className="dim st-note">{f.stations.map((s) => `${s.name}: ${say(s)}`).join(' · ')}. One station is live per stream key; Go live refuses while the other one is.</p>
+      </div>
+      <ChangeConfirm open={!!to} title={`Stream from ${to?.name ?? ''}?`}
+        summary={cur.live?.length ? <>This stops the live stream on {cur.name} ({cur.live.join(', ')}) first. It comes back only when you go live again, from {to?.name}.</> : <>Nothing is live on {cur.name}. Nothing goes live on {to?.name}: that stays your Go live.</>}
+        changes={[{ label: 'This page drives', from: cur.name, to: to?.name ?? '' }, ...(cur.live?.length ? [{ label: `Live on ${cur.name}`, from: cur.live.join(', '), to: 'stopped' }] : [])]}
+        confirmLabel={cur.live?.length ? `Stop ${cur.name} and switch` : 'Switch'} busy={busy} busyLabel="Switching…" error={err || undefined}
+        onConfirm={() => void confirm()} onCancel={() => { if (!busy) setTo(null); }} />
     </GlassCard>
   );
 }

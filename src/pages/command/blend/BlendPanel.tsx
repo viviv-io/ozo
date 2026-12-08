@@ -3,7 +3,7 @@
 // Every change applies to the running pages within a second (they read /api/broadcast/blend): no restart.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, Checkbox, GlassCard, Meter, PillButton, Segmented, Slider, Toggle } from 'maia-ui';
-import { get, post, toast } from '../../../api';
+import { get, steer, toast } from '../../../api';
 import { GENRES_ON_AIR } from '../../../../modules/broadcast/chat/owner';
 import { activeWeights, barsText, genreName, morphScale, type BlendEngine, type BlendSettings, type BlendView } from '../../../../modules/broadcast/blend';
 import { FM_FAMILIES, fmGenre } from '../../../../modules/broadcast/fmGenres';
@@ -33,7 +33,7 @@ export default function BlendPanel() {
     if (p.timer) clearTimeout(p.timer);
     p.timer = setTimeout(() => {
       const body = p.patch; p.patch = {}; p.timer = null;
-      post<BlendView>('/api/broadcast/blend', body).then((x) => { setV(x); if (!pending.current.timer) setDraft(x.settings); }).catch((e) => toast((e as Error).message, 'error'));
+      steer<BlendView>('/api/broadcast/blend', body).then((x) => { setV(x); if (!pending.current.timer) setDraft(x.settings); }).catch((e) => toast((e as Error).message, 'error'));
     }, 250);
   };
 
@@ -61,7 +61,7 @@ export default function BlendPanel() {
       </div>
       <div className="bl-top">
         <Toggle label="Auto-evolve" description={s.on ? 'Drifts through the blend on its own; your picks and chat lean it' : 'Off: the stream keeps the last genre picked'} checked={s.on} onChange={(on) => change({ on })} />
-        <PillButton onClick={() => void post<BlendView>('/api/broadcast/blend/next').then(setV).then(() => toast('Next genre on the next bar'))} disabled={!s.on || inBlend.length < 2} title={inBlend.length < 2 ? 'Needs two genres in the blend' : undefined}>Next genre now</PillButton>
+        <PillButton onClick={() => void steer<BlendView>('/api/broadcast/blend/next').then(setV).then(() => toast('Next genre on the next bar'))} disabled={!s.on || inBlend.length < 2} title={inBlend.length < 2 ? 'Needs two genres in the blend' : undefined}>Next genre now</PillButton>
       </div>
       {v.now.length > 0 && <ul className="bl-now">
         {v.now.map((n) => <li key={n.stream}>

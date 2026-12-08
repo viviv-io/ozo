@@ -52,3 +52,8 @@
 .st-live p { margin: 0; }
 /* ozo's app.css has an older .meter (a tall level bar); maia-ui's Meter here is the thin horizontal one */
 .st-health .meter { width: auto; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); }
+
+/* Stream from: the station switch above the cards. */
+.st-from { margin-bottom: var(--space-3, 12px); }
+.st-from-row { display: flex; align-items: flex-end; gap: 8px 16px; flex-wrap: wrap; }
+.st-from-row .st-note { margin: 0; }

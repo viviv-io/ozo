@@ -4,7 +4,7 @@
 // on stream now; and what viewers asked for lately. Twitch can't autocomplete bot commands, so these stand in for it.
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Collapsible, CopyButton, GlassCard, PillButton } from 'maia-ui';
-import { get, post, toast } from '../../../api';
+import { get, steer, toast } from '../../../api';
 import type { Sheet } from '../../../../modules/broadcast/chat/cheatsheet';
 import { StationGlyph } from '../../../../modules/ozo-fm/StationList';
 import { savedGlyphStyle } from '../../../../modules/ozo-fm/glyphs';
@@ -19,7 +19,7 @@ export default function ViewerSheet() {
   const [d, setD] = useState<Data | null>(null);
   const load = useCallback(async () => { try { setD(await get<Data>('/api/broadcast/chat/cheatsheet')); } catch { /* the station is starting */ } }, []);
   useEffect(() => { void load(); const t = setInterval(() => void load(), 5000); return () => clearInterval(t); }, [load]);
-  const show = (kind: 'stations' | 'looks' | 'commands') => void post('/api/broadcast/chat/show', { kind }).then(() => toast(`Showing ${kind === 'commands' ? 'the cheat sheet' : kind} on stream`)).catch((e) => toast((e as Error).message, 'error'));
+  const show = (kind: 'stations' | 'looks' | 'commands') => void steer('/api/broadcast/chat/show', { kind }).then(() => toast(`Showing ${kind === 'commands' ? 'the cheat sheet' : kind} on stream`)).catch((e) => toast((e as Error).message, 'error'));
   if (!d) return <GlassCard variant="panel" className="vs-card"><h2>Viewer commands</h2><p className="dim">Loading…</p></GlassCard>;
   const style = savedGlyphStyle(), s = d.sheet;
   return (

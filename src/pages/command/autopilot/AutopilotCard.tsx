@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Badge, GlassCard, Stepper, Toggle } from 'maia-ui';
 import type { AutopilotSettings, Steering } from '../../../../modules/broadcast/autopilot';
 import './autopilot.css';
+import { STEER_HEADERS } from '../../../api';
 
 interface View { settings: AutopilotSettings; steering: Steering; now: number }
 const hm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -30,7 +31,7 @@ export default function AutopilotCard({ base = '' }: { base?: string }) {
   useEffect(() => { void load(); const t = setInterval(() => void load(), 5000); return () => clearInterval(t); }, [load]);
   const set = async (patch: Partial<AutopilotSettings>) => {
     setV((x) => (x ? { ...x, settings: { ...x.settings, ...patch } } : x));
-    try { const r = await fetch(`${base}/api/broadcast/autopilot`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) }); if (r.ok) setV(await r.json()); } catch { void load(); }
+    try { const r = await fetch(`${base}/api/broadcast/autopilot`, { method: 'POST', headers: { 'content-type': 'application/json', ...(base ? {} : STEER_HEADERS) }, body: JSON.stringify(patch) }); if (r.ok) setV(await r.json()); } catch { void load(); }
   };
   if (!v) return <GlassCard variant="panel" className="ap-card"><h2>Autopilot</h2><p className="dim">{err || 'Loading…'}</p></GlassCard>;
   const l = pilotLine(v), s = v.settings;

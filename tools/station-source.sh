@@ -3,8 +3,9 @@
 # starfield's Station source page (modules/station-source) sends this script over ssh (`ssh <host> /bin/zsh -s -- …`),
 # so it needs nothing installed on the station Mac first; it also runs there by hand.
 #   station-source.sh status  TARGET                  where the login item runs, both builds, the streams (key=value lines)
-#   station-source.sh prepare TARGET ORIGIN           clone or update ozo and its four linked packages beside TARGET at
-#                                                     origin/main, install, link, build dist/station. Nothing restarts.
+#   station-source.sh prepare TARGET ORIGIN [BRANCH]  clone or update ozo and its four linked packages beside TARGET at
+#                                                     origin/main (ozo at origin/BRANCH when given: a dev dry run),
+#                                                     install, link, build dist/station. Nothing restarts.
 #                                                     ORIGIN is a git base (git@host:owner) or a folder of <repo>.bundle
 #                                                     files (sent from another Mac, for a station Mac with no git login).
 #   station-source.sh switch  TARGET [PROJECT]        move the login item to TARGET (prepared, same build) and start it
@@ -23,6 +24,9 @@ packages=(maia-ui holo-arsenal theory push-mapper)
 mkdir -p $logs
 
 fail() { print -r -- "error=$*"; exit 1; }
+# the login item's own ports (a second station on a Mac with a dev server has its own; else 5849)
+env_of() { [[ -f $plist ]] && plutil -extract EnvironmentVariables.$1 raw $plist 2>/dev/null || true; }
+manager_port() { local p=$(env_of OZO_STREAMS_PORT); print -r -- ${p:-5849}; }
 running() { [[ -f $plist ]] && plutil -extract WorkingDirectory raw $plist 2>/dev/null || true; }
 # a checkout's build (one inside a bigger repo's folder counts: the standby logs the same); own() only for its own repo
 hash() { [[ -n $1 && -d $1 ]] && git -C $1 rev-parse --short=10 HEAD 2>/dev/null || true; }
@@ -39,15 +43,19 @@ status() {
   print -r -- "target_main=$([[ -d $target/.git ]] && git -C $target rev-parse --short=10 origin/main 2>/dev/null || true)"
   print -r -- "ready=$(cat $ready 2>/dev/null || true)"
   print -r -- "previous=$(cat $previous 2>/dev/null || true)"
-  print -r -- "streams=$(curl -s -m 3 127.0.0.1:5849/streams | tr -d '\n' || true)"
+  print -r -- "streams=$(curl -s -m 3 127.0.0.1:$(manager_port)/streams | tr -d '\n' || true)"
 }
 
 prepare() {
-  local target=$(expand $1) origin=$2
+  local target=$(expand $1) origin=$2 branch=${3:-main}
+  [[ $branch =~ '^[A-Za-z0-9._/-]+$' ]] || fail "bad branch name"
   [[ -n $origin ]] || fail "say where the repos come from (a git base such as git@github.com:<owner>)"
   [[ $target == "$(running)" ]] && fail "the station runs from $target now; prepare another checkout"
   command -v bun >/dev/null || fail "bun not found on the station Mac"
   local parent=${target:h} r d bundles=""
+  # the packages link inside the station's own folder, never in this Mac's shared bun links: on a Mac that also has
+  # dev checkouts (a second station beside a dev server), a global `bun link` here would repoint them at this copy
+  export BUN_INSTALL_GLOBAL_DIR=$parent/.bun-links
   [[ -d $(expand $origin) ]] && bundles=$(expand $origin)
   mkdir -p $parent
   for r in ozo $packages; do
@@ -61,7 +69,12 @@ prepare() {
       git -C $d fetch -q origin
     fi
     [[ -z $(git -C $d status --porcelain --untracked-files=no) ]] || fail "$d has local changes; nothing was changed"
-    git -C $d checkout -q -B main origin/main
+    if [[ $r == ozo && $branch != main ]]; then
+      if [[ -n $bundles ]]; then git -C $d fetch -q $bundles/$r.bundle +refs/remotes/origin/$branch:refs/remotes/origin/$branch; fi
+      git -C $d checkout -q -B $branch origin/$branch
+    else
+      git -C $d checkout -q -B main origin/main
+    fi
   done
   for r in $packages; do print "step=install $r"; (cd $parent/$r && bun install --silent && bun link >/dev/null); done
   print "step=install ozo"
@@ -79,8 +92,10 @@ move() {
   local dir=$1 project=$2 run=$(running)
   [[ -x $dir/tools/station-standby.sh ]] || fail "$dir has no tools/station-standby.sh"
   [[ -n $run && $run != $dir ]] && print -r -- $run > $previous
+  # the station's own ports and stream list go with it (a second station on a Mac with a dev server)
+  local port=$(env_of OZO_PORT) mport=$(env_of OZO_STREAMS_PORT) vlist=$(env_of OZO_VIRTUAL_CONFIG)
   launchctl bootout gui/$(id -u)/$label 2>/dev/null || true
-  OZO_PROJECT=$project $dir/tools/station-standby.sh install >/dev/null
+  OZO_PROJECT=$project OZO_PORT=$port OZO_STREAMS_PORT=$mport OZO_VIRTUAL_CONFIG=$vlist $dir/tools/station-standby.sh install >/dev/null
   print -r -- "switched=$dir"
 }
 
