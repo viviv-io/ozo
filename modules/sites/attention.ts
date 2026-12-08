@@ -19,7 +19,10 @@ export function attentionOf(o: Pick<Overview, 'sites' | 'history'>): Item[] {
     }
     if (s.pipeline?.error) out.push({ id: `${s.id}:pipe`, site: s.id, kind: 'Pipeline', title: `${s.id}: the pipeline stopped`, detail: s.pipeline.error, sev: 'bad' });
     const fail = (o.history[s.id] ?? []).find((r) => r.kind === 'fail');
-    if (fail && time(fail.at) > time(s.live?.at)) out.push({ id: `${s.id}:fail:${fail.commit}`, site: s.id, kind: kindOfStep(fail.step), title: `${s.id}: a ${fail.target ?? ''} ${kindOfStep(fail.step) === 'Build' ? 'build' : 'step'} failed`.replace('  ', ' '), detail: `${fail.commit ?? ''}${fail.step ? ` at ${fail.step}` : ''}${fail.note ? `: ${fail.note}` : ''}`.trim(), sev: 'bad' });
+    // A later smoke test that passed on this site means the pipeline has moved on (a rebuilt preview, a new commit): the old failure
+    // is history, not something needing attention.
+    const cleared = !!fail && (o.history[s.id] ?? []).some((r) => r.kind === 'smoke' && r.smoke?.result === 'pass' && time(r.at) > time(fail.at));
+    if (fail && !cleared && time(fail.at) > time(s.live?.at)) out.push({ id: `${s.id}:fail:${fail.commit}`, site: s.id, kind: kindOfStep(fail.step), title: `${s.id}: a ${fail.target ?? ''} ${kindOfStep(fail.step) === 'Build' ? 'build' : 'step'} failed`.replace('  ', ' '), detail: `${fail.commit ?? ''}${fail.step ? ` at ${fail.step}` : ''}${fail.note ? `: ${fail.note}` : ''}`.trim(), sev: 'bad' });
     if (s.health.state === 'down') out.push({ id: `${s.id}:down`, site: s.id, kind: 'Down', title: `${s.id}: not answering`, detail: s.health.code ? `Answered ${s.health.code}.` : 'No answer.', sev: 'bad' });
     if (s.gate.pin === 'failed' || s.gate.owner === 'failed') out.push({ id: `${s.id}:gate`, site: s.id, kind: 'Gate', title: `${s.id}: the gate did not take`, detail: 'The last push of its PIN or owner key failed.', sev: 'warn' });
   }
