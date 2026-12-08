@@ -1,23 +1,36 @@
 # devhot config for the ozo app's native shell: on a change to its Swift, JS shim, plist, icon or project file,
 # rebuild the Mac app (Debug), swap it into ~/Applications and relaunch it in the background (open -g, never takes
-# focus), then build for iOS and install and relaunch it on the iPhone. The pages inside come from ozo's dev server
-# (Vite on 5847; the devices reach it over the tailnet), which hot-updates on its own.
-# PHONE overrides the device (name or UDID); default Antares. DEVHOT_NO_DEVICE=1 skips the phone.
-name=ozo-app
-watch=(Ozo Ozo.xcodeproj/project.pbxproj)
-exts=(swift js plist json pbxproj png)
-PHONE=${PHONE:-Antares}
-DD=${DD:-${TMPDIR:-/tmp}/ozo-app-build}
+# focus), then build for iOS and install and relaunch it on every reachable device.
+# The checkout's branch picks the variant, so the same file serves both:
+#   main  ozo      io.viviv.ozo      pages from the stable server (5847), ~/Applications/ozo.app
+#   dev   ozo Dev  io.viviv.ozo.dev  pages from the dev server (5857),    ~/Applications/ozo Dev.app (Dev.xcconfig)
+# The build bakes the branch and commit in for the stamp (VIVIV_BRANCH, VIVIV_COMMIT). The checkout itself follows its
+# branch through ozo-dev.devhot (the server's config), so a merge into dev rebuilds ozo Dev here and on the devices.
+# DEVICES overrides the list (names or UDIDs, space-separated); PHONE=X means just X. DEVHOT_NO_DEVICE=1 skips them.
+OZO_BRANCH=$(git branch --show-current 2>/dev/null)
+if [[ $OZO_BRANCH == dev ]]; then
+  name=ozo-app-dev; OZO_XC=(-xcconfig Dev.xcconfig); OZO_PRODUCT="ozo Dev"; OZO_VARIANT=(--dev)
+else
+  name=ozo-app; OZO_XC=(); OZO_PRODUCT=ozo; OZO_VARIANT=()
+fi
+watch=(Ozo Ozo.xcodeproj/project.pbxproj Dev.xcconfig)
+exts=(swift js plist json pbxproj png xcconfig)
+DEVICES=(${=${PHONE:-${DEVICES:-Antares Deneb Lyra Pollux}}})
+DD=${DD:-${TMPDIR:-/tmp}/$name-build}
 devhot_build() {
-  xcodebuild DEVELOPMENT_TEAM="$(cat "$HOME/.config/ozo/team-id" 2>/dev/null)" -project Ozo.xcodeproj -scheme Ozo -destination 'platform=macOS' -configuration Debug -derivedDataPath "$DD" build
+  xcodebuild DEVELOPMENT_TEAM="$(cat "$HOME/.config/ozo/team-id" 2>/dev/null)" -project Ozo.xcodeproj -scheme Ozo $OZO_XC -destination 'platform=macOS' \
+    -configuration Debug -derivedDataPath "$DD" VIVIV_BRANCH="$OZO_BRANCH" VIVIV_COMMIT="$(git rev-parse --short=9 HEAD)" build
 }
-app=$DD/Build/Products/Debug/ozo.app
-proc=ozo
-install_to=$HOME/Applications/ozo.app
+app="$DD/Build/Products/Debug/$OZO_PRODUCT.app"
+proc=$OZO_PRODUCT
+install_to="$HOME/Applications/$OZO_PRODUCT.app"
 relaunch=always
 
 devhot_device() {
-  tools/install-ios.sh --device "$PHONE" --dd "$DD-ios" --quiet \
-    && log "phone: installed and relaunched on $PHONE" \
-    || { log "phone: failed (is $PHONE unlocked and nearby? log: $DD-ios/ios-build.log)"; return 1; }
+  local -a up=(${(f)"$(devices_reachable $DEVICES)"}) on=() d
+  for d in $DEVICES; do (( ${up[(Ie)$d]} )) && on+=(--device $d) || log "$d: not reachable, skipped"; done
+  (( $#on )) || return 0
+  tools/install-ios.sh $OZO_VARIANT $on --dd "$DD-ios" --quiet \
+    && log "devices: installed and relaunched on ${(j:, :)${on:#--device}}" \
+    || { log "devices: failed for some (log: $DD-ios/ios-build.log)"; return 1; }
 }

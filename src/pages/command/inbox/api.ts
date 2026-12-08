@@ -18,7 +18,7 @@ export const shortHash = (h: string | null) => (h ? h.slice(0, 9) : 'unknown');
 
 export type Result = { ok: boolean; message: string };
 /** Press one row. Everything the server needs to check again is sent: the row's own site, hash, repo, choice. */
-export async function press(item: Item, choice?: string): Promise<Result> {
+export async function press(item: Item, choice?: string, dry = false): Promise<Result> {
   const a = item.action as Record<string, any>;
   try {
     if (a.type === 'deploy') {
@@ -29,6 +29,7 @@ export async function press(item: Item, choice?: string): Promise<Result> {
       const r = await post<{ job: unknown; why: string | null }>(`/api/station-source/${a.op}`, { stopLive: (a.live?.length ?? 0) > 0 }, { 'X-Starfield-Confirm': '1' });
       return r.why ? { ok: false, message: r.why } : { ok: true, message: `${a.op === 'switch' ? 'Switching' : 'Preparing'} started. Follow it on the Station source page.` };
     }
+    if (a.type === 'promote') return await post<Result>('/api/inbox/promote', { repo: a.repo, hash: item.hash, dry, nonce: await askNonce() }, { 'X-Starfield-Confirm': '1' });
     if (a.type === 'pr') return await post<Result>('/api/inbox/merge', { id: item.id, hash: item.hash, nonce: await askNonce() });
     if (a.type === 'decision') {
       const r = await post<{ ok?: boolean; label?: string; error?: string }>('/api/inbox/decide', { id: item.id, choice, nonce: await askNonce() });

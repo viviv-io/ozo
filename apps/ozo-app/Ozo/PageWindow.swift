@@ -5,6 +5,7 @@
 import AppKit
 import UniformTypeIdentifiers
 import WebKit
+import SwiftUI
 
 final class PageWindow: NSWindowController, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     let web: WKWebView
@@ -35,6 +36,7 @@ final class PageWindow: NSWindowController, NSWindowDelegate, WKNavigationDelega
         web.uiDelegate = self
         window.contentView = web
         placeWindow(key: given == nil ? "ozo.window.main" : Origin.frameKey(url), size: size)
+        if given == nil { addStamp(to: window) }
         watches.append(web.observe(\.title) { [weak self] _, _ in self?.retitle() })
         watches.append(web.observe(\.url) { [weak self] _, _ in self?.retitle(); self?.remember() })
         if given == nil, let url { load(url) }
@@ -52,6 +54,17 @@ final class PageWindow: NSWindowController, NSWindowDelegate, WKNavigationDelega
             w.setFrameTopLeftPoint(w.cascadeTopLeft(from: NSPoint(x: front.frame.minX, y: front.frame.maxY)))
         } else { w.center() }
         if !taken { w.setFrameAutosaveName(key) }
+    }
+
+    /// The branch@commit stamp (BuildStamp.swift), small and dim at the right of the title bar.
+    private func addStamp(to window: NSWindow) {
+        StampModel.shared.start { Origin.base }
+        let host = NSHostingView(rootView: StampLabel())
+        host.frame = NSRect(x: 0, y: 0, width: 220, height: 22)
+        let acc = NSTitlebarAccessoryViewController()
+        acc.view = host
+        acc.layoutAttribute = .trailing
+        window.addTitlebarAccessoryViewController(acc)
     }
 
     func show() {
@@ -89,7 +102,7 @@ final class PageWindow: NSWindowController, NSWindowDelegate, WKNavigationDelega
     private func showOffline(_ error: Error) {
         offline = true
         window?.title = "ozo · waiting for the server"
-        let hint = Origin.isDev ? "cd ozo &amp;&amp; bun run dev" : "cd ozo &amp;&amp; OZO_PORT=\(Origin.offlinePort) bun server/index.ts"
+        let hint = Origin.isDev ? "devhot up" : "cd ozo &amp;&amp; OZO_PORT=\(Origin.offlinePort) bun server/index.ts"
         let html = """
         <!doctype html><meta charset=utf-8><style>html,body{margin:0;height:100%;background:\(Ground.css);color:#c9c9d6;font:15px/1.5 -apple-system,system-ui;display:grid;place-items:center}
         main{max-width:520px;padding:32px;text-align:left}h1{font-size:20px;color:#fff;margin:0 0 8px}code{font:13px ui-monospace,Menlo;color:#a99bff}

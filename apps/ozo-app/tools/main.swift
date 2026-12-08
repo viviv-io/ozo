@@ -21,6 +21,17 @@ do {
     check("pitch bend", p.feed([0xE0, 0, 64]) == [[0xE0, 0, 64]])
 }
 do {
+    typealias R = BuildStamp.Report
+    let r = R(branch: "dev", head: "bbbbbbb22", behind: 0, app: .init(commit: "aaaaaaa11", behind: 3))
+    check("stamp: build and behind", BuildStamp.text(branch: "dev", commit: "aaaaaaa1111", report: r) == "dev＠aaaaaaa · 3 behind origin")
+    check("stamp: level", BuildStamp.text(branch: "main", commit: "abcdef0123", report: R(branch: "main", head: "abcdef012", behind: 0, app: .init(commit: "abcdef012", behind: 0))) == "main＠abcdef0")
+    check("stamp: no server", BuildStamp.text(branch: "dev", commit: "abcdef0123", report: nil) == "dev＠abcdef0")
+    check("stamp: build knows nothing, server does", BuildStamp.text(branch: "", commit: "", report: R(branch: "dev", head: "1234567aa", behind: 2, app: nil)) == "dev＠1234567 · 2 behind origin")
+    check("stamp: nothing known", BuildStamp.text(branch: "", commit: "", report: nil) == "")
+    check("stamp: app commit unknown to the server falls back to its lag", BuildStamp.text(branch: "dev", commit: "abcdef0", report: R(branch: "dev", head: "x", behind: 1, app: .init(commit: "abcdef0", behind: nil))) == "dev＠abcdef0 · 1 behind origin")
+    check("stamp url", BuildStamp.checkURL(base: URL(string: "https://h.ts.net:5857/#/daw"), commit: "abc1234")?.absoluteString == "https://h.ts.net:5857/api/checkout?commit=abc1234")
+}
+do {
     check("dev origin is own", Origin.isOwn(URL(string: "http://127.0.0.1:5847/#/daw")))
     check("api origin is own", Origin.isOwn(URL(string: "http://localhost:47137/api/health")))
     check("offline origin is own", Origin.isOwn(URL(string: "http://127.0.0.1:47138/")))

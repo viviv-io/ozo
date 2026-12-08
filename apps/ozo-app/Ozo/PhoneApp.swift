@@ -56,9 +56,11 @@ struct PageScene: View {
                 WebHost(page: page).ignoresSafeArea(.keyboard)
             }
         }
+        .overlay(alignment: .bottomTrailing) { StampLabel().padding(4) }
         .preferredColorScheme(.dark)
         .focusedSceneValue(\.ozoPage, page)
         .onAppear {
+            StampModel.shared.start { Origin.base }
             page.openWindow = { openWindow(id: "page", value: $0) }
             page.closeWindow = { dismissWindow() }
         }
