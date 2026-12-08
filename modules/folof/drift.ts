@@ -25,11 +25,33 @@ export interface DriftSettings {
   min: number;
 }
 
+/** Empty looks on purpose: the early voxel-only seed (shell/ecto/chrome overweight) made Change often /
+ *  autopilot bounce on Chrome voxel garden. Autopilot fills equal-weight loved peers via rideStart. */
 export const DEFAULT_DRIFT: DriftSettings = {
   on: false,
-  looks: [{ id: 'voxel-shell', weight: 3 }, { id: 'voxel-ecto-bloom', weight: 2 }, { id: 'voxel-chrome', weight: 2 }],
+  looks: [],
   hold: 90, vary: 0.35, meld: 4, wander: 0.5, follow: true, min: 30,
 };
+
+/** Early enthusiasm seed: only the three voxel looks (any weights). Autopilot treats this as "no set". */
+export function isVoxelDefaultSeed(looks: readonly { id: string }[]): boolean {
+  if (!looks.length) return true;
+  if (looks.length > 3) return false;
+  const ids = new Set(['voxel-shell', 'voxel-ecto-bloom', 'voxel-chrome']);
+  return looks.every((l) => ids.has(l.id));
+}
+
+/** Leftover Change often / equal-peer pool from when chrome was still loved: chrome plus current loved peers, all weight 1. */
+export function isChromeLeftoverPeers(looks: readonly { id: string; weight: number }[], loved: readonly string[]): boolean {
+  if (!looks.some((l) => l.id === 'voxel-chrome')) return false;
+  const allow = new Set<string>([...loved, 'voxel-chrome']);
+  return looks.every((l) => allow.has(l.id) && l.weight === 1);
+}
+
+/** True when autopilot should replace the running set with equal-weight loved peers. */
+export function driftNeedsLovedPeers(looks: readonly { id: string; weight: number }[], loved: readonly string[] = []): boolean {
+  return isVoxelDefaultSeed(looks) || isChromeLeftoverPeers(looks, loved);
+}
 
 /** A change to the settings, from a shell line or the panel. A weight of 0 takes a look out. */
 export interface DriftPatch {

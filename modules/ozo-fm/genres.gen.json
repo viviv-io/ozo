@@ -96,6 +96,12 @@
    "label": "chip / metal",
    "x": 0.905,
    "y": 0.245
+  },
+  {
+   "id": "fam-swing-big-band",
+   "label": "swing / big band",
+   "x": 0.305,
+   "y": 0.945
   }
  ],
  "genres": [
@@ -1945,6 +1951,63 @@
    "warp": 0.1,
    "air": 0.1,
    "kit": "Chip Kit"
+  },
+  {
+   "id": "swing-era",
+   "label": "swing era",
+   "family": "swing / big band",
+   "x": 0.27,
+   "y": 0.95,
+   "tempo": 156,
+   "swing": 0.68,
+   "drums": "swing",
+   "kit": "Model E · Parlour",
+   "density": 0.45,
+   "chip": 0.1,
+   "acid": 0,
+   "pad": 0.35,
+   "padEngine": "humuh",
+   "texture": "Worn record",
+   "bass": "walk",
+   "bright": 0.78,
+   "modes": [
+    "major",
+    "mixolydian",
+    "dorian"
+   ],
+   "brk": 0,
+   "brkStyle": "breaks",
+   "brkKit": "Model E · Parlour",
+   "warp": 0,
+   "air": 0.35
+  },
+  {
+   "id": "big-band",
+   "label": "big band",
+   "family": "swing / big band",
+   "x": 0.34,
+   "y": 0.94,
+   "tempo": 140,
+   "swing": 0.65,
+   "drums": "swing",
+   "kit": "Model E · Parlour",
+   "density": 0.5,
+   "chip": 0.08,
+   "acid": 0,
+   "pad": 0.45,
+   "padEngine": "wawaw",
+   "texture": "Tape bed",
+   "bass": "walk",
+   "bright": 0.72,
+   "modes": [
+    "major",
+    "mixolydian"
+   ],
+   "brk": 0,
+   "brkStyle": "breaks",
+   "brkKit": "Model E · Parlour",
+   "warp": 0,
+   "air": 0.4
   }
  ]
 }

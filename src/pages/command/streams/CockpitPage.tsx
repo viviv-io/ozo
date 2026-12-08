@@ -7,17 +7,19 @@ import { Badge, GlassCard, PillButton } from 'maia-ui';
 import { get } from '../../../api';
 import { Page } from '../../../ui/bits';
 import BlendPanel from '../blend/BlendPanel';
-import { MurumSection, TuneSound } from './CockpitControls';
+import { TuneSound } from './CockpitControls';
 import { CockpitNav, CockpitSection } from './Section';
 import { SoundsGood } from './SoundPanel';
 import { StreamHealth } from './Streams';
+import { VisualsPanel } from './VisualsPanel';
 import { stateTone, type Streams as Data } from './model';
 import { useSoundLikes, useStreamSound } from './useSound';
 import './streams.css';
 import { StreamsLoupe } from './loupe/StreamsLoupe';
 import { JamSection, useJam } from './JamPanel';
+import AutopilotCard from '../autopilot/AutopilotCard';
 
-const ONLY = ['stream', 'jam', 'sound', 'mixer', 'eq', 'automation', 'murum', 'genre-blend'] as const;
+const ONLY = ['stream', 'jam', 'visuals', 'autopilot', 'sound', 'mixer', 'eq', 'automation', 'murum', 'genre-blend'] as const;
 const BADGE: Record<string, 'live' | 'ours' | 'warn' | 'error' | 'neutral'> = { live: 'live', ok: 'ours', warn: 'warn', error: 'error', neutral: 'neutral' };
 
 export default function CockpitPage() {
@@ -48,8 +50,12 @@ export default function CockpitPage() {
         </div>
       </CockpitSection>
       <JamSection sender={jam} running={rows.length} />
+      <VisualsPanel
+        streamId={rows[0]?.spec.id ?? null}
+        currentLook={rows[0]?.spec.look ?? null}
+      />
+      <AutopilotCard section />
       <TuneSound snd={snd} />
-      <MurumSection snd={snd} />
       <BlendPanel section />
     </Page>
   );

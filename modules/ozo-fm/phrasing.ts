@@ -26,6 +26,7 @@ export const PHRASING: Readonly<Record<string, Phrasing>> = {
   // 8-bar periods.
   'trip-hop': 'long', 'synthwave-darksynth': 'long', 'wave': 'long', 'melodic-dubstep': 'long', 'deep-dubstep': 'long',
   'witch-house': 'long', 'dub-reggae': 'long', 'chip-deathcore': 'long',
+  'swing-era': 'long', 'big-band': 'long',
 };
 
 /** Genres whose lead is doubled a third under (twin guitars) and gets shred runs. */

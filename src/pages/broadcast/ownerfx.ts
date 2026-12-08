@@ -103,21 +103,34 @@ export class OwnerFx {
         this.breakdown = false; this.build = null;
         if (api) { if (this.said(api.drop())) this.h.pulse(1); }
         else if (gen) { gen.steer({ energy: 0.3, density: 0.2 }, 1.5); setTimeout(() => { gen.steer({ energy: 0.92, density: 0.8, tension: 0.6, brightness: 0.7 }, 0.4); this.h.pulse(1); }, BAR(this.tempoNow(gen)) * 1000); }
+        else this.later('!drop');
         break;
       case 'build':
         if (api) this.said(api.build());
         else if (gen) { const s = BAR(this.tempoNow(gen)) * 8; this.build = { start: now, seconds: s }; gen.steer({ brightness: 0.9, density: 0.85, tension: 0.8 }, s); setTimeout(() => { gen.steer({ brightness: 0.5, density: 0.5, tension: 0.5 }, 2); this.build = null; }, s * 1000); }
+        else this.later('!build');
         break;
       case 'breakdown':
         this.breakdown = true;
-        if (api) this.said(api.breakdown()); else gen?.steer({ energy: 0.08, density: 0.12, space: 0.85, brightness: 0.4 }, 6);
+        if (api) this.said(api.breakdown());
+        else if (gen) gen.steer({ energy: 0.08, density: 0.12, space: 0.85, brightness: 0.4 }, 6);
+        else this.later('!breakdown');
         break;
-      case 'bpm': if (api) this.said(api.bpm(c.bpm)); else if (gen?.flow?.patch) { const from = this.tempoNow(gen); this.tempo = { from, to: c.bpm, start: now, seconds: BAR(from) * 4 }; } break;
+      case 'bpm':
+        if (api) this.said(api.bpm(c.bpm));
+        else if (gen?.flow?.patch) { const from = this.tempoNow(gen); this.tempo = { from, to: c.bpm, start: now, seconds: BAR(from) * 4 }; }
+        else this.later('!bpm');
+        break;
       case 'slowmo': case 'double':
         if (api) this.said(c.kind === 'slowmo' ? api.slowmo() : api.double());
         else if (gen?.flow?.patch) { const from = this.tempoNow(gen), to = c.kind === 'slowmo' ? from / 2 : Math.min(240, from * 2), bar = BAR(from); this.tempo = { from, to, start: now, seconds: 0.25, back: { to: from, at: now + bar * 8 * 1000 } }; }
+        else this.later(`!${c.kind}`);
         break;
-      case 'key': if (api) this.said(api.key(c.label)); else { gen?.flow?.setTonic?.(c.tonic); gen?.flow?.setMode?.(c.mode, 'ladder', 16); } break;
+      case 'key':
+        if (api) this.said(api.key(c.label));
+        else if (gen?.flow) { gen.flow.setTonic?.(c.tonic); gen.flow.setMode?.(c.mode, 'ladder', 16); }
+        else this.later('!key');
+        break;
       case 'rewind': { const bar = BAR(gen ? this.tempoNow(gen) : 145); if (this.h.rewind(bar)) this.spinAt = now; else this.h.note('warn', 'rewind: the tape effect is not running'); break; }
       case 'chip': if (api) this.said(api.chipMode(true)); else this.later('!chip'); break;
       case 'keygen':

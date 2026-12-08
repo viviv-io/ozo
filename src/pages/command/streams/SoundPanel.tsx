@@ -5,8 +5,11 @@
 // the server reports levels; vovov's amount and style; "Sounds good", which keeps this mix with what was playing, and
 // the liked mixes. Everything applies live through useStreamSound (a partial POST the server merges).
 import { Suspense, lazy, useMemo, useState } from 'react';
-import { Badge, ChannelStrip, Checkbox, Collapsible, ConfirmDialog, PillButton, PrimaryButton, Select, Slider, StarIcon, TextField, Toggle, type Option } from 'maia-ui';
-import { AUTO_MOVES, ENGINES, GENERATE_PARTS, MIX_LAYERS, type EngineId, type MixLayer, type SoundLike, type StreamSound } from '../../../../modules/broadcast/sound';
+import { Badge, ChannelStrip, Checkbox, Collapsible, ConfirmDialog, ContextMenu, PillButton, PrimaryButton, Select, Slider, StarIcon, TextField, Toggle, type Option } from 'maia-ui';
+import { StripFx } from './StripFx';
+import { ENGINES as GLYPHS } from '../../../brand/engine-icons/engines';
+import { MonoGlyph } from '../../../brand/engine-icons/MonoGlyph';
+import { AUTO_MOVES, ENGINES, FX_STRIPS, GENERATE_PARTS, MIX_LAYERS, type EngineId, type MixLayer, type SoundLike, type StreamSound } from '../../../../modules/broadcast/sound';
 import { STYLES } from '../../../../modules/vox/data.gen';
 import { useReducedMotion } from 'maia-ui';
 import type { LeadOption, Meters, SoundPatch } from './useSound';
@@ -73,60 +76,82 @@ export function SoundPanel({ s, change, voices, connected }: { s: StreamSound; c
 
 const STYLE_OPTS: Option<string>[] = [{ value: AUTO, label: "Auto (the genre's)" }, ...STYLES.map((x) => ({ value: x.id, label: `${x.name} · ${x.genre}` }))];
 
-/** Every synth engine as a strip, vovov's extras, and the "Sounds good" header. */
-export function MixerPanel({ s, change, meters, connected, onLike }: { s: StreamSound; change: Change; meters: Meters | null; connected: boolean | null; onLike: ReactLike }) {
+/** Every synth engine as a strip (the mixer console at the foot of the page, DeviceView.tsx): a fader, mute, meter, its
+ *  EQ's curve and its effects; clicking a strip selects it there. `selected` marks the one shown. */
+export function MixerStrips({ s, change, meters, selected, onSelect }: { s: StreamSound; change: Change; meters: Meters | null; selected: string; onSelect: (id: EngineId) => void }) {
   const still = useReducedMotion();
-  const [eqOf, setEqOf] = useState<EngineId | null>(null);
-  const eqEngine = ENGINES.find((e) => e.id === eqOf) ?? null;
+  // instruments taken out of the mix (8 Dec 2026, the owner: "let me add and remove instruments in the strips
+  // section"): off on the stream and out of the console; + brings one back (on, at the level it had)
+  const [gone, setGone] = useState<EngineId[]>(() => { try { const v = JSON.parse(localStorage.getItem(GONE_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x): x is EngineId => ENGINES.some((e) => e.id === x)) : []; } catch { return []; } });
+  const keepGone = (n: EngineId[]) => { setGone(n); try { localStorage.setItem(GONE_KEY, JSON.stringify(n)); } catch { /* private mode */ } };
+  const remove = (id: EngineId) => { change({ engines: { [id]: { on: false } } }); keepGone([...gone.filter((x) => x !== id), id]); };
+  const add = (id: EngineId) => { change({ engines: { [id]: { on: true } } }); keepGone(gone.filter((x) => x !== id)); onSelect(id); };
+  const [menu, setMenu] = useState<{ at: { x: number; y: number }; id: EngineId | null } | null>(null);
+  const name = (id: EngineId) => ENGINES.find((e) => e.id === id)?.name ?? id;
+  return (
+    <div className="ck-mixer" data-meters={meters ? 'on' : 'off'} role="group" aria-label="Engines on the stream">
+      {ENGINES.filter((e) => !gone.includes(e.id)).map((e) => {
+        const x = s.engines[e.id];
+        const eq = s.eq.strips[e.id];
+        return (
+          <div key={e.id} className="ck-strip" onContextMenu={(ev) => { ev.preventDefault(); setMenu({ at: { x: ev.clientX, y: ev.clientY }, id: e.id }); }} data-off={x.on ? undefined : ''} data-engine={e.id} data-selected={selected === e.id || undefined} style={engineStyle(e.id)} title={e.what}
+            onClick={(ev) => { if ((ev.target as HTMLElement).closest('.channel-strip-name, .ck-strip-what, .channel-strip-head')) onSelect(e.id); }}>
+            <ChannelStrip name={e.name} icon={glyphFor(e.id)} level={meters?.[e.id] ?? null} still={still}
+              fader={{ value: x.level, min: 0, max: 2, step: 0.01, defaultValue: 1, display: x.on ? times(x.level) : 'off', onChange: (level) => change({ engines: { [e.id]: { level } } }) }}
+              mute={{ on: !x.on, onChange: (m) => change({ engines: { [e.id]: { on: !m } } }) }}
+              inserts={<>
+                <PillButton size="sm" pressed={selected === e.id} className="ck-eq-btn" aria-label={`Show ${e.name}'s EQ and effects`}
+                  title={eq?.bands.length ? `${e.name}'s EQ: ${eq.bands.length} band${eq.bands.length === 1 ? '' : 's'}` : `Add an EQ to ${e.name}`} onClick={() => onSelect(e.id)}>
+                  {eq?.bands.length ? <EqThumb state={eq} color={engineColor(e.id)} w={48} h={14} /> : 'EQ'}
+                </PillButton>
+                {FX_STRIPS.includes(e.id) && <StripFx engine={e.id} name={e.name} s={s} change={change} />}</>
+              } />
+          </div>
+        );
+      })}
+      <button type="button" className="ck-strip-add" aria-label="Add an instrument to the mix" title={gone.length ? 'Add an instrument back to the mix' : 'Every instrument is in the mix'} disabled={!gone.length}
+        onClick={(ev) => { const r = ev.currentTarget.getBoundingClientRect(); setMenu({ at: { x: r.left, y: r.top }, id: null }); }}>+</button>
+      {menu && <ContextMenu at={menu.at} onClose={() => setMenu(null)} title={menu.id ? name(menu.id) : 'Add to the mix'}
+        sections={menu.id ? [{ items: [
+          { id: 'select', label: 'Show its EQ and effects', run: () => onSelect(menu.id!) },
+          { id: 'mute', label: s.engines[menu.id].on ? 'Mute' : 'Unmute', run: () => change({ engines: { [menu.id!]: { on: !s.engines[menu.id!].on } } }) },
+          { id: 'remove', label: 'Remove from the mix', danger: true, run: () => remove(menu.id!) },
+        ] }] : [{ items: gone.map((id) => ({ id, label: name(id), sub: ENGINES.find((e) => e.id === id)?.what, run: () => add(id) })) }]} />}
+    </div>
+  );
+}
+
+const GONE_KEY = 'ozo.streams.mixer:removed';
+
+/** An engine's mono glyph (brand/engine-icons) by its name; none for strips without one (breaks, atmosphere, Generate). */
+function glyphFor(id: string) {
+  const g = GLYPHS.find((x) => x.name === id);
+  return g ? <MonoGlyph engine={g} size={13} /> : undefined;
+}
+
+/** vovov's extras and the "Sounds good" header (the strips and every EQ live in the mixer at the foot of the page). */
+export function MixerPanel({ s, change, connected, onLike }: { s: StreamSound; change: Change; meters?: Meters | null; connected: boolean | null; onLike: ReactLike }) {
   return (
     <div className="ck-mixer-wrap">
       <div className="ck-mixer-head">
-        <p className="dim">One strip per engine. A strip that's off makes no sound and starts no voices. Unity (×1) is the line halfway up.</p>
+        <p className="dim">The strips, every EQ and the effects are in the mixer at the foot of the page (Mixer in the header).</p>
         <SoundsGood onLike={onLike} />
       </div>
       <NotConnected connected={connected} />
-      <div className="ck-mixer" data-meters={meters ? 'on' : 'off'} role="group" aria-label="Engines on the stream">
-        {ENGINES.map((e) => {
-          const x = s.engines[e.id];
-          const eq = s.eq.strips[e.id];
-          return (
-            <div key={e.id} className="ck-strip" data-off={x.on ? undefined : ''} data-engine={e.id} style={engineStyle(e.id)} title={e.what}>
-              <ChannelStrip name={e.name} level={meters?.[e.id] ?? null} still={still}
-                fader={{ value: x.level, min: 0, max: 2, step: 0.01, defaultValue: 1, display: x.on ? times(x.level) : 'off', onChange: (level) => change({ engines: { [e.id]: { level } } }) }}
-                mute={{ on: !x.on, onChange: (m) => change({ engines: { [e.id]: { on: !m } } }) }}
-                inserts={
-                  <PillButton size="sm" pressed={eqOf === e.id} className="ck-eq-btn" aria-label={`${eqOf === e.id ? 'Close' : 'Open'} ${e.name}'s EQ`}
-                    title={eq?.bands.length ? `${e.name}'s EQ: ${eq.bands.length} band${eq.bands.length === 1 ? '' : 's'}` : `Add an EQ to ${e.name}`} onClick={() => setEqOf(eqOf === e.id ? null : e.id)}>
-                    {eq?.bands.length ? <EqThumb state={eq} color={engineColor(e.id)} w={48} h={14} /> : 'EQ'}
-                  </PillButton>
-                } />
-              <span className="ck-strip-what">{e.what}</span>
-            </div>
-          );
-        })}
-      </div>
-      {eqEngine ? (
-        <div className="ck-eq-drawer" data-engine={eqEngine.id} style={engineStyle(eqEngine.id)} role="region" aria-label={`${eqEngine.name}'s EQ`}>
-          <div className="ck-eq-drawer-head">
-            <span className="ck-eq-drawer-name">{eqEngine.name} EQ</span>
-            <span className="dim">{eqEngine.what}</span>
-            <span className="ck-grow" />
-            {s.eq.strips[eqEngine.id] ? <PillButton size="sm" onClick={() => change({ eq: { strips: { [eqEngine.id]: null } } })}>Remove EQ</PillButton> : null}
-            <PillButton size="sm" onClick={() => setEqOf(null)}>Close</PillButton>
-          </div>
-          <Suspense fallback={<p className="dim">Loading beleb…</p>}>
-            <EqEditor title={`${eqEngine.name} EQ`} state={s.eq.strips[eqEngine.id] ?? FLAT} color={engineColor(eqEngine.id)} height={220}
-              onChange={(st) => change({ eq: { strips: { [eqEngine.id]: st } } })} />
-          </Suspense>
-        </div>
-      ) : null}
-      <fieldset className="ck-vovov" data-engine="vovov" style={engineStyle('vovov')}>
-        <legend>vovov <span className="dim">vocals</span></legend>
-        <Slider label="Amount" value={s.vovov.amount} min={0} max={1} step={0.05} defaultValue={0.5} effects={false}
-          display={s.vovov.amount === 0 ? 'never' : s.vovov.amount < 0.4 ? 'now and then' : s.vovov.amount > 0.6 ? 'often' : "the engine's own"} onChange={(amount) => change({ vovov: { amount } })} />
-        <Select label="Style" layout="stack" value={s.vovov.style ?? AUTO} options={STYLE_OPTS.some((o) => o.value === (s.vovov.style ?? AUTO)) ? STYLE_OPTS : [...STYLE_OPTS, { value: s.vovov.style!, label: s.vovov.style! }]} onChange={(v) => change({ vovov: { style: v || null } })} />
-      </fieldset>
+      <VovovControls s={s} change={change} />
     </div>
+  );
+}
+
+/** vovov's own controls: how often it sings and in which style (shown for vovov in the mixer console). */
+export function VovovControls({ s, change }: { s: StreamSound; change: Change }) {
+  return (
+    <fieldset className="ck-vovov" data-engine="vovov" style={engineStyle('vovov')}>
+      <legend>vovov <span className="dim">vocals</span></legend>
+      <Slider label="Amount" value={s.vovov.amount} min={0} max={1} step={0.05} defaultValue={0.5} effects={false}
+        display={s.vovov.amount === 0 ? 'never' : s.vovov.amount < 0.4 ? 'now and then' : s.vovov.amount > 0.6 ? 'often' : "the engine's own"} onChange={(amount) => change({ vovov: { amount } })} />
+      <Select label="Style" layout="stack" value={s.vovov.style ?? AUTO} options={STYLE_OPTS.some((o) => o.value === (s.vovov.style ?? AUTO)) ? STYLE_OPTS : [...STYLE_OPTS, { value: s.vovov.style!, label: s.vovov.style! }]} onChange={(v) => change({ vovov: { style: v || null } })} />
+    </fieldset>
   );
 }
 

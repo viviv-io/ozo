@@ -31,7 +31,7 @@ html.sky-on-both body { background: transparent; }
 html.sky-on-both .st-shell { position: relative; z-index: 1; }
 
 /* The Look and Shape panels: maia-ui DockWindows in one DockDeck ('starfield.dock.v1'); the pill opens both. */
-.sky-look-toggle { position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 45; }
+.sky-look-toggle { position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--bottom-reserve, 0px)); z-index: 45; }
 .sky-panel { width: min(340px, calc(100vw - 40px)); max-height: min(62vh, 640px); overflow: auto; padding-right: 4px; }
 .sky-panel section { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-top: 1px solid var(--hairline-soft, rgba(255,255,255,.08)); }
 .sky-panel section h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--ink-faint, #9a98b0); text-transform: uppercase; letter-spacing: .06em; }

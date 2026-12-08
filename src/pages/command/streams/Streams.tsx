@@ -14,8 +14,19 @@
 // with the id cockpit-<name>. Pop out opens the cockpit's controls alone (#/command/streams/cockpit, CockpitPage.tsx).
 // The Picture tab previews picks locally and applies them only on Apply (PicturePicker.tsx).
 import { useCallback, useEffect, useState } from 'react';
-import { Badge, CodeBlock, Collapsible, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Readout, ReadoutStrip, Select, ShareLink, Tabs, TextField, Toggle, Workbench, type Option } from 'maia-ui';
-import { LiveControls, MurumSection, PopOutButton, TuneSound } from './CockpitControls';
+import { Badge, CodeBlock, Collapsible, Combobox, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Readout, ReadoutStrip, Select, ShareLink, Tabs, TextField, Toggle, Workbench, type Option, PanelGrid, PanelGridItem, TileLayout, type Tile } from 'maia-ui';
+import { LiveControls, MonitorButton, PopOutButton, TuneSound } from './CockpitControls';
+import { MonitorDock } from './MonitorDock';
+import { DeviceToggle } from './DeviceView';
+import { StreamBackdrop } from './StreamBackdrop';
+import { SteerSwitch } from './SteerSwitch';
+import { VisualsPanel } from './VisualsPanel';
+import { JamSection } from './JamPanel';
+import { PopsLauncher } from './PopsLauncher';
+import AutopilotCard from '../autopilot/AutopilotCard';
+import BlendPanel from '../blend/BlendPanel';
+import { useEngineMeters } from './useSound';
+import { SECTIONS } from './cockpit';
 import { useJam } from './JamPanel';
 import { CockpitNav, CockpitSection } from './Section';
 import { PicturePicker } from './PicturePicker';
@@ -26,11 +37,16 @@ import { GENRES_ON_AIR } from '../../../../modules/broadcast/chat/owner';
 import { THEMES } from '../../../../modules/broadcast/layout';
 import { OVERLAY_PIECES, parseHide, toggleHide } from '../../../../modules/broadcast/overlayPick';
 import type { LookRow } from '../../../../modules/broadcast/looks';
-import { audioShare, capInfo, DESTS, destInfo, fmtUptime, ingestUrlProblem, keychainCommand, phraseOk, pictureInfo, QUICK, stateTone, type Link, type Prepared, type Row, type Streams as Data } from './model';
+import { audioShare, capInfo, commandNeedsGenerate, DESTS, destInfo, fmtUptime, ingestUrlProblem, keychainCommand, lastOwnerLines, logNeedsGenerate, moreOwnerPills, ownerCheatSheet, ownerTypeaheadOptions, phraseOk, pictureInfo, QUICK, stateTone, type Link, type Prepared, type Row, type Streams as Data } from './model';
 import './streams.css';
 import StationsCard from '../stations/StationsCard';
 import ViewerSheet from '../cheatsheet/ViewerSheet';
 import { StreamsLoupe } from './loupe/StreamsLoupe';
+
+const OWNER_OPTS = ownerTypeaheadOptions();
+const MORE_PILLS = moreOwnerPills();
+const OWNER_SHEET = ownerCheatSheet();
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 const AUTO = '';
 const THEME_OPTS: Option<string>[] = THEMES.map((t) => ({ value: t.id, label: `${t.id} · ${t.name}` }));
@@ -51,55 +67,145 @@ export default function Streams() {
   }, []);
   const act = async (path: string, body: unknown = {}) => { try { const r = await post<{ say?: string }>(path, body); if (r.say) toast(r.say); await load(); return true; } catch (e) { toast((e as Error).message, 'error'); return false; } };
 
+  const [arrange, setArrange] = useState(false);
   const running = d?.rows.filter((r) => r.status).length ?? 0;
   const snd = useStreamSound();
+  const meters = useEngineMeters();
+  // starfield's background follows the stream on air (else the first running one): its look, its folof, its sound
+  const onAir = d?.rows.find((r) => r.status?.mode === 'live') ?? d?.rows.find((r) => r.status) ?? null;
+  // the stream the middle panes show: the one on air, else the first running, else the first
+  const main = onAir ?? d?.rows[0] ?? null;
   const jam = useJam(d?.rows);
   const live = d?.rows.filter((r) => r.status?.mode === 'live' && r.status.state === 'recording') ?? [];
   return (
     <Page wide title="Streams" line={d ? `${d.rows.length} stream${d.rows.length === 1 ? '' : 's'} · ${running} running${d.gpu !== null ? ` · GPU ${d.gpu}% (whole Mac)` : ''} · build ${d.build || '—'}${d.dirty ? ` + ${d.dirty} uncommitted` : ''}` : 'Loading…'}
-      actions={<><PopOutButton /><PillButton onClick={() => { location.hash = '#/command/broadcast'; }}>Broadcast</PillButton></>}>
+      actions={<><DeviceToggle /><MonitorButton /><PopOutButton /><PillButton onClick={() => { location.hash = '#/command/broadcast'; }}>Broadcast</PillButton></>}>
       {/* The Streams loupe (⌘K on this page): it jumps to the sections by their ids, cockpit-<name> (cockpit.ts). */}
       <StreamsLoupe />
-      <CockpitNav />
+      {onAir && <StreamBackdrop look={onAir.status?.look ?? onAir.spec.look ?? null} folof={onAir.spec.folof ?? null} meters={meters} />}
+      {d && <MonitorDock rows={d.rows} />}
       {d && !d.manager && <GlassCard variant="panel" className="st-banner"><p>The stream manager isn't running. It holds the browsers and encoders, so streams keep going when the dev server restarts.</p><PrimaryButton onClick={() => void act('/api/streams/manager')}>Start the manager</PrimaryButton></GlassCard>}
       {d?.ready && <GlassCard variant="panel" className="st-banner"><p>{d.ready}</p></GlassCard>}
       {d && d.problems.length > 0 && <GlassCard variant="panel" className="st-banner"><p>Config: {d.problems.join(' · ')}</p></GlassCard>}
-      <div className="ck-top">
-        <section id="cockpit-stream" className="ck-section ck-stream" data-section="stream" aria-label={`Stream${live.length ? ` · ${live.map((r) => r.spec.id).join(', ')} live` : ''}`}>
-          <div className="st-grid">
-            {d?.rows.map((r) => <StreamCard key={r.spec.id} r={r} tick={tick} looks={looks} act={act} build={d.build} dirty={d.dirty} gpu={d.gpu} />)}
-            {d?.manager && d.rows.length === 0 && <EmptyState title="No streams yet">Add one below: it renders headless and records to a local file until you take it live.</EmptyState>}
-          </div>
-        </section>
-        <aside className="ck-side" aria-label="Live controls">
-          <LiveControls jam={jam} running={running} />
-        </aside>
+      {/* Every panel on one grid the owner arranges (8 Dec 2026: "let me move around the panels ... resize and adjust them"). */}
+      {/* the middle (8 Dec 2026, the owner: "the live stream on the left most column, the queued visuals in the middle,
+          and all the visual controls on the right"): panes you split, size, move and expand, like the mixer below */}
+      <div className="st-middle">
+        {d?.manager && d.rows.length === 0 && <EmptyState title="No streams yet">Add one: it renders headless and records to a local file until you take it live.</EmptyState>}
+        {main && <TileLayout label="Visuals" storageKey="ozo.streams.middle.tiles:v1" initial={MIDDLE_TILES} stackBelow={760} panes={{
+          live: { title: 'Live', tools: <span className="dim st-pane-on">{main.spec.id}</span>, render: () => <StreamCard r={main} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} part="live" /> },
+          queue: { title: 'Queued', render: () => <StreamCard r={main} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} part="queue" /> },
+          controls: { title: 'Visual controls', render: () => (
+            <div className="st-vcontrols">
+              <SteerSwitch sound={snd.sound} replace={snd.replace} />
+              <StreamCard r={main} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} part="controls" />
+              <VisualsPanel streamId={main.spec.id} currentLook={main.status?.look ?? main.spec.look ?? null} />
+              <AutopilotCard section />
+            </div>
+          ) },
+          blend: { title: 'Genre blend', render: () => <BlendPanel section /> },
+          pops: { title: 'Pops', render: () => <PopsLauncher /> },
+          jam: { title: 'Jam', render: () => <JamSection sender={jam} running={running} /> },
+          stations: { title: 'Stations', render: () => <StationsCard section onAir={live.length > 0} /> },
+          viewer: { title: 'Viewer commands', render: () => <ViewerSheet section /> },
+          streams: { title: 'Streams', render: () => (
+            <div className="st-foot">
+              {d!.rows.filter((r) => r.spec.id !== main.spec.id).map((r) => <StreamCard key={r.spec.id} r={r} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} />)}
+              {d!.manager && <AddStream act={act} />}
+              <PhoneLink link={link} />
+            </div>
+          ) },
+        }} />}
       </div>
       <TuneSound snd={snd} />
-      <MurumSection snd={snd} />
-      <StationsCard section onAir={live.length > 0} />
-      <ViewerSheet section />
-      <CockpitSection id="add-stream" title="Add stream" meta={`${d?.rows.length ?? 0} stream${d?.rows.length === 1 ? '' : 's'} · phone link`}>
-        <div className="st-foot">
-          {d?.manager && <AddStream act={act} />}
-          <PhoneLink link={link} />
-        </div>
-      </CockpitSection>
     </Page>
   );
 }
 
+/** The starting layout (8 Dec 2026, the owner: "make the smaller stream preview off to the left with all visuals under
+ *  that column then all of the audio controls on the right"): a 4-column left column with the stream (its picture,
+ *  then its Picture / Overlays / Commands); the visual, station and jam controls in two columns beside it (every sound
+ *  control is in the mixer console at the foot of the page). Panels with a start column stack in their own column. */
+const GRID_DEFAULTS: Record<string, { cols: number; col?: number }> = {
+  // the audio controls moved to the mixer console below; the stream on the left, the visual controls in two columns
+  stream: { cols: 4, col: 1 }, 'add-stream': { cols: 4, col: 1 },
+  visuals: { cols: 4, col: 5 }, autopilot: { cols: 4, col: 5 }, stations: { cols: 4, col: 5 },
+  jam: { cols: 4, col: 9 }, pops: { cols: 4, col: 9 }, 'genre-blend': { cols: 4, col: 9 }, 'viewer-commands': { cols: 4, col: 9 },
+};
+/** Built-in layouts in the Arrange bar: the starting one, and the big picture across the top. */
+const BIG = (cols: number) => ({ cols, rows: null, col: null });
+const GRID_LAYOUTS = {
+  'Controls first': { order: [], sizes: {} },
+  'Big picture': {
+    order: SECTIONS.map((x) => x.id),
+    sizes: {
+      stream: BIG(12), pops: BIG(4), jam: BIG(4), visuals: BIG(4), autopilot: BIG(4), 'genre-blend': BIG(4), sound: BIG(3), mixer: BIG(6), automation: BIG(3),
+      eq: BIG(12), murum: BIG(6), stations: BIG(6), 'viewer-commands': BIG(6), 'add-stream': BIG(6),
+    },
+  },
+};
+
+/** The middle's starting panes: the live stream (a third), then the queued visuals and the visual controls. */
+const MIDDLE_TILES: Tile = { kind: 'split', dir: 'row', ratio: 0.33, a: { kind: 'pane', id: 'live' }, b: { kind: 'split', dir: 'row', ratio: 0.45, a: { kind: 'pane', id: 'queue' }, b: { kind: 'pane', id: 'controls' } } };
+
 type Pane = 'picture' | 'overlays' | 'commands';
 
-function StreamCard({ r, tick, looks, act, build, dirty, gpu }: { r: Row; tick: number; looks: Option<string>[]; act: (p: string, b?: unknown) => Promise<boolean>; build: string; dirty: number; gpu: number | null }) {
+/** `part`: 'live' (its picture, health and buttons), 'queue' (the Picture preview and Apply), 'controls' (the Picture,
+ *  Overlays and Commands tabs, pickers only), or 'all' (the card as it was, one panel). */
+function StreamCard({ r, tick, looks, act, build, dirty, gpu, part = 'all' }: { r: Row; tick: number; looks: Option<string>[]; act: (p: string, b?: unknown) => Promise<boolean>; build: string; dirty: number; gpu: number | null; part?: 'all' | 'live' | 'queue' | 'controls' }) {
   const { spec: s, status: st } = r, id = s.id, base = `/api/streams/${id}`;
   const [cmd, setCmd] = useState('');
   const [remove, setRemove] = useState(false);
   const [live, setLive] = useState(false);
   const [pane, setPane] = useState<Pane>('picture');
+  const [tuned, setTuned] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+  const [busy, setBusy] = useState(false);
   const set = (k: string, v: string) => void act(`${base}/set`, { [k]: v || null });
   const hidden = parseHide(s.hide ?? null);
   const shown = pane === 'commands' && !st ? 'picture' : pane;
+  useEffect(() => {
+    if (shown !== 'commands') return;
+    const load = () => get<{ tuned: { id: string } | null }>('/api/broadcast/autopilot').then((a) => setTuned(a.tuned?.id ?? null)).catch(() => {});
+    void load();
+    const t = setInterval(load, 4000);
+    return () => clearInterval(t);
+  }, [shown]);
+  /** Send an owner line to this stream. Music lines that need Generate leave a tuned ozo fm station first, wait for
+   *  the page to crossfade onto Generate, then fire (and retry once if the log still says Generate was missing). */
+  const fire = async (text: string) => {
+    const t = text.trim(); if (!t.startsWith('!') || busy) return false;
+    setBusy(true);
+    try {
+      if (commandNeedsGenerate(t)) {
+        let station = tuned;
+        try {
+          const a = await get<{ tuned: { id: string } | null }>('/api/broadcast/autopilot');
+          station = a.tuned?.id ?? null; setTuned(station);
+        } catch { /* keep last */ }
+        if (station) {
+          await post('/api/broadcast/station', { id: null });
+          setTuned(null);
+          toast(`Leaving ${station} so ${t.split(/\s/)[0]} reaches Generate…`);
+          await wait(4200);
+        }
+      }
+      let ok = await act(`${base}/owner`, { text: t });
+      if (ok && commandNeedsGenerate(t)) {
+        await wait(600);
+        try {
+          const fresh = await get<Data>('/api/streams');
+          const log = fresh.rows.find((x) => x.spec.id === id)?.log ?? [];
+          if (logNeedsGenerate(log, t)) {
+            toast('Generate was still coming up — sending again…');
+            await wait(3500);
+            ok = await act(`${base}/owner`, { text: t });
+          }
+        } catch { /* the first send already went */ }
+      }
+      return ok;
+    } finally { setBusy(false); }
+  };
   const stage = (
     <div className="st-thumb">
       {st?.thumbAt ? <img src={`${base}/thumb?t=${tick}`} alt={`${id}: the stream's picture a moment ago`} width={1280} height={720} /> : <div className="st-thumb-empty">{st ? 'waiting for the first frame…' : 'not running · Start test to see its picture'}</div>}
@@ -120,7 +226,7 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu }: { r: Row; tick: 
       { value: 'commands', label: 'Commands', disabled: !st },
     ]} />
     {shown === 'picture' && <div className="st-pane" role="tabpanel" id={`st-${id}-panel`} aria-labelledby={`st-${id}-tab-picture`}>
-      <PicturePicker id={id} running={Boolean(st)} looks={looks.some((o) => o.value === (s.look ?? AUTO)) ? looks : [...looks, { value: s.look!, label: `${s.look} (off air)` }]} genres={GENRE_OPTS}
+      <PicturePicker id={id} part={part === 'controls' ? 'pickers' : 'all'} running={Boolean(st)} looks={looks.some((o) => o.value === (s.look ?? AUTO)) ? looks : [...looks, { value: s.look!, label: `${s.look} (off air)` }]} genres={GENRE_OPTS}
         s={{ theme: s.theme, lockup: s.lockup, look: s.look ?? null, genre: s.genre ?? null, mood: s.mood ?? null, folof: s.folof ?? null }}
         apply={(picks) => act(`${base}/set`, Object.fromEntries(Object.entries(picks).map(([k, v]) => [k, v || null])))} />
       <DriftField drift={s.drift ?? ''} onApply={(d) => set('drift', d)} />
@@ -129,16 +235,42 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu }: { r: Row; tick: 
       <OverlayPicks id={id} hide={s.hide ?? null} running={Boolean(st)} onChange={(h) => set('hide', h ?? '')} />
     </div>}
     {shown === 'commands' && st && <div className="st-pane st-owner" role="tabpanel" id={`st-${id}-panel`} aria-labelledby={`st-${id}-tab-commands`}>
-      <div className="st-quick">{QUICK.map((q) => <PillButton key={q} size="sm" onClick={() => void act(`${base}/owner`, { text: q })}>{q}</PillButton>)}</div>
-      <form className="st-cmd" onSubmit={(e) => { e.preventDefault(); if (cmd.trim()) void act(`${base}/owner`, { text: cmd.trim() }).then((ok) => ok && setCmd('')); }}>
-        <TextField label="Owner command for this stream" value={cmd} onChange={setCmd} placeholder="!card LATE NIGHT SIGNAL · !genre jungle · !bpm 140" />
-        <PillButton type="submit">Send</PillButton>
+      <div className="st-quick">{QUICK.map((q) => <PillButton key={q} size="sm" disabled={busy} title={commandNeedsGenerate(q) ? 'Needs Generate (leaves a tuned station first)' : undefined} onClick={() => void fire(q)}>{q}</PillButton>)}</div>
+      {more && <div className="st-quick st-more">{MORE_PILLS.map((q) => <PillButton key={q} size="sm" disabled={busy} title={commandNeedsGenerate(q) ? 'Needs Generate (leaves a tuned station first)' : undefined} onClick={() => void fire(q)}>{q}</PillButton>)}</div>}
+      <div className="st-quick"><PillButton size="sm" onClick={() => setMore((v) => !v)}>{more ? 'Fewer buttons' : `More buttons (${MORE_PILLS.length})`}</PillButton></div>
+      <form className="st-cmd" onSubmit={(e) => { e.preventDefault(); if (cmd.trim()) void fire(cmd).then((ok) => ok && setCmd('')); }}>
+        <Combobox label="Owner command for this stream" value={cmd} onChange={setCmd} freeText options={OWNER_OPTS} placeholder="Type !… · arrows · Return to pick · Send" emptyText="No owner command matches" limit={40} />
+        <PillButton type="submit" disabled={busy || !cmd.trim()}>Send</PillButton>
       </form>
-      <p className="dim st-note">The same commands chat's owner has, sent to {id} alone.</p>
+      <p className="dim st-note">The same commands chat's owner has, sent to {id} alone.{tuned ? <> On air now: station <b>{tuned}</b> — music pills leave it so Generate can hear them.</> : <> On air now: own mix (Generate).</>}</p>
+      {lastOwnerLines(r.log).length > 0 && <p className="st-owner-result" aria-live="polite">{lastOwnerLines(r.log).map((l) => l.replace(/^\d{2}:\d{2}:\d{2}\s*/, '')).join(' · ')}</p>}
+      <Collapsible title="Owner cheat sheet" meta={`${OWNER_SHEET.reduce((n, g) => n + g.rows.length, 0)} commands · from the chat catalog`} defaultOpen={false}>
+        <div className="st-sheet">
+          {OWNER_SHEET.map((g) => (
+            <section key={g.group} className="st-sheet-group">
+              <h3>{g.group}</h3>
+              <ul>{g.rows.map((row) => (
+                <li key={row.usage}>
+                  <button type="button" className="st-sheet-cmd" disabled={busy} title={row.does} onClick={() => { setCmd(row.example); void fire(row.example); }}>
+                    <code>{row.usage}</code>
+                    <span>{row.does}</span>
+                  </button>
+                </li>
+              ))}</ul>
+            </section>
+          ))}
+        </div>
+        <p className="dim st-note">Typeahead: start with <code>!</code>, filter with letters, arrows + Return to fill, Send to fire. Click a row to send its example.</p>
+      </Collapsible>
     </div>}
   </>;
+  const pickerProps = { id, running: Boolean(st), looks: looks.some((o) => o.value === (s.look ?? AUTO)) ? looks : [...looks, { value: s.look!, label: `${s.look} (off air)` }], genres: GENRE_OPTS,
+    s: { theme: s.theme, lockup: s.lockup, look: s.look ?? null, genre: s.genre ?? null, mood: s.mood ?? null, folof: s.folof ?? null },
+    apply: (picks: Record<string, string>) => act(`${base}/set`, Object.fromEntries(Object.entries(picks).map(([k, v]) => [k, v || null]))) };
+  if (part === 'queue') return <div className="st-queue"><PicturePicker {...pickerProps} part="preview" /></div>;
+  if (part === 'controls') return <div className="st-controls">{inspector}</div>;
   return (
-    <GlassCard variant="panel" className="st-card">
+    <GlassCard variant="panel" className="st-card" data-part={part}>
       <div className="st-head">
         <div className="st-title">
           <h2>{id}</h2>
@@ -153,7 +285,7 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu }: { r: Row; tick: 
           {s.dest !== 'file' && st?.mode !== 'live' && <PillButton onClick={() => setLive(true)} disabled={!st?.thumbAt} title={!st?.thumbAt ? 'Start a test first: Go live shows its frame' : undefined}>Go live…</PillButton>}
         </div>
       </div>
-      <Workbench label={id} stage={stage} below={below} inspector={inspector} inspectorWidth={340} />
+      {part === 'live' ? <div className="st-live">{stage}{below}</div> : <Workbench label={id} stage={stage} below={below} inspector={inspector} inspectorWidth={340} />}
       <ConfirmDialog open={remove} title={`Remove ${id}?`} body="It comes out of the stream list (~/.config/ozo/virtual.json). Its recordings stay." confirmLabel="Remove" danger onCancel={() => setRemove(false)} onConfirm={() => { setRemove(false); void fetch(base, { method: 'DELETE' }).then(async (x) => { const j = await x.json().catch(() => ({})); toast(j.say ?? j.error ?? 'done', x.ok ? 'ok' : 'error'); }); }} />
       {live && <GoLive id={id} dest={s.dest} base={base} build={build} dirty={dirty} onClose={() => setLive(false)} act={act} />}
     </GlassCard>

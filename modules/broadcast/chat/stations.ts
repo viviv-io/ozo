@@ -1,6 +1,6 @@
-// The ozo fm stations viewers may pick with !station: the fifteen synced ones only (the stream's own live station and
+// The ozo fm stations viewers may pick with !station: the sixteen synced ones only (the stream's own live station and
 // the studio songs station aren't something chat can tune). A name, a close spelling or a genre word finds one:
-// "garage", "dnb", "amen", "footwork", "lofi", "techno". Pure and Node-free (the dashboard and the overlay read it).
+// "garage", "dnb", "amen", "footwork", "lofi", "techno", "swing". Pure and Node-free (the dashboard and the overlay read it).
 import { SYNCED, type StationDef } from '../../ozo-fm/stations';
 
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
@@ -22,6 +22,8 @@ export const STATION_ALIASES: Readonly<Record<string, string>> = Object.fromEntr
   'low-pressure': ['dubstep', 'deep dubstep', 'halftime', 'dark halftime', 'psybass', 'low', 'pressure', 'bass'],
   'neon-dusk': ['synthwave', 'darksynth', 'witch house', 'retro', 'neon', 'dusk', 'outrun'],
   'pulse-pit': ['metal', 'chip metal', 'chiptune metal', 'deathcore', 'chip deathcore', 'blast', 'mosh', 'pit', 'pulse'],
+  // Keep "swing" / "big band" here; leave "jazz" and "retro" on dust-and-tape / neon-dusk.
+  'retro-swing': ['swing', 'big band', 'bigband', 'swing era', 'jump blues', 'brass band', 'parlour', 'foxtrot'],
 }).flatMap(([id, words]) => words.map((w) => [norm(w), id] as const)));
 
 /** Edit distance, capped (cheap: names are short). */

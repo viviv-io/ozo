@@ -1,6 +1,8 @@
 // The Streams page's pure pieces: what the manager sends, the health read-outs (bitrate against the platform cap,
-// audio, picture) and the Go live phrase check. Tested.
+// audio, picture) and the Go live phrase check. Tested. Owner command pills, typeahead and the cheat sheet read the
+// chat registry (modules/broadcast/chat/registry.ts) so the Streams Commands tab can't drift from chat.
 import type { StreamStatus } from '../../../../station-virtual/core/types';
+import { ownerCommands, usage, type CommandDef, type Group } from '../../../../modules/broadcast/chat/registry';
 import { dark } from '../../broadcast/virtual';
 
 export type Dest = 'twitch' | 'youtube' | 'kick' | 'file';
@@ -57,5 +59,59 @@ export function pictureInfo(s: StreamStatus): { tone: Tone; text: string; value:
 /** The Go live box: the answer is right once it matches the phrase (spaces and case aside). */
 export const phraseOk = (typed: string, phrase: string) => typed.trim().replace(/\s+/g, ' ').toLowerCase() === phrase.toLowerCase();
 export const fmtUptime = (s: number | undefined) => (s === undefined ? '' : s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`);
-/** Quick owner commands per stream (the same ones chat's owner has). */
+
+/** Quick owner commands per stream (the same ones chat's owner has). Kept as the first pill row. */
 export const QUICK = ['!drop', '!build', '!breakdown', '!keygen', '!hyperspace', '!confetti', '!skip'] as const;
+
+/** Owner commands that need Generate's voices layer (or its mood path). A tuned ozo fm station has neither, so the
+ *  Streams Commands pane leaves the station before sending these. Visuals and !skip do not. */
+const NEEDS_GENERATE = new Set(['genre', 'queue', 'drop', 'build', 'breakdown', 'slowmo', 'double', 'rewind', 'bpm', 'key', 'chip', 'keygen', 'vox', 'sing']);
+
+/** The head of an owner line (`!drop`, `!genre jungle` → `drop`). */
+export const ownerHead = (text: string) => {
+  const t = text.trim();
+  if (!t.startsWith('!')) return '';
+  const sp = t.slice(1).search(/\s/);
+  return (sp < 0 ? t.slice(1) : t.slice(1, sp + 1)).toLowerCase();
+};
+
+/** True when this owner line needs Generate listening (not a tuned ozo fm station alone). */
+export const commandNeedsGenerate = (text: string) => NEEDS_GENERATE.has(ownerHead(text));
+
+/** Every owner command from the chat registry (one sheet for pills, typeahead and the cheat sheet). */
+export const ownerCatalog = (): readonly CommandDef[] => ownerCommands();
+
+/** Extra no-arg owner pills beyond QUICK (from the catalog, stable order). */
+export function moreOwnerPills(quick: readonly string[] = QUICK): string[] {
+  const have = new Set(quick.map((q) => ownerHead(q)));
+  return ownerCatalog().filter((c) => !c.args && !have.has(c.name)).map((c) => `!${c.name}`);
+}
+
+/** Combobox options for the owner field: usage as value, does-line as hint. */
+export function ownerTypeaheadOptions(): { value: string; label: string; hint?: string }[] {
+  return ownerCatalog().map((c) => ({ value: c.example.startsWith('!') ? c.example : usage(c), label: usage(c), hint: c.does }));
+}
+
+export type OwnerSheetGroup = { group: Group; rows: { usage: string; example: string; does: string; limits?: string }[] };
+
+/** Compact cheat sheet rows by group (Music, Visuals, Station). */
+export function ownerCheatSheet(): OwnerSheetGroup[] {
+  const groups: Group[] = ['Music', 'Visuals', 'Station'];
+  return groups.map((group) => ({
+    group,
+    rows: ownerCatalog().filter((c) => c.group === group).map((c) => ({ usage: usage(c), example: c.example, does: c.does, ...(c.limits ? { limits: c.limits } : {}) })),
+  }));
+}
+
+/** Recent owner-related lines from a stream log (what the page said after a pill or Send). */
+export function lastOwnerLines(log: readonly string[], n = 4): string[] {
+  const hit = log.filter((l) => /\bowner\b|applied !|needs Generate|from the next bar|Drop |Keygen:|Build |Breakdown/i.test(l));
+  return hit.slice(-n);
+}
+
+/** True when the latest reply for this command says Generate was missing. */
+export const logNeedsGenerate = (log: readonly string[], text: string) => {
+  const head = ownerHead(text); if (!head) return false;
+  const last = [...log].reverse().find((l) => l.includes(`!${head}`) || l.toLowerCase().includes(head));
+  return Boolean(last && /needs Generate/i.test(last));
+};

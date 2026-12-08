@@ -4,6 +4,7 @@
 import { defaultTune, MIX_LAYERS, type MixLayer, type StationTune } from '../ozo-fm/leadTune';
 import { FM_ENGINES, type FmEngine } from '../ozo-fm/gate';
 import { EMPTY_STATE, parseState, type BelebState } from '../eq/design';
+import { parseRack, type RackState } from '../fx/rack';
 import { LAYERS as MURUM_LAYERS, PRESETS as MURUM_PRESETS, type LayerId as MurumLayer } from '../synths/nature/params';
 
 export { MIX_LAYERS, MURUM_LAYERS };
@@ -91,10 +92,19 @@ export interface AutomationSound {
   moves: Record<AutoMove, boolean>;
 }
 
+/** The most effects one strip carries. */
+export const FX_MAX_SLOTS = 8;
+/** The strips whose effects run on the stream (the strips with their own EQ there: fm's own-bus engines, Generate and
+ *  murum). Other strips get a + once the stream page gives them a bus of their own. */
+export const FX_STRIPS: readonly EngineId[] = ['pipip', 'wubuw', 'tumut', 'breaks', 'sasas', 'vovov', 'generate', 'murum'];
+
 export interface StreamSound {
   /** beleb, ozo's dynamic EQ (modules/eq), on the stream's master before the limiter; and optionally one per engine
    *  strip (absent = no EQ on that strip). 8 Dec 2026: "give me that new eq we have in ozo as well". */
   eq: { master: BelebState; strips: Partial<Record<EngineId, BelebState>> };
+  /** Effects per engine strip (8 Dec 2026: "give me a plus here so I can attach multiple effects directly to an
+   *  instrument"): a kerek rack (modules/fx) after the strip's EQ. Absent = no effects on that strip. */
+  fx: Partial<Record<EngineId, RackState>>;
   automation: AutomationSound;
   /** The mixer: one strip per engine. An off strip makes no sound and starts no voices. */
   engines: Record<EngineId, EngineStrip>;
@@ -118,6 +128,7 @@ export const defaultMurum = (): MurumSound => ({
 /** Fewer instruments by default: the arps (the steady blip on nearly every station) are off and the lead sits lower. */
 export const defaultSound = (): StreamSound => ({
   eq: { master: { ...EMPTY_STATE, bands: [] }, strips: {} },
+  fx: {},
   automation: { on: true, amount: 0.5, moves: Object.fromEntries(AUTO_MOVES.map((m) => [m.id, true])) as Record<AutoMove, boolean> },
   engines: Object.fromEntries(ENGINES.map((e) => [e.id, { on: true, level: ENGINE_DEFAULT_LEVEL[e.id] ?? 1 }])) as Record<EngineId, EngineStrip>,
   vovov: { amount: 0.5, style: null },
@@ -171,8 +182,11 @@ export function readSound(raw: unknown): StreamSound {
   const e = obj(r.eq);
   const strips: Partial<Record<EngineId, BelebState>> = {};
   for (const { id } of ENGINES) if (obj(e.strips)[id] !== undefined && obj(e.strips)[id] !== null) strips[id] = parseState(obj(e.strips)[id]);
+  const fx: Partial<Record<EngineId, RackState>> = {};
+  for (const { id } of ENGINES) { const v = obj(r.fx)[id]; if (v === undefined || v === null) continue; try { const rack = parseRack(v); if (rack.slots.length) fx[id] = { ...rack, slots: rack.slots.slice(0, FX_MAX_SLOTS) }; } catch { /* not a rack: dropped */ } }
   return {
     eq: { master: e.master === undefined || e.master === null ? d.eq.master : parseState(e.master), strips },
+    fx,
     automation: { on: bool(a.on, d.automation.on), amount: num(a.amount, 0, 1, d.automation.amount), moves },
     engines,
     vovov: { amount: num(v.amount, 0, 1, d.vovov.amount), style: typeof v.style === 'string' && v.style ? v.style : null },
@@ -193,6 +207,8 @@ export function mergeSound(cur: StreamSound, patch: unknown): StreamSound {
     ...cur, ...p,
     // An EQ is replaced whole (a band list is not merged); a strip set to null loses its EQ.
     eq: { master: obj(p.eq).master ?? cur.eq.master, strips: Object.fromEntries(Object.entries({ ...cur.eq.strips, ...obj(obj(p.eq).strips) }).filter(([, v]) => v !== null)) },
+    // A strip's effects are replaced whole (the chain's order matters); a strip set to null loses its effects.
+    fx: Object.fromEntries(Object.entries({ ...cur.fx, ...obj(p.fx) }).filter(([, v]) => v !== null)),
     automation: { ...cur.automation, ...obj(p.automation), moves: { ...cur.automation.moves, ...obj(obj(p.automation).moves) } },
     engines: Object.fromEntries(ENGINES.map(({ id }) => [id, { ...cur.engines[id], ...obj(obj(p.engines)[id]) }])),
     vovov: { ...cur.vovov, ...obj(p.vovov) },

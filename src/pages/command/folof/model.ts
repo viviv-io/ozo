@@ -17,9 +17,10 @@ export const MAX_LINE = 200;
 export interface PresetCard { id: string; name: string; line: string; loved: boolean; experimental: boolean; shell: boolean; family: 'voxel' | 'core' | 'sacred' | 'retro' }
 
 const familyOf = (id: string): PresetCard['family'] => (id.startsWith('voxel-') ? 'voxel' : id.startsWith('sacred-') ? 'sacred' : id.startsWith('retro-') ? 'retro' : 'core');
-const FAMILY_ORDER: PresetCard['family'][] = ['voxel', 'core', 'sacred', 'retro'];
+// Core first: voxel-chrome used to lead the grid and bias manual picks toward Chrome voxel garden.
+const FAMILY_ORDER: PresetCard['family'][] = ['core', 'sacred', 'retro', 'voxel'];
 
-/** Every preset as a card: the voxel family first (what the shell drives), then core, sacred and retro. */
+/** Every preset as a card: core first, then sacred, retro, voxel last (shell still drives voxel when picked). */
 export function presetCards(source: readonly { id: string; name: string; line: string; loved?: boolean; experimental?: boolean; director?: number }[] = PRESETS): PresetCard[] {
   const byId = new Map<string, PresetCard>();
   for (const p of source) byId.set(p.id, { id: p.id, name: p.name, line: p.line, loved: !!p.loved, experimental: !!p.experimental, shell: p.director !== undefined, family: familyOf(p.id) });

@@ -44,7 +44,9 @@ function useSavedIds(key: string): [string[], (id: string) => void, () => void] 
 }
 
 /** The strip and the panel, mounted once in the shell (inside its DockDeck). */
-export function PopsPanel({ openSheet, sheetChord }: { openSheet: () => void; sheetChord?: string }) {
+/** `rail: false` leaves out the glyph strip at the right edge (a page that offers the pops elsewhere: starfield's
+ *  Streams page has them in its mixer console); the panel itself still opens from its key and fetef. */
+export function PopsPanel({ openSheet, sheetChord, rail = true }: { openSheet: () => void; sheetChord?: string; rail?: boolean }) {
   const panel = popsPanel();
   const deck = useDockDeck();
   const reg = useShortcuts();
@@ -104,7 +106,7 @@ export function PopsPanel({ openSheet, sheetChord }: { openSheet: () => void; sh
 
   return (
     <>
-      <GlyphStrip label="Pops">
+      {rail && <GlyphStrip label="Pops">
         {popRows(all, pins).map((x) => (
           <GlyphStripButton key={x.id} icon={<Glyph name={glyphOf(x)} size={18} />} label={x.title} chord={chordOf(x.id, x.command)} on={isOpen(x.id)} onClick={() => toggle(x.id)} />
         ))}
@@ -112,8 +114,8 @@ export function PopsPanel({ openSheet, sheetChord }: { openSheet: () => void; sh
         <GlyphStripButton icon={<Glyph name="docs" size={18} />} label="Cheat sheet" chord={sheetChord} onClick={openSheet} />
         <GlyphStripButton icon={<Glyph name="library" size={18} />} label="Library" chord={POPS_PANEL_KEYS[0]} on={p.open} onClick={() => panel.toggle()} />
         <GlyphStripButton icon={<Glyph name="market" size={18} />} label={TOOLBAG_LABEL} onClick={market} />
-      </GlyphStrip>
-      <SidePanel store={panel} label="Pops" className="pops-panel" inset={STRIP_WIDTH} originY={Math.max(24, 8 + 34 * Math.max(1, all.length) + 40)}
+      </GlyphStrip>}
+      <SidePanel store={panel} label="Pops" className="pops-panel" inset={rail ? STRIP_WIDTH : 0} originY={Math.max(24, 8 + 34 * Math.max(1, all.length) + 40)}
         title={<span className="pops-panel-title"><Glyph name="pop" size={14} /> Pops</span>}
         tools={<>
           <IconButton aria-label={`Panel sounds: ${sound ? 'on' : 'off'}`} aria-pressed={sound} title={`Quiet sounds as it opens and closes (${sound ? 'on' : 'off'})`} onClick={flipSound}><Glyph name="wave" size={15} /></IconButton>

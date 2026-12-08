@@ -1,0 +1,45 @@
+/* Compact Streams visuals control (Ozomatic-lite). */
+.vz-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.vz-line { margin: 0; font-size: 0.82rem; }
+.vz-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: end;
+}
+.vz-chip {
+  font-size: 0.75rem;
+  padding: 0.2rem 0.45rem;
+  border: 1px solid color-mix(in oklab, var(--line, #444) 70%, transparent);
+  align-self: center;
+}
+.vz-cuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  max-height: 7.5rem;
+  overflow: auto;
+}
+.vz-cut {
+  appearance: none;
+  border: 1px solid color-mix(in oklab, var(--line, #555) 80%, transparent);
+  background: color-mix(in oklab, #14121c 92%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 0.72rem;
+  padding: 0.28rem 0.45rem;
+  cursor: pointer;
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vz-cut[data-on] {
+  border-color: var(--glow, #7dffb3);
+  box-shadow: inset 0 0 0 1px var(--glow, #7dffb3);
+}
+.vz-cut:hover { border-color: color-mix(in oklab, var(--glow, #7dffb3) 55%, transparent); }

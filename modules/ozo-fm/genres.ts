@@ -4,8 +4,8 @@
 import DATA from './genres.gen.json';
 import { voxLive } from './vox-gate';
 
-export type DrumKind = 'four' | 'break' | 'dnb' | 'half' | 'twostep' | 'triplet' | 'boombap' | 'dembow' | 'chip' | 'backbeat' | 'thrash' | 'blast' | 'none';
-export type BassKind = 'acid' | 'roll' | 'long' | 'chip';
+export type DrumKind = 'four' | 'break' | 'dnb' | 'half' | 'twostep' | 'triplet' | 'boombap' | 'dembow' | 'chip' | 'backbeat' | 'thrash' | 'blast' | 'swing' | 'none';
+export type BassKind = 'acid' | 'roll' | 'long' | 'chip' | 'walk';
 export type PadEngine = 'humuh' | 'wawaw' | 'tabat';
 
 export interface Genre {

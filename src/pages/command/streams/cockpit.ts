@@ -3,12 +3,14 @@
 // the reader is in, the Alt+1..9 jump keys and the Picture tab's preview line. No React, no DOM: tested in Bun.
 import type { StreamSound } from '../../../../modules/broadcast/sound';
 import { MIX_LAYERS } from '../../../../modules/broadcast/sound';
+import { filterWords } from './filterQuery';
 
 /** The cockpit's sections in page order. `cockpit-<id>` is each one's element id. */
 export const SECTIONS = [
   { id: 'stream', label: 'Stream' },
   { id: 'pops', label: 'Pops' },
   { id: 'jam', label: 'Jam' },
+  { id: 'visuals', label: 'Visuals' },
   { id: 'autopilot', label: 'Autopilot' },
   { id: 'genre-blend', label: 'Genre blend' },
   { id: 'sound', label: 'Sound' },
@@ -67,11 +69,10 @@ export function murumSummary(m: StreamSound['murum']): string {
 }
 
 export interface GenreFamily { name: string; ids: readonly string[] }
-const words = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean);
 /** The genre grid narrowed by what was typed: every word must be in the genre's name or id, or its family's name (a
  *  family match keeps the whole family). Families left empty drop out. An empty query keeps everything. */
 export function filterGenres(families: readonly GenreFamily[], q: string, nameOf: (id: string) => string): GenreFamily[] {
-  const w = words(q);
+  const w = filterWords(q);
   if (!w.length) return families.map((f) => ({ name: f.name, ids: [...f.ids] }));
   const hit = (hay: string) => w.every((x) => hay.includes(x));
   return families.flatMap((f) => {
@@ -103,3 +104,5 @@ export function previewLine(pending: PictureDraft, nameOf: (k: PictureKey, v: st
 
 /** The breakout window's address: the same page and build, the cockpit route. */
 export const cockpitUrl = (loc: { pathname: string; search: string }): string => `${loc.pathname}${loc.search}#/command/streams/cockpit`;
+/** The stream monitor's address (#/command/streams/monitor), for its own small window. */
+export const monitorUrl = (loc: { pathname: string; search: string }): string => `${loc.pathname}${loc.search}#/command/streams/monitor`;

@@ -43,7 +43,7 @@ export function VolumeControl({ value, onChange }: { value: number; onChange: (v
   return <Slider label="Volume" value={value} min={0} max={1} step={0.01} defaultValue={0.8} display={`${Math.round(value * 100)}%`} onChange={onChange} />;
 }
 
-/** Tune in: the seventeen stations and the free wander, one pick (a station is its own page). */
+/** Tune in: the eighteen stations and the free wander, one pick (a station is its own page). */
 export function StationSelect({ current }: { current?: string }) {
   const value = current ?? 'wander';
   return (

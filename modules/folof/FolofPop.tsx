@@ -3,14 +3,24 @@
 import { useState } from 'react';
 import { ExperimentalToggle, Note, Select, Slider, useExperimental } from 'maia-ui';
 import { FolofLayer } from './FolofLayer';
-import { PRESETS, presetById } from './presets';
+import { DEFAULT_PRESET, PRESETS, presetById } from './presets';
 import './folof.css';
 
 const KEY = 'ozo.folof.pop.preset';
 
+/** Pop used to default to voxel-chrome; a saved chrome id still latches — migrate to DEFAULT_PRESET. */
+function popPreset(): string {
+  const saved = localStorage.getItem(KEY);
+  if (!saved || saved === 'voxel-chrome') {
+    if (saved === 'voxel-chrome') localStorage.setItem(KEY, DEFAULT_PRESET);
+    return DEFAULT_PRESET;
+  }
+  return presetById(saved) ? saved : DEFAULT_PRESET;
+}
+
 export function Body() {
   const { on } = useExperimental();
-  const [id, setId] = useState(() => localStorage.getItem(KEY) ?? 'voxel-chrome');
+  const [id, setId] = useState(popPreset);
   const [strength, setStrength] = useState(() => presetById(id)?.strength ?? 0.7);
   const pick = (v: string) => { localStorage.setItem(KEY, v); setId(v); setStrength(presetById(v)?.strength ?? 0.7); };
   return (
@@ -26,4 +36,4 @@ export function Body() {
   );
 }
 
-export function Strip() { return <span className="folof-strip">{presetById(localStorage.getItem(KEY) ?? 'voxel-chrome')?.name ?? 'folof look'}</span>; }
+export function Strip() { return <span className="folof-strip">{presetById(popPreset())?.name ?? 'folof look'}</span>; }

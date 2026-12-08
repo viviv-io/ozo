@@ -56,7 +56,7 @@ test('the cheat sheet cycles in every N minutes, and its text is the same everyw
   c.tick(); expect(c.effects().list).toBeNull();
   now.t += 10 * 60_000; c.tick(); expect(c.effects().list?.kind).toBe('commands');
   const sh = sheet(LOOKS);
-  expect(sh.stations).toHaveLength(15);
+  expect(sh.stations).toHaveLength(16);
   expect(sh.commands[0]!.usage).toBe('!station <name>');
   for (const k of ['stations', 'looks', 'commands'] as const) expect(reply(k, sh).length).toBeLessThanOrEqual(450);
   const panels = aboutPanels(sh);

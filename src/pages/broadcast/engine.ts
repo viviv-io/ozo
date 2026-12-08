@@ -17,7 +17,7 @@ import type { LookRow } from '../../../modules/broadcast/looks';
 import type { NextSlot, PageReport } from '../../../modules/broadcast/types';
 import { bugAlpha, Bursts, drawOverlay, H, NO_OWNER, W, type ListCard, type OverlayGlyph, type OverlayState, type OwnerVisuals } from './overlay';
 import { OwnerFx, TAPE_WORKLET, type GenLike, type VoicesApi } from './ownerfx';
-import { driftFirst } from '../../../modules/folof/drift';
+import { driftFirst, driftNeedsLovedPeers, isVoxelDefaultSeed, type DriftSettings } from '../../../modules/folof/drift';
 import { ingestUrl, parseFolof, parseVirtual, seedFor, virtualSet, type VirtualOpts } from './virtual';
 import type { StationFolof } from '../../../modules/folof/station';
 import { applyHide } from '../../../modules/broadcast/overlayPick';
@@ -28,13 +28,14 @@ import { buildSpace, correlation, type Space } from './space';
 import { registerTap } from '../../../modules/bus/taps';
 import { blendStep, densityAt, Evolver, fmDensityBias, genreName, morphScale, pickNext, resolveGenre, type BlendView } from '../../../modules/broadcast/blend';
 import { rideBack, rideHold, rideStart, type PilotNow } from '../../../modules/broadcast/autopilot';
-import type { DriftSettings } from '../../../modules/folof/drift';
 import { fmGenre } from '../../../modules/broadcast/fmGenres';
 import { postEvent } from '../../../modules/folof/events';
 import type { FmRadio } from '../../../modules/ozo-fm/engine';
 import { engineGain, fmEngineLevels, readSound, sameSound, stationTune, type StreamSound } from '../../../modules/broadcast/sound';
+import { MeterTap, type Level } from '../../../modules/broadcast/meterTap';
 import { StreamMurum } from './murum';
 import { StreamJam, type JamMusic } from './jam';
+import { FxSlot } from '../../../modules/fx/slot';
 import { EqSlot } from '../../../modules/eq/slot';
 
 const XFADE = 6;
@@ -54,8 +55,12 @@ interface Deck {
   fm?: FmRadio;
   /** The Generate strip (the stream cockpit): a gain between Generate and this deck's fade. */
   strip?: GainNode;
+  /** Silent tap on the Generate strip for cockpit meters. */
+  stripTap?: MeterTap;
   /** beleb on the Generate strip (sound.eq.strips.generate). */
   eq?: EqSlot;
+  /** kerek on the Generate strip, after its EQ (sound.fx.generate). */
+  fx?: FxSlot;
   /** The ozo fm station this deck plays (Tune in on the Streams page's grid), on fm's shared clock. */
   station?: { id: string; driver: { tick(): unknown; position(): { inStop: number; slot: { bar: number } }; stop(): void } };
   dispose(): void;
@@ -106,6 +111,7 @@ export class BroadcastEngine {
    *  a state has a band that acts. */
   private eqMaster: EqSlot | null = null;
   private eqMurum: EqSlot | null = null;
+  private fxMurum: FxSlot | null = null;
   private frozen: HTMLCanvasElement | null = null;
   private ownerView: OwnerVisuals = NO_OWNER;
   /** The stream mix played out to its own device (BlackHole 2ch for the capture), apart from "Hear it here", which
@@ -217,6 +223,7 @@ export class BroadcastEngine {
     this.raf = requestAnimationFrame(this.loop);
     this.timers.push(setInterval(() => this.schedule(), 250));
     this.timers.push(setInterval(() => this.sendReport(), 2000));
+    this.timers.push(setInterval(() => void this.postMeters(), 250)); // Streams cockpit live strip meters
     if (!this.virtual) this.timers.push(setInterval(() => void this.sendFrame(), 3000)); // the main station's preview only
     else this.timers.push(setInterval(() => void this.sendThumb(), 3000)); // a virtual stream's thumbnail, for the Streams page
     this.timers.push(setInterval(() => void this.refresh(), 10_000));
@@ -375,8 +382,10 @@ export class BroadcastEngine {
         // Generate plays into its own analyser and the speakers: move it into this deck instead
         // through the Generate strip (the stream cockpit), with its parts switched as the sound says
         const strip = c.createGain(); strip.gain.value = this.sound ? engineGain(this.sound, 'generate') : 1; deck.strip = strip;
+        deck.stripTap = new MeterTap(c, strip);
         const eq = (deck.eq = new EqSlot(c, this.sound?.eq.strips.generate)); // beleb on the Generate strip
-        const an = gen.flow.analyserNode; if (an) { an.disconnect(); an.connect(strip).connect(eq.input); eq.output.connect(fade); }
+        const fx = (deck.fx = new FxSlot(c, this.sound?.fx.generate)); // then its effects
+        const an = gen.flow.analyserNode; if (an) { an.disconnect(); an.connect(strip).connect(eq.input); eq.output.connect(fx.input); fx.output.connect(fade); }
         if (this.sound) gen.flow.setParts(this.sound.generate);
         deck.gen = gen as unknown as Deck['gen'];
         // the voices layer's station API: its genres, sections, chip tunes and vovov (stream caps: the 24/7 station)
@@ -386,7 +395,7 @@ export class BroadcastEngine {
         const q = this.fx?.queue?.id ?? null;
         this.owner.onGenerateStart(gen as unknown as GenLike, q, deck.api ?? null);
         if (q) void fetch('/api/broadcast/chat/queue', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
-        deck.dispose = () => { try { gen.stop(); gen.dispose(); } catch { /* gone */ } fade.disconnect(); deck.eq?.dispose(); };
+        deck.dispose = () => { try { gen.stop(); gen.dispose(); } catch { /* gone */ } fade.disconnect(); deck.eq?.dispose(); deck.fx?.dispose(); };
         if (this.fx) gen.steer({ energy: Math.max(0.15, Math.min(0.9, 0.5 + this.fx.energy)) }, 0);
       } catch (e) { this.event('warn', `Generate did not start: ${(e as Error).message}`); }
       this.send({ type: 'playing', kind: 'generate' });
@@ -434,12 +443,14 @@ export class BroadcastEngine {
       if (d.fm) this.soundFm(d.fm);
       if (d.strip) d.strip.gain.setTargetAtTime(engineGain(s, 'generate'), this.ctx.currentTime, 0.015);
       d.eq?.set(s.eq.strips.generate);
+      d.fx?.set(s.fx.generate);
       const flow = (d.gen as unknown as { flow?: { setParts?(p: StreamSound['generate']): void } } | undefined)?.flow;
       flow?.setParts?.(s.generate);
     }
     this.eqMaster?.set(s.eq.master);
-    if (!this.eqMurum) { this.eqMurum = new EqSlot(this.ctx); this.eqMurum.output.connect(this.master); }
+    if (!this.eqMurum) { this.eqMurum = new EqSlot(this.ctx); this.fxMurum = new FxSlot(this.ctx); this.eqMurum.output.connect(this.fxMurum.input); this.fxMurum.output.connect(this.master); }
     this.eqMurum.set(s.eq.strips.murum);
+    this.fxMurum?.set(s.fx.murum);
     this.jam?.level(s);
     this.murum ??= new StreamMurum(this.ctx, this.eqMurum.input, (msg) => this.event('warn', msg));
     const was = this.murum.on;
@@ -453,6 +464,7 @@ export class BroadcastEngine {
     fm.setEngines(fmEngineLevels(s));
     fm.setVox(s.vovov);
     fm.setEq(s.eq.strips); // beleb on fm's own-bus engines (pipip, wubuw, tumut, breaks, sasas, vovov)
+    fm.setFx(s.fx); // then each one's effects (kerek)
     fm.setAutomation(s.automation); // EDM-style effect automation (modules/ozo-fm/automation.ts), from the next phrase
   }
   private async pollBlend() {
@@ -505,9 +517,15 @@ export class BroadcastEngine {
     if (!was !== !p) this.event('autopilot', p ? 'autopilot: steering' : 'autopilot: you steer');
     const f = this.folof && !this.folof.gone ? this.folof : null;
     if (p?.folof && f) {
+      const loved = (f.constructor as typeof StationFolof).loved();
       if (!this.pilotDrift) {
-        this.pilotDrift = { ...f.driftSettings, looks: f.driftSettings.looks.map((l) => ({ ...l })) };
-        f.ask({ drift: rideStart(this.pilotDrift, (f.constructor as typeof StationFolof).loved()) }); this.pilotRideAt = 0;
+        const looks = f.driftSettings.looks.map((l) => ({ ...l }));
+        // Never hand the early voxel/chrome seed back on take-over — treat as unset.
+        this.pilotDrift = { ...f.driftSettings, looks: isVoxelDefaultSeed(looks) ? [] : looks };
+        f.ask({ drift: rideStart({ ...f.driftSettings, looks }, loved) }); this.pilotRideAt = 0;
+      } else if (driftNeedsLovedPeers(f.driftSettings.looks, loved)) {
+        // Live recovery: voxel seed or leftover chrome-in-peers pool — rebalance without cutting.
+        f.ask({ drift: rideStart({ ...f.driftSettings, on: true }, loved) });
       }
       const now = performance.now();
       if (now - this.pilotRideAt > 10_000) { this.pilotRideAt = now; f.ask({ drift: { hold: rideHold(this.energy) } }); }
@@ -856,6 +874,26 @@ export class BroadcastEngine {
     const now = performance.now(); this.fps = Math.round(((this.frames - this.lastFps.frames) * 1000) / (now - this.lastFps.t)); this.lastFps = { t: now, frames: this.frames };
     this.send({ type: 'report', report: this.report() });
   }
+  /** Live strip meters → POST /api/broadcast/sound/meters for the Streams cockpit (4×/s). */
+  private async postMeters() {
+    const meters = this.collectMeters();
+    try {
+      await fetch('/api/broadcast/sound/meters', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ meters }),
+      });
+    } catch { /* cockpit just shows no meters until a page is up */ }
+  }
+  private collectMeters(): Record<string, Level> {
+    const out: Record<string, Level> = {};
+    const deck = this.decks.find((d) => !d.ending && d.fm) ?? this.decks.find((d) => !d.ending);
+    if (deck?.fm) Object.assign(out, deck.fm.engineMeters());
+    const gen = this.decks.find((d) => !d.ending && d.stripTap);
+    if (gen?.stripTap) out.generate = gen.stripTap.read();
+    const mur = this.murum?.meter(); if (mur) out.murum = mur;
+    if (this.jam) out.kekek = this.jam.meter();
+    return out;
+  }
   /** A picker on the Streams page: theme and lockup at once, the look by a meld, genre and mood on the next bar. */
   private applySet(raw: Record<string, unknown>) {
     const v = this.virtual; if (!v) return;
@@ -880,7 +918,10 @@ export class BroadcastEngine {
   }
   /** A jam batch: the voice is made (in the mix before the limiter, at the kekek strip's level) on the first one. */
   private onJam(m: unknown) {
-    if (!this.jam) { this.jam = new StreamJam(this.ctx, this.master, (msg) => this.event('warn', msg)); if (this.sound) this.jam.level(this.sound); }
+    if (!this.jam) {
+      this.jam = new StreamJam(this.ctx, { capture: this.dest, speakers: this.monitor }, (msg) => this.event('warn', msg));
+      if (this.sound) this.jam.level(this.sound);
+    }
     this.jam.receive(m, this.jamMusic());
   }
   /** The station's key and bar grid now, from the fm engine that plays (Generate has neither: no snap, no quantize). */
@@ -929,7 +970,7 @@ export class BroadcastEngine {
     this.folof?.dispose(); this.folof = null;
     this.murum?.dispose(); this.murum = null;
     this.jam?.dispose(); this.jam = null;
-    this.eqMaster?.dispose(); this.eqMurum?.dispose(); this.eqMaster = this.eqMurum = null;
+    this.eqMaster?.dispose(); this.eqMurum?.dispose(); this.fxMurum?.dispose(); this.eqMaster = this.eqMurum = null; this.fxMurum = null;
     try { this.outEl.pause(); this.outEl.srcObject = null; } catch { /* gone */ }
     // Generate's dispose may already have closed the shared context: close it once, quietly
     if (this.ctx.state !== 'closed') this.ctx.close().catch(() => { /* already closed */ });

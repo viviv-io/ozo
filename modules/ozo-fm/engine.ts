@@ -21,6 +21,7 @@ import { SignalReader } from '../generate/signal';
 import type { HoloSignal } from '../holo/signal';
 import { Composer, ROWS, songOf, type Phrase, type Sweep } from './compose';
 import { FM_ENGINES, gatePhrase, PAD_ENGINE_STRIP, stripOn, voxBoostOf, type FmEngine, type Gate } from './gate';
+import { louder, MeterTap, type Level } from '../broadcast/meterTap';
 import { voxLive, writeVox } from './vovov';
 import { LEAD_BUS_GAIN } from './leadPick';
 import { blendAt, lead, travel } from './genres';
@@ -179,6 +180,8 @@ export class FmRadio {
   private strips: Partial<Record<FmEngine, number>> = {};
   /** Each strip's gain node where the engine has a bus of its own. */
   private stripNodes: Partial<Record<FmEngine, GainNode>> = {};
+  /** Silent taps on stripNodes for the Streams cockpit meters. */
+  private stripTaps: Partial<Record<FmEngine, MeterTap>> = {};
   /**
    * Set the engine strips: bus gains glide over about 50 ms (never a click); pads and leads by their engine; an off
    * strip's notes are gated out of both written phrases now (gate.ts), so it starts no voices.
@@ -195,6 +198,25 @@ export class FmRadio {
     for (const e of FM_ENGINES) { const v = this.strips[e] ?? 1; this.stripNodes[e]?.gain.setTargetAtTime(Math.max(0, v), at, 0.015); }
     this.pads?.setStrips(this.strips);
     this.leads?.setStrips(this.strips);
+  }
+  private ensureStripTaps(): void {
+    const ctx = this.ctx; if (!ctx) return;
+    for (const e of FM_ENGINES) {
+      const n = this.stripNodes[e];
+      if (n && !this.stripTaps[e]) this.stripTaps[e] = new MeterTap(ctx, n);
+    }
+  }
+  /** Live strip levels for the cockpit mixer (linear 0..1). Pads/leads override shared bus taps when loaded. */
+  engineMeters(): Record<string, Level> {
+    this.ensureStripTaps();
+    const out: Record<string, Level> = {};
+    for (const e of FM_ENGINES) {
+      const t = this.stripTaps[e];
+      if (t) out[e] = t.read();
+    }
+    for (const [e, lv] of Object.entries(this.pads?.meters() ?? {})) out[e] = louder(out[e], lv);
+    for (const [e, lv] of Object.entries(this.leads?.meters() ?? {})) out[e] = louder(out[e], lv);
+    return out;
   }
 
   /** vovov on the stream: how often a phrase gets a part (0.5 the engine's own chance, 0 never) and a forced style. */
@@ -564,6 +586,10 @@ export class FmRadio {
    *  humuh, wawaw, tabat and ziriz share the pad and lead buses, and the atmosphere is a return: no EQ of their own. */
   setEq(strips: Partial<Record<string, import('../eq/design').BelebState>>): void {
     this.auto.setEq({ chip: strips.pipip, bass: strips.wubuw, drums: strips.tumut, breaks: strips.breaks, tex: strips.sasas, vox: strips.vovov });
+  }
+  /** kerek on the same own-bus engines (the stream's sound.fx), after each one's EQ. */
+  setFx(strips: Partial<Record<string, import('../fx/rack').RackState>>): void {
+    this.auto.setFx({ chip: strips.pipip, bass: strips.wubuw, drums: strips.tumut, breaks: strips.breaks, tex: strips.sasas, vox: strips.vovov });
   }
   // [/automation]
 

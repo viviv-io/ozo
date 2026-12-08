@@ -2,7 +2,7 @@
 //   Synced (/s/<id>): one of fm's shipped playlists, looped from a fixed moment in UTC with a fixed seed. The page
 //   works out from the clock which stop and bar the station is on, and starts there, so every listener lands on the
 //   same stop and bar. No server: the music is made in the browser, so a synced station plays offline too.
-//   Live (/live/<id>): HLS from Nova (see live.ts and LivePage.tsx); "off air" offers the nearest synced station.
+//   Live (/live/<id>): HLS from the station host (see live.ts and LivePage.tsx); "off air" offers the nearest synced station.
 // Everything here up to StationDriver is pure (time in, position out) and tested in stations.test.ts.
 import { blendAt } from './genres';
 import { SHIPPED, type Moment } from './moments';
@@ -26,9 +26,9 @@ export interface StationDef {
 /** The shared clock's start: every synced station's loop 0 began at midnight UTC on 1 Dec 2026. */
 export const EPOCH = Date.UTC(2026, 11, 1);
 
-/** The seventeen stations, in the order the home lists them (fifteen synced, then the two broadcast ones; the first
+/** The eighteen stations, in the order the home lists them (sixteen synced, then the two broadcast ones; the first
  *  four synced ones and the broadcasts are from 6 Dec 2026, the next ten from 7 Dec 2026, Pulse pit, the chip metal
- *  one, from 8 Dec 2026, named and drawn by stationNames.ts from the others). The broadcast one with his
+ *  one, from 8 Dec 2026, Retro swing from 8 Dec 2026). The broadcast one with his
  *  own songs keeps its id from the Parcel; its shown title stays plain (the built page never names his music project,
  *  see check-dist). Each synced station's stops are chosen so the blend under them stays in its own corner of the
  *  genre map (stations.test.ts checks every stop against the station's `genres`). */
@@ -48,6 +48,7 @@ export const STATIONS: readonly StationDef[] = [
   { id: 'low-pressure', title: 'Low pressure', kind: 'synced', line: 'Deep dubstep, psybass, dark halftime', playlist: 'low-pressure', seed: 0x6a7a0d },
   { id: 'neon-dusk', title: 'Neon dusk', kind: 'synced', line: 'Synthwave, darksynth, witch house', playlist: 'neon-dusk', seed: 0x6a7a0e },
   { id: 'pulse-pit', title: 'Pulse pit', kind: 'synced', line: 'Chip metal into chip deathcore: twin pulse leads, blasts, breakdowns', playlist: 'pulse-pit', seed: 0x6a7a0f },
+  { id: 'retro-swing', title: 'Retro swing', kind: 'synced', line: '1930s–50s swing and big band: walking bass, brushes, muted brass', playlist: 'retro-swing', seed: 0x6a7a10 },
   { id: 'ozo-live', title: 'ozo live', kind: 'live', line: 'The live stream, simulcast', nearest: 'deep-and-dubby' },
   { id: 'void-token', title: 'Studio songs', kind: 'live', line: 'Our own cleared songs, in rotation', nearest: 'warp-field' },
 ];

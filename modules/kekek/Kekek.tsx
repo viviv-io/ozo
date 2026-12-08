@@ -8,11 +8,19 @@ import { useMidiInput } from '../keys/useMidiInput';
 import { MidiChip } from '../keys/MidiChip';
 import { qwertyNote } from '../keys/qwerty';
 import { readHeld } from './chordRead';
-import { JAM_SOUNDS, jamAllOff, jamOff, jamOn, jamSettings, jamSound, jamVolume, type JamSound } from './jamSound';
+import { JAM_SOUNDS, jamAllOff, jamOff, jamOn, jamSettings, jamSound, jamStart, jamVolume, type JamSound } from './jamSound';
 import { NOTE_NAMES, SCALE_IDS, SCALE_NAME, nowKey, type ScaleId } from './nowKey';
 import { jamRelay, type JamSender } from './airTx';
 import { JAM_CURVES, type JamCurve, type JamQuantize } from '../../station-virtual/core/jam';
 import './kekek.css';
+
+const SOUND_OPTS = JAM_SOUNDS.map((s) => ({ value: s, label: `wawaw · ${s}` }));
+/** One jam sound for local voice and (when on air) the stream strip — they must stay in sync. */
+function pickSound(s: JamSound, air: JamSender | null) {
+  jamSound(s);
+  air?.setOpts({ sound: s });
+  void jamStart(); // unlock audio on the gesture that picks a sound
+}
 
 export type Look = 'a' | 'b' | 'c';
 export const LOOKS: { value: Look; label: string; line: string }[] = [
@@ -63,11 +71,23 @@ export function Body({ look: fixed, demoHeld }: { look?: Look; demoHeld?: readon
   const [sound, setSoundState] = useState<JamSound>(jamSettings().sound);
   const { held: live_, down, up, clear } = useHeld();
   const held = demoHeld ? new Set(demoHeld) : live_;
+  // Keep the local picker in sync if On air set the shared sound.
+  useSyncExternalStore(jamRelay.subscribe, jamRelay.version, jamRelay.version);
+  const airNow = jamRelay.get();
+  useEffect(() => {
+    const s = airNow?.opts.sound;
+    if (s && JAM_SOUNDS.includes(s as JamSound) && s !== sound) {
+      setSoundState(s as JamSound);
+      jamSound(s as JamSound);
+    }
+  }, [airNow?.opts.sound, sound]);
   const midi = useMidiInput((ev) => {
     if (ev.kind === 'on') down(ev.note, 'midi', ev.velocity / 127);
     else if (ev.kind === 'off') up(ev.note, 'midi');
     else if (ev.kind === 'all-off') clear();
   }, undefined, { scope: 'kekek' });
+  // Ensure MIDI is on when the pop opens (browser may need one gesture).
+  useEffect(() => { midi.start(); }, [midi.start]);
 
   // Computer keys while the pop is open: A..' play from the octave's C, Z and X move the octave. Taken in the capture
   // phase so the page's own single-letter keys (fm's K, the shell's H) step aside while you jam; typing in a field,
@@ -126,14 +146,22 @@ export function Body({ look: fixed, demoHeld }: { look?: Look; demoHeld?: readon
         <PillButton size="sm" onClick={() => setOctave((o) => { const v = Math.min(6, o + 1); save(OCT_KEY, v); return v; })} aria-label="Octave up (X)">Oct +</PillButton>
       </div>
       <div className="kk-row">
-        <Select label="Sound" layout="bare" value={sound} options={JAM_SOUNDS.map((s) => ({ value: s, label: `wawaw · ${s}` }))}
-          onChange={(s) => { setSoundState(s); jamSound(s); }} />
+        {!airNow && (
+          <Select
+            label="Jam sound"
+            layout="bare"
+            value={sound}
+            options={SOUND_OPTS}
+            onChange={(s) => { setSoundState(s); pickSound(s, null); }}
+          />
+        )}
         <div className="kk-vol"><Slider label="Jam volume" value={vol} min={0} max={1} step={0.01} defaultValue={0.35} display={`${Math.round(vol * 100)}%`}
           onChange={(v) => { setVol(v); jamVolume(v); }} /></div>
       </div>
+      <p className="kk-note">Jam is <b>wawaw</b> only (Rubber Pluck, Slow Glass Pad, Brass Lead, Round Bass) — not sasas/ziriz/etc. Pick a sound{airNow ? ' in ON AIR' : ''}, leave Hear myself here on, then play MIDI or tap the keys.</p>
       <details className="kk-more">
         <summary>Key, keys and look</summary>
-        <p className="kk-note">{live ? `Following ${key.from === 'fm' ? 'ozo fm' : 'the radio'}. Your pick plays when it stops.` : 'Nothing is playing, so the keys show your pick.'}</p>
+        <p className="kk-note">{live ? `Scale follows ${key.from === 'fm' ? 'ozo fm' : 'the radio'}. Your pick shows when it stops.` : 'No station key yet — scale is your pick (A minor above). Play MIDI or the keys anytime.'}</p>
         <div className="kk-row">
           <Select label="Your key" layout="bare" value={String(nowKey.hand().tonic)} options={NOTE_NAMES.map((n, i) => ({ value: String(i), label: n }))}
             onChange={(v) => nowKey.setHand({ ...nowKey.hand(), tonic: Number(v) })} />
@@ -160,13 +188,30 @@ function OnAir() {
 function OnAirControls({ air }: { air: JamSender }) {
   useSyncExternalStore(air.subscribe, air.version, air.version);
   const n = air.reach.of;
+  const sound = (air.opts.sound && JAM_SOUNDS.includes(air.opts.sound as JamSound) ? air.opts.sound : jamSettings().sound) as JamSound;
   return (
     <div className="kk-air" data-on={air.armed ? 'true' : 'false'}>
       <div className="kk-row">
         <span className="kk-air-lamp" aria-hidden="true" />
-        <Toggle label={air.armed ? 'ON AIR' : 'On air'} description={air.armed ? `What you play goes into the stream's mix${n ? ` (${n} stream${n === 1 ? '' : 's'})` : ''}. It reaches you late through the stream: listen here.` : 'Play into the live stream, through its kekek strip.'}
-          checked={air.armed} onChange={(on) => air.arm(on)} />
+        <Toggle
+          label={air.armed ? 'ON AIR' : 'On air'}
+          description={air.armed
+            ? `Notes go to the stream mix${n ? ` (${n} stream${n === 1 ? '' : 's'})` : ''}. Hear yourself with Hear myself here.`
+            : 'Arm to send notes into the live stream’s kekek strip.'}
+          checked={air.armed}
+          onChange={(on) => { air.arm(on); if (on) { void jamStart(); pickSound(sound, air); } }}
+        />
         <PillButton size="sm" onClick={() => air.panic()} title="All notes off on the stream, now">Panic</PillButton>
+      </div>
+      <div className="kk-row">
+        <Toggle
+          label="Hear myself here"
+          description={air.opts.hear === 'local'
+            ? 'Local wawaw now. Stream still gets your notes; Hear it here will not double them.'
+            : 'Local voice off — listen through the stream window’s Hear it here (late).'}
+          checked={air.opts.hear !== 'stream'}
+          onChange={(on) => air.setOpts({ hear: on ? 'local' : 'stream' })}
+        />
       </div>
       <div className="kk-row">
         <Toggle label="Snap to key" description="Notes outside the station's key move to the nearest scale note." checked={air.opts.snap} onChange={(on) => air.setOpts({ snap: on })} />
@@ -176,8 +221,13 @@ function OnAirControls({ air }: { air: JamSender }) {
         <Segmented<JamCurve> label="Velocity" showLabel value={air.opts.curve} options={JAM_CURVES.map((c) => ({ value: c, label: CURVE_LABEL[c] }))} onChange={(c) => air.setOpts({ curve: c })} />
       </div>
       <div className="kk-row">
-        <Select label="Stream sound" layout="bare" value={air.opts.sound ?? JAM_SOUNDS[0]} options={JAM_SOUNDS.map((s) => ({ value: s, label: `wawaw · ${s}` }))}
-          onChange={(s) => air.setOpts({ sound: s })} />
+        <Select
+          label="Jam sound"
+          layout="bare"
+          value={sound}
+          options={SOUND_OPTS}
+          onChange={(s) => pickSound(s, air)}
+        />
       </div>
     </div>
   );
