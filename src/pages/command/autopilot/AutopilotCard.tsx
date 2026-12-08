@@ -42,6 +42,7 @@ export default function AutopilotCard({ base = '' }: { base?: string }) {
       <Stepper label="Auto after" unit="min" value={s.afterMin} min={0.5} max={60} step={0.5} onChange={(afterMin) => void set({ afterMin })} disabled={!s.on} />
       <Toggle label="Genre blend" description="Plays the blend, within its genres, half as quick" checked={s.blend} onChange={(blend) => void set({ blend })} />
       <Toggle label="folof drift" description="Drifts on the music's sections, holding longer when it is quiet" checked={s.folof} onChange={(folof) => void set({ folof })} />
+      <Toggle label="ozo fm stations" description="While the stream plays a station, moves to a neighbouring one every few sections" checked={s.stations} onChange={(stations) => void set({ stations })} />
       <Toggle label="Scenes" description="Lets a pinned look go, so the looks meld on by themselves" checked={s.scenes} onChange={(scenes) => void set({ scenes })} />
       <p className="dim ap-small">Overlays stay as you set them: they switch at once, and the autopilot never cuts.</p>
     </GlassCard>

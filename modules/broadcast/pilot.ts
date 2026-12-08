@@ -3,6 +3,8 @@
 //   GET  /api/broadcast/autopilot          settings and who steers now (pages poll it; starfield shows it)
 //   POST /api/broadcast/autopilot          a settings patch {on, afterMin, blend, folof, scenes} (not a touch)
 //   POST /api/broadcast/autopilot/touch    {from}: a manual touch from a control that has no route of its own
+//   POST /api/broadcast/autopilot/engage   Auto blend: the autopilot steers from now
+//   POST /api/broadcast/station            {id | null}: the stream plays this ozo fm station (null: its own mix); a touch
 // Cross-origin reads and writes are allowed only from loopback pages (the starfield folof dashboard runs on its own
 // port), and a write must be JSON. Settings are saved in data/broadcast/autopilot.json; who steers is never written down.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -10,7 +12,8 @@ import { dirname, join } from 'node:path';
 import { fail, json, type Ctx } from '../../server/http';
 import { listen } from '../folof/control';
 import { APP } from '../library';
-import { cleanSettings, steering, type AutopilotSettings, type Steering } from './autopilot';
+import { cleanSettings, steering, type AutopilotSettings, type Steering, type Tuned } from './autopilot';
+import { neighbour, stopsSince, tunable } from './stationTune';
 
 /** Names a touch may carry (shown as "you touched … at"). */
 const FROM = /^[\w .:-]{1,40}$/;
@@ -24,6 +27,45 @@ export class Autopilot {
     let saved: unknown = null;
     if (file && existsSync(file)) { try { saved = JSON.parse(readFileSync(file, 'utf8')); } catch { /* defaults */ } }
     this.settings = cleanSettings(saved);
+    // the station it was tuned to comes back after a restart (a station switch keeps the stream's music)
+    const t = (saved as { tuned?: Partial<Tuned> } | null)?.tuned;
+    if (t && typeof t.id === 'string' && tunable(t.id)) this.tuned = { id: t.id, at: now(), by: t.by === 'autopilot' ? 'autopilot' : 'you' };
+  }
+  private save(): void {
+    if (!this.file) return;
+    try { mkdirSync(dirname(this.file), { recursive: true }); writeFileSync(this.file, JSON.stringify({ ...this.settings, tuned: this.tuned }, null, 2)); } catch { /* kept in memory */ }
+  }
+  /** The ozo fm station the stream plays (null: its own mix), and the last few, so Auto blend doesn't go back. */
+  tuned: Tuned | null = null;
+  recent: string[] = [];
+  rand: () => number = Math.random;
+  /** Tune the stream to a synced station (null: back to its own mix). False for a station it can't play. */
+  tune(id: string | null, by: Tuned['by']): boolean {
+    if (id !== null && !tunable(id)) return false;
+    if (id === (this.tuned?.id ?? null)) return true;
+    if (this.tuned) { this.recent = [this.tuned.id, ...this.recent.filter((x) => x !== this.tuned!.id)].slice(0, 4); }
+    this.tuned = id ? { id, at: this.now(), by } : null;
+    this.save();
+    return true;
+  }
+  /** Auto blend: the autopilot steers from now (the grid's button). */
+  engage(): void {
+    if (!this.settings.on) this.set({ on: true });
+    this.lastTouch = this.now() - this.settings.afterMin * 60_000;
+    this.lastFrom = 'auto blend';
+  }
+  /** Moves on to a neighbouring station when the autopilot steers and the station has played its sections. Called
+   *  whenever a page or panel reads (every second while a stream runs). Returns the new station, or null. */
+  tick(): string | null {
+    const t = this.tuned;
+    if (!t || !this.settings.stations || this.steering().who !== 'autopilot') return null;
+    // its sections count from when it was tuned, or from when the autopilot took over, whichever is later
+    const from = Math.max(t.at, this.steering().since);
+    if (stopsSince(t.id, from, this.now()) < this.settings.everyStops) return null;
+    const next = neighbour(t.id, this.recent, this.rand());
+    if (!next) return null;
+    this.tune(next, 'autopilot');
+    return next;
   }
   /** A manual touch: you steer again, from now. */
   touch(from: string): void {
@@ -36,10 +78,10 @@ export class Autopilot {
     const was = this.steering().who;
     this.settings = cleanSettings(raw, this.settings);
     if (was === 'autopilot' && !this.settings.on) this.lastTouch = this.now();
-    if (this.file) { try { mkdirSync(dirname(this.file), { recursive: true }); writeFileSync(this.file, JSON.stringify(this.settings, null, 2)); } catch { /* kept in memory */ } }
+    this.save();
     return this.settings;
   }
-  view() { return { settings: this.settings, steering: this.steering(), now: this.now() }; }
+  view() { this.tick(); return { settings: this.settings, steering: this.steering(), tuned: this.tuned, now: this.now() }; }
 }
 export type AutopilotView = ReturnType<Autopilot['view']>;
 
@@ -57,7 +99,7 @@ const cors = (req: Request, r: Response) => {
 };
 
 export async function pilotRoutes({ req, p, m }: Pick<Ctx, 'req' | 'p' | 'm'>, ap: Autopilot = pilot): Promise<Response | null> {
-  if (p !== '/api/broadcast/autopilot' && p !== '/api/broadcast/autopilot/touch') return null;
+  if (p !== '/api/broadcast/autopilot' && p !== '/api/broadcast/autopilot/touch' && p !== '/api/broadcast/autopilot/engage' && p !== '/api/broadcast/station') return null;
   const o = req.headers.get('origin');
   if (o && !LOOPBACK.test(o)) return fail('only pages on this machine', 403);
   if (m === 'OPTIONS') return cors(req, new Response(null, { status: 204 }));
@@ -67,6 +109,13 @@ export async function pilotRoutes({ req, p, m }: Pick<Ctx, 'req' | 'p' | 'm'>, a
   let b: Record<string, unknown> = {};
   try { b = (await req.json()) as Record<string, unknown>; } catch { /* empty */ }
   if (p === '/api/broadcast/autopilot') ap.set(b);
+  else if (p === '/api/broadcast/autopilot/engage') ap.engage();
+  else if (p === '/api/broadcast/station') {
+    // a station card: the stream plays it (null: its own mix again), and that is a touch
+    const id = typeof b.id === 'string' ? b.id : null;
+    if (!ap.tune(id, 'you')) return cors(req, fail('that station plays on its own stream, not here', 409));
+    ap.touch('station grid');
+  }
   else ap.touch(typeof b.from === 'string' ? b.from : 'a control');
   return cors(req, json(ap.view()));
 }

@@ -104,7 +104,7 @@ export async function routes({ req, p, q, m, url }: Ctx): Promise<Response | nul
   if (p === '/api/broadcast/frame' && m === 'GET') return station.frame ? new Response(station.frame.jpeg as unknown as BodyInit, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store', 'X-Frame-Time': String(station.frame.t) } }) : fail('no frame yet', 404);
   // the genre blend: every page reads it once a second (?play=1: as the autopilot plays it, while it steers); the dashboard
   // changes it, and that is a touch
-  if (p === '/api/broadcast/blend' && m === 'GET') { if (!q.get('play')) return json(blend.view()); const st = pilot.steering(); return json({ ...steeredBlend(blend.view(), pilot.settings, st.who), autopilot: st.who === 'autopilot' ? { folof: pilot.settings.folof, scenes: pilot.settings.scenes } : null }); }
+  if (p === '/api/broadcast/blend' && m === 'GET') { if (!q.get('play')) return json(blend.view()); pilot.tick(); const st2 = pilot.steering(); return json({ ...steeredBlend(blend.view(), pilot.settings, st2.who), autopilot: st2.who === 'autopilot' ? { folof: pilot.settings.folof, scenes: pilot.settings.scenes } : null, station: pilot.tuned?.id ?? null }); }
   if (p === '/api/broadcast/blend' && m === 'POST') { pilot.touch('blend'); const v = blend.set(await body(req)); station.log.add('info', `genre blend: ${v.settings.on ? 'evolving' : 'off'} · ${Object.keys(v.settings.weights).join(', ') || 'no genres'} · ${v.settings.minBars}-${v.settings.maxBars} bars`); return json(v); }
   if (p === '/api/broadcast/blend/next' && m === 'POST') { pilot.touch('blend'); return json(blend.next()); }
   if (p === '/api/broadcast/blend/now' && m === 'POST') {

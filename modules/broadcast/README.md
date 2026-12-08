@@ -122,6 +122,14 @@ When nothing has steered the stream for a while (2 minutes by default, 0.5 to 60
 - **Scenes:** a stream's pinned Holo look is let go, so the looks meld on by themselves (32 bars or 75 s, 4-bar melds),
   and the pin melds back in when you take over.
 - **Overlays** stay as you set them: they switch on and off at once, and the autopilot never cuts.
+- **ozo fm stations (Auto blend):** the Streams page shows ozo fm's sixteen stations (its own list, glyphs and
+  clock; maia-ui's StationGrid). Tune in makes the stream play that synced station (`POST /api/broadcast/station`,
+  a touch), joined where fm's shared clock says, crossfading on the playing station's next bar line; the stream's own
+  live tile goes back to the genre blend, and the studio songs station plays on a stream of its own. The one on the
+  stream is highlighted. The Auto blend button hands the steering to the autopilot at once
+  (`POST /api/broadcast/autopilot/engage`), which then moves to one of the three nearest stations on the genre map
+  (never one of the last four) every N of the station's sections (3 by default, `stationTune.ts`). Picking a card
+  hands control back. The tuned station is saved with the settings, so it survives a restart or a station switch.
 
 A touch is any folof line not from the autopilot (the starfield dashboard, a shell, a chat session's steer), a blend or
 card change on the dashboard, a Streams page `set` or owner line, an owner chat command, or

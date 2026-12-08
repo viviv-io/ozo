@@ -66,3 +66,44 @@ describe('autopilot: the server half', () => {
     expect(await pilotRoutes(req('GET', '/api/broadcast/other'), a)).toBeNull();
   });
 });
+
+describe('autopilot: ozo fm stations and Auto blend', () => {
+  test('neighbours sit close on the genre map, never the station itself or a recent one', async () => {
+    const { neighbour, stationCentre, stopsSince, tunable } = await import('./stationTune');
+    const { SYNCED } = await import('../ozo-fm/stations');
+    expect(tunable('garage-nights')).toBe(true); expect(tunable('ozo-live')).toBe(false); expect(tunable('nope')).toBe(false);
+    for (const s of SYNCED) expect(stationCentre(s.id)).not.toBeNull();
+    const n = neighbour('deep-and-dubby', [], 0)!;
+    expect(n).not.toBe('deep-and-dubby');
+    expect(neighbour('deep-and-dubby', [n], 0)).not.toBe(n);
+    expect(stopsSince('garage-nights', 0, 0)).toBe(0);
+    expect(stopsSince('garage-nights', 0, 24 * 3600_000)).toBeGreaterThan(3);
+  });
+  test('tuning is a station only; Auto blend steers at once and moves on after its sections; a pick hands back', () => {
+    const at = { t: Date.UTC(2026, 11, 7, 20) }, a = new Autopilot(null, () => at.t);
+    a.rand = () => 0;
+    expect(a.tune('ozo-live', 'you')).toBe(false);
+    expect(a.tune('garage-nights', 'you')).toBe(true);
+    expect(a.steering().who).toBe('you');
+    expect(a.tick()).toBeNull();
+    a.engage(); expect(a.steering()).toMatchObject({ who: 'autopilot', since: at.t, lastFrom: 'auto blend' });
+    at.t += 3 * 3600_000; // hours of sections
+    const next = a.tick();
+    expect(next).not.toBeNull(); expect(next).not.toBe('garage-nights');
+    expect(a.tuned).toMatchObject({ id: next, by: 'autopilot' });
+    expect(a.recent).toContain('garage-nights');
+    a.touch('station grid'); expect(a.steering().who).toBe('you');
+    expect(a.tick()).toBeNull();
+    a.set({ stations: false }); a.engage(); at.t += 3 * 3600_000; expect(a.tick()).toBeNull();
+  });
+  test('the station route: a pick is a touch; a live station is refused', async () => {
+    const a = new Autopilot(null, () => 1e12);
+    const post = (p: string, b: unknown) => ({ m: 'POST', p, req: new Request(`http://127.0.0.1:47137${p}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }) });
+    a.engage();
+    expect((await pilotRoutes(post('/api/broadcast/station', { id: 'slow-tide' }), a))!.status).toBe(200);
+    expect(a.tuned?.id).toBe('slow-tide'); expect(a.steering()).toMatchObject({ who: 'you', lastFrom: 'station grid' });
+    expect((await pilotRoutes(post('/api/broadcast/station', { id: 'void-token' }), a))!.status).toBe(409);
+    await pilotRoutes(post('/api/broadcast/station', { id: null }), a); expect(a.tuned).toBeNull();
+    await pilotRoutes(post('/api/broadcast/autopilot/engage', {}), a); expect(a.steering().who).toBe('autopilot');
+  });
+});

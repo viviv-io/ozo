@@ -20,6 +20,7 @@ import { PRESETS as FOLOF_PRESETS } from '../../../../modules/folof/presets';
 import { audioShare, capInfo, DESTS, destInfo, fmtUptime, ingestUrlProblem, keychainCommand, phraseOk, pictureInfo, QUICK, stateTone, type Link, type Prepared, type Row, type Streams as Data } from './model';
 import './streams.css';
 import AutopilotCard from '../autopilot/AutopilotCard';
+import StationsCard from '../stations/StationsCard';
 import BlendPanel from '../blend/BlendPanel';
 
 const AUTO = '';
@@ -52,6 +53,7 @@ export default function Streams() {
       {d && !d.manager && <GlassCard variant="panel" className="st-banner"><p>The stream manager isn't running. It holds the browsers and encoders, so streams keep going when the dev server restarts.</p><PrimaryButton onClick={() => void act('/api/streams/manager')}>Start the manager</PrimaryButton></GlassCard>}
       {d?.ready && <GlassCard variant="panel" className="st-banner"><p>{d.ready}</p></GlassCard>}
       {d && d.problems.length > 0 && <GlassCard variant="panel" className="st-banner"><p>Config: {d.problems.join(' · ')}</p></GlassCard>}
+      <StationsCard onAir={Boolean(d?.rows.some((r) => r.status?.mode === 'live' && r.status.state === 'recording'))} />
       <AutopilotCard />
       <BlendPanel />
       <div className="st-grid">
