@@ -319,12 +319,17 @@ export default function OzomaticPage() {
               data-off={l.on ? undefined : ''}
               data-sel={sel === l.id ? '' : undefined}
               data-stage={baseLook?.id === l.id || baseFolof?.id === l.id ? '' : undefined}
-              draggable
-              onDragStart={(e) => onStripDragStart(e, l.id)}
               onDragOver={onDragOver}
               onDrop={(e) => onStripDrop(e, l.id)}
               onClick={() => setSel(l.id)}
             >
+              <span
+                className="ozo-matic-strip-grip"
+                title="Drag to reorder"
+                draggable
+                onDragStart={(e) => onStripDragStart(e, l.id)}
+                onClick={(e) => e.stopPropagation()}
+              >⋮⋮</span>
               <span className="ozo-matic-strip-kind">{l.kind}{baseLook?.id === l.id || baseFolof?.id === l.id ? ' · stage' : ''}</span>
               <strong className="ozo-matic-strip-name" title={l.ref}>{l.label}</strong>
               <Toggle label="On" checked={l.on} onChange={(on) => patchLayer(l.id, { on })} />

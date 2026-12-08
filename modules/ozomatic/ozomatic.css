@@ -139,7 +139,7 @@
 .ozo-matic-strip {
   flex: 0 0 7.4rem;
   display: grid;
-  grid-template-rows: auto auto auto 1fr auto auto;
+  grid-template-rows: auto auto auto auto 1fr auto auto;
   gap: 0.35rem;
   padding: 0.55rem 0.45rem;
   border: 1px solid color-mix(in oklab, var(--ozo-matic-line) 65%, transparent);
@@ -147,6 +147,17 @@
   cursor: pointer;
   min-height: 10.5rem;
 }
+.ozo-matic-strip-grip {
+  justify-self: center;
+  font-size: 0.7rem;
+  letter-spacing: -0.05em;
+  color: var(--ozo-matic-mute);
+  cursor: grab;
+  user-select: none;
+  padding: 0.1rem 0.35rem;
+  line-height: 1;
+}
+.ozo-matic-strip-grip:active { cursor: grabbing; }
 .ozo-matic-strip[data-sel] {
   border-color: var(--ozo-matic-glow);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ozo-matic-glow) 35%, transparent);
