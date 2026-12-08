@@ -7,7 +7,7 @@ html, body { background: #05050a; }
 .st-tabs { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
 .st-main { flex: 1; padding: var(--space-5) max(var(--space-6), env(safe-area-inset-right)) var(--space-7) max(var(--space-6), env(safe-area-inset-left)); }
 .st-loading { padding: var(--space-6); }
-.st-runs { position: fixed; right: var(--space-5); bottom: var(--space-5); width: min(560px, calc(100vw - 2 * var(--space-5))); max-height: 50vh; overflow: auto; z-index: 20; }
+.st-runs { position: fixed; right: var(--space-5); bottom: calc(var(--space-5) + var(--bottom-reserve, 0px)); width: min(560px, calc(100vw - 2 * var(--space-5))); max-height: 50vh; overflow: auto; z-index: 20; }
 .st-runs-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
 @media (max-width: 720px) {
   .st-head { gap: var(--space-3); padding-left: max(var(--space-4), env(safe-area-inset-left)); padding-right: max(var(--space-4), env(safe-area-inset-right)); }
@@ -22,7 +22,8 @@ html, body { background: #05050a; }
 .st-shell:not(.in-app) .ck-section { scroll-margin-top: 130px; }
 /* The Streams pages mount the pops (StationPops.tsx): keep the page clear of their strip, panel and docked zones. */
 @media (min-width: 721px) { .st-main { padding-right: calc(max(var(--space-6), env(safe-area-inset-right)) + max(var(--dock-reserve-right, 0px), var(--side-reserve, 0px))); } }
-.st-main { padding-bottom: max(var(--space-7), calc(var(--dock-reserve, 0px) + var(--space-4))); }
+/* room for the docks and the pinned bottom console (--bottom-reserve: the Streams page's mixer), so nothing scrolls under them */
+.st-main { padding-bottom: max(var(--space-7), calc(var(--dock-reserve, 0px) + var(--space-4)), calc(var(--bottom-reserve, 0px) + var(--space-3))); }
 
 /* The slim top rail inside the Mac, iPhone and iPad apps (their own tabs replace the header): the Search button, always visible. */
 .st-rail { position: sticky; top: 0; z-index: 5; display: flex; justify-content: flex-end; padding: max(var(--space-2), env(safe-area-inset-top)) max(var(--space-5), env(safe-area-inset-right)) var(--space-1) max(var(--space-5), env(safe-area-inset-left)); pointer-events: none; }

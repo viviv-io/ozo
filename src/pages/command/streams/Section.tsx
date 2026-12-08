@@ -3,7 +3,7 @@
 // and the Streams loupe can scroll to it and open it. The nav bar is maia-ui's ContextRail with one row, sticky at the
 // top of the page; the section in view is highlighted as you scroll. Stream (the live picture) is always its first item.
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Collapsible, ContextRail, collapsibleRemembered, rememberCollapsible } from 'maia-ui';
+import { Collapsible, ContextRail, PanelGridItem, collapsibleRemembered, rememberCollapsible } from 'maia-ui';
 import { currentSection, jumpIndex, jumpKey, SECTIONS, sectionElementId, sectionStorageKey } from './cockpit';
 
 // Open state per section, shared by the section and the nav (which opens one before scrolling to it).
@@ -16,6 +16,10 @@ export function setSectionOpen(id: string, open: boolean) { store.open.set(id, o
 
 /** Open a section if it is folded, then scroll it to the top (under the sticky nav). */
 export function jumpToSection(id: string) {
+  // EQ lives in the mixer console at the foot of the page now: open it on Master
+  // the audio sections live in the mixer console at the foot of the page now: open it on that pane
+  const pane = ({ sound: 'sound', mixer: 'strips', eq: 'eq', automation: 'automation', murum: 'murum' } as Record<string, string>)[id];
+  if (pane && !document.getElementById(sectionElementId(id))) { void import('./DeviceView').then((m) => m.showConsolePane(pane)); return; }
   setSectionOpen(id, true);
   requestAnimationFrame(() => document.getElementById(sectionElementId(id))?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
 }
@@ -24,11 +28,14 @@ export function CockpitSection({ id, title, meta, defaultOpen = false, className
   useSyncExternalStore(subscribe, () => store.v, () => store.v);
   const open = isOpen(id, defaultOpen);
   return (
-    <section id={sectionElementId(id)} className={`ck-section${className ? ` ${className}` : ''}`} data-section={id}>
-      <Collapsible title={title} meta={meta} open={open} onOpenChange={(o) => setSectionOpen(id, o)} storageKey={sectionStorageKey(id)}>
-        {children}
-      </Collapsible>
-    </section>
+    // a panel of the Streams page's grid (PanelGrid: moved and resized in Arrange mode); outside a grid, just the section
+    <PanelGridItem id={id} label={title}>
+      <section id={sectionElementId(id)} className={`ck-section${className ? ` ${className}` : ''}`} data-section={id}>
+        <Collapsible title={title} meta={meta} open={open} onOpenChange={(o) => setSectionOpen(id, o)} storageKey={sectionStorageKey(id)}>
+          {children}
+        </Collapsible>
+      </section>
+    </PanelGridItem>
   );
 }
 

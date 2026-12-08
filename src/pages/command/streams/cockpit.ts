@@ -104,3 +104,5 @@ export function previewLine(pending: PictureDraft, nameOf: (k: PictureKey, v: st
 
 /** The breakout window's address: the same page and build, the cockpit route. */
 export const cockpitUrl = (loc: { pathname: string; search: string }): string => `${loc.pathname}${loc.search}#/command/streams/cockpit`;
+/** The stream monitor's address (#/command/streams/monitor), for its own small window. */
+export const monitorUrl = (loc: { pathname: string; search: string }): string => `${loc.pathname}${loc.search}#/command/streams/monitor`;

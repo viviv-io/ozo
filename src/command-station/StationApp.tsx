@@ -69,6 +69,8 @@ function ApproveChip() {
 export function StationApp() {
   const { sub } = useRoute();
   const embedded = inApp();
+  // the stream monitor's small window shows the monitor alone: no header, no pops
+  const bare = sub.startsWith('/streams/monitor');
   useEffect(() => on((e) => {
     if (e.type !== 'nav') return;
     const t = navTarget(e.to);
@@ -77,7 +79,7 @@ export function StationApp() {
   return (
     <EffectsProvider engine={MOTES}>
       <div className={`st-shell${embedded ? ' in-app' : ''}`}>
-        {!embedded && <header className="st-head">
+        {!embedded && !bare && <header className="st-head">
           <a className="st-brand" href="#/command" aria-label="starfield, home">
             <img src={vivivMark} alt="" width={26} height={26} />
             <span>starfield</span>
@@ -90,12 +92,12 @@ export function StationApp() {
           <LinkButton href={picksUrl()} variant="pill" size="sm" external>Design picks</LinkButton>
           <LinkButton href="/#/" variant="pill" size="sm" external>Open ozo</LinkButton>
         </header>}
-        {embedded && <div className="st-rail"><ApproveChip /><StationSearchButton /></div>}
+        {embedded && !bare && <div className="st-rail"><ApproveChip /><StationSearchButton /></div>}
         <main className="st-main">
           <Suspense fallback={<p className="faint st-loading">Loading…</p>}><CommandRoot /></Suspense>
         </main>
       </div>
-      {sub.startsWith('/streams') && <Suspense fallback={null}><StationPops page={`/command${sub.split('?')[0]}`} /></Suspense>}
+      {sub.startsWith('/streams') && !bare && <Suspense fallback={null}><StationPops page={`/command${sub.split('?')[0]}`} /></Suspense>}
       <Runs />
       <StationSearch />
       <FindHost />

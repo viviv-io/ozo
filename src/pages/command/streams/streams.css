@@ -76,10 +76,13 @@
 .ck-offline { margin: 0; font-size: 12px; color: var(--warn, #f0b35a); }
 
 /* The live picture first, the live controls beside it; stacked under on a narrower window. */
-.ck-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); gap: var(--space-4, 16px); align-items: start; margin-bottom: var(--space-3, 12px); }
+/* The stream across the top, then the live controls tiled in balanced columns under it (8 Dec 2026, the owner: "the
+   panels are stacking so badly in this screen"): one 380 px column beside the stream stacked them 1,900 px tall. */
+.ck-top { display: flex; flex-direction: column; gap: var(--space-3, 12px); margin-bottom: var(--space-3, 12px); }
 .ck-top .st-grid { grid-template-columns: minmax(0, 1fr); }
-.ck-side { display: flex; flex-direction: column; gap: var(--space-3, 12px); min-width: 0; }
-@media (max-width: 1180px) { .ck-top { grid-template-columns: minmax(0, 1fr); } }
+.ck-side { display: block; columns: 340px auto; column-gap: var(--space-3, 12px); min-width: 0; }
+.ck-side > * { break-inside: avoid; margin: 0 0 var(--space-3, 12px); }
+.ck-side > .ck-section + .ck-section { margin-top: 0; }
 .ck-tune + .ck-section, .ck-section + .ck-section { margin-top: var(--space-3, 12px); }
 
 /* Tune the sound: layers, the mixer and the automation side by side on a wide window. */
@@ -161,9 +164,11 @@
 .ck-mini-thumb { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 8px; border: 1px solid var(--hairline-soft); background: #000; object-fit: cover; }
 
 /* ---- The Picture tab: preview here, apply there (PicturePicker.tsx) ---- */
-.pp { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pp { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .pp-preview { margin: 0; display: flex; flex-direction: column; gap: 4px; }
-.pp-preview figcaption { font-size: 11px; }
+/* two lines always: its text changes on hover, and a height change there moved everything below (the owner: "hovering
+   these causes the page to jump") */
+.pp-preview figcaption { font-size: 11px; line-height: 1.35; height: calc(2 * 1.35em); overflow: hidden; }
 .pp-preview-stage { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: radial-gradient(120% 90% at 30% 20%, #1b2140, #05060b); border: 1px solid var(--info, #8fb8ff); }
 .pp-preview-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .pp-rotation { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-faint); font-size: 12px; }
@@ -179,16 +184,22 @@
 .pp-thumb canvas { display: block; width: 100%; height: 100%; }
 .pp-look-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
 .pp-look-tools > :first-child { flex: 1 1 160px; }
-.pp-chips { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.pp-chips legend { padding: 0; font-size: var(--text-sm, 13px); color: var(--ink-dim); }
+.pp-chips { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.pp-chips legend { padding: 0; margin-bottom: 8px; font-size: var(--text-sm, 13px); color: var(--ink-dim); }
 /* Shared compact typeahead above chip grids / station tiles (PickerFilter.tsx). */
 .ck-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; min-width: 0; }
 .ck-filter > :first-child { flex: 1 1 160px; min-width: 0; }
 .ck-filter-empty { flex: 1 1 100%; margin: 0; }
 .pp-chips .ck-filter { margin-bottom: 2px; }
 .pp-look-tools .ck-filter { margin: 0; flex: 1 1 160px; }
-.pp-desc { margin: 0; font-size: 12px; min-height: 2.5em; }
-.pp-row .select-row.stack { padding: 0; }
+/* Mood and folof chips (8 Dec 2026, the owner: "these flicker and bounce around and are way too tall"): a short
+   scrolling box instead of a 600 px wall, and a description of fixed height, so hovering a chip never moves what is
+   under the pointer or below it. */
+.pp-chips .chip-row { margin-top: 0; max-height: 116px; overflow-y: auto; overscroll-behavior: contain; align-content: flex-start; padding: 2px 4px 2px 0; scrollbar-gutter: stable; }
+.pp-chips legend .pp-pick { color: var(--ink); }
+.pp-desc { margin: 0; font-size: 12px; line-height: 1.35; height: calc(2 * 1.35em); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pp-row .select-row.stack { padding: 0; gap: 8px; }
+.pp-row .select-row.stack label { margin-bottom: 2px; }
 .pp-row select { width: 100%; }
 
 /* ---- Auto blend's moves (stations/StationMoves.tsx) ---- */
@@ -219,3 +230,166 @@
 .ck-jam { display: grid; gap: 10px; }
 .ck-jam-air { display: flex; align-items: center; gap: 10px; border-radius: 12px; padding: 6px 10px; border: 1px solid transparent; }
 .ck-jam-air[data-on='true'] { border-color: #ff4d5e; box-shadow: 0 0 20px rgba(255,77,94,0.3); background: rgba(255,77,94,0.08); }
+
+/* ---- The stream monitor (#/command/streams/monitor, MonitorPage.tsx): a small window open at all times ---- */
+.mon { display: flex; flex-direction: column; gap: 10px; padding: 10px; min-height: 100vh; box-sizing: border-box; }
+.mon-head { display: flex; align-items: center; gap: 8px; }
+.mon-head .dim { flex: 1; font-size: 12px; }
+.mon-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mon-pic { aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #000; border: 1px solid var(--hairline-soft); display: grid; place-items: center; }
+.mon-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mon-log { list-style: none; margin: 0; padding: 0; font: 11px/1.4 var(--font-mono, ui-monospace, monospace); color: var(--ink-dim); }
+.mon-log li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The monitor docked in the corner of the Streams page (MonitorDock.tsx): stays in view while the page scrolls. */
+.mon-dock { position: fixed; right: 56px; bottom: calc(16px + var(--bottom-reserve, 0px)); z-index: 40; width: 300px; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; border: 1px solid var(--hairline-soft); background: var(--glass-strong, rgb(20 24 40 / 0.92)); backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgb(0 0 0 / 0.45); }
+.mon-dock-head { display: flex; align-items: center; gap: 6px; }
+.mon-dock-toggle, .mon-dock-pop { all: unset; cursor: pointer; font-size: 12px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mon-dock-toggle { flex: 1; min-width: 0; }
+.mon-dock-toggle .dim { margin-left: 4px; }
+.mon-dock-pop { color: var(--ink-dim); padding: 2px 6px; border-radius: 6px; border: 1px solid var(--hairline-soft); }
+.mon-dock-toggle:focus-visible, .mon-dock-pop:focus-visible { outline: 2px solid var(--info, #8fb8ff); outline-offset: 2px; }
+.mon-dock-pop:hover { color: var(--ink); }
+.mon-dock-row { display: flex; flex-direction: column; gap: 4px; }
+.mon-dock-stats { display: flex; align-items: center; gap: 8px; font-size: 12px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.mon-dock-stats [data-tone="error"] { color: var(--danger, #ff8a8a); }
+
+/* ---- The cockpit as one grid of panels (maia-ui PanelGrid): the old wrappers step aside so every section is a panel ---- */
+.ck-grid .ck-top, .ck-grid .ck-side, .ck-grid .ck-tune { display: contents; }
+.ck-grid .ck-section + .ck-section, .ck-grid .ck-tune + .ck-section, .ck-grid .ck-side > * { margin: 0; }
+.ck-grid .ck-section { height: 100%; }
+/* Pinned to the top: a slim strip across the page, each stream a small picture with its figures beside it. */
+.mon-dock[data-at="top"] { top: 8px; bottom: auto; right: 50%; transform: translateX(50%); width: min(860px, calc(100vw - 140px)); flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 10px; }
+.mon-dock[data-at="top"] .mon-dock-head { flex: 1 1 220px; min-width: 0; }
+.mon-dock[data-at="top"] .mon-dock-row { flex-direction: row; align-items: center; gap: 10px; }
+.mon-dock[data-at="top"] .mon-pic { width: 160px; flex: none; }
+
+/* Effects on a mixer strip (StripFx.tsx): small chips under the EQ button, top to bottom in signal order, and a +. */
+.ck-strip .channel-strip-slot[data-slot="inserts"] { flex-direction: column; align-items: center; gap: 4px; }
+.ck-fx { display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: 64px; }
+.ck-fx-chip, .ck-fx-add { font: inherit; font-size: 10.5px; line-height: 1.2; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--hairline-soft); background: rgb(255 255 255 / 0.03); color: var(--ink-faint); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.ck-fx-chip[data-on] { color: var(--ink); border-color: color-mix(in srgb, var(--engine, var(--info)) 55%, transparent); background: color-mix(in srgb, var(--engine, var(--info)) 14%, transparent); }
+.ck-fx-add { color: var(--ink-dim); font-size: 13px; padding: 1px 6px; }
+.ck-fx-chip:hover, .ck-fx-add:hover { border-color: var(--hairline); color: var(--ink); }
+.ck-fx-chip:focus-visible, .ck-fx-add:focus-visible { outline: 2px solid var(--info, #8fb3ff); outline-offset: 1px; }
+.pp-folof-box { position: absolute; inset: 0; }
+
+/* ---- The device view (DeviceView.tsx): one instrument's effects as a row of devices at the foot of the page ---- */
+.ck-strip[data-fx] .channel-strip-name, .ck-strip[data-fx] .ck-strip-what { cursor: pointer; }
+.ck-strip[data-fx] .channel-strip-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dv-title { color: var(--engine, var(--ink)); font-weight: 600; }
+.dv-engines { display: flex; gap: 4px; flex-wrap: wrap; }
+.dv-engine { font: inherit; font-size: 11.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--hairline-soft); background: transparent; color: var(--ink-dim); cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
+.dv-engine[aria-selected="true"] { color: var(--ink); border-color: var(--engine, var(--info)); background: color-mix(in srgb, var(--engine, var(--info)) 16%, transparent); }
+.dv-count { font-size: 10px; min-width: 14px; height: 14px; border-radius: 7px; display: inline-grid; place-items: center; background: color-mix(in srgb, var(--engine, var(--info)) 45%, transparent); color: var(--ink); }
+.dv-strip-line { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dv-chain { display: flex; align-items: stretch; gap: 10px; overflow-x: auto; padding: 4px 2px 8px; height: 100%; box-sizing: border-box; }
+.dv-source { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 4px; width: 120px; font-size: 12px; padding: 8px; border-left: 3px solid var(--engine, var(--info)); }
+.dv-device { flex: none; display: flex; flex-direction: column; gap: 8px; min-width: 200px; max-width: 520px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--hairline-soft); background: rgb(255 255 255 / 0.03); opacity: 0.6; }
+.dv-device[data-on] { opacity: 1; border-color: color-mix(in srgb, var(--engine, var(--info)) 45%, transparent); }
+.dv-head { display: flex; align-items: center; gap: 8px; }
+.dv-head .toggle-row, .dv-head > :first-child { flex: 1; min-width: 0; }
+.dv-tools { display: inline-flex; gap: 2px; }
+.dv-icon { font: inherit; width: 24px; height: 24px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--ink-dim); cursor: pointer; }
+.dv-icon:hover:not(:disabled) { border-color: var(--hairline); color: var(--ink); }
+.dv-icon:disabled { opacity: 0.3; cursor: default; }
+.dv-params { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-start; }
+.dv-params .select-row { min-width: 120px; }
+.dv-add { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 110px; border-radius: 12px; border: 1px dashed var(--hairline); background: transparent; color: var(--ink-dim); font: inherit; font-size: 12px; cursor: pointer; }
+.dv-add span:first-child { font-size: 22px; line-height: 1; }
+.dv-add:hover { color: var(--ink); border-color: var(--engine, var(--info)); }
+.dv-empty { align-self: center; font-size: 12px; margin: 0 8px; }
+
+/* The Apply bar: sticky under the cockpit nav, so it is in view wherever the pickers are scrolled to; two states (what to
+   do, or exactly what will change with Apply and Cancel). */
+.pp-bar { position: sticky; top: 124px; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; min-height: 0; border-radius: 10px; backdrop-filter: blur(14px); }
+.pp-bar[data-on] { border-color: var(--info, #8fb3ff); box-shadow: 0 8px 24px rgb(0 0 0 / 0.45); }
+.pp-bar-text { display: flex; flex-direction: column; gap: 3px; flex: 1 1 200px; min-width: 0; font-size: 13px; }
+.pp-bar-text b { font-weight: 600; }
+.pp-bar .pp-bar-line { font-size: 12px; }
+.pp-bar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.pp-bar-keys { flex-basis: 100%; font-size: 11px; }
+.pp-bar-text .pp-bar-line { flex: none; }
+
+/* The mixer console (DeviceView.tsx): strips on the left, the selected strip's chain (EQ, then effects) on the right. */
+.dv-console { display: flex; gap: 14px; height: 100%; min-height: 0; }
+.dv-strips { flex: 0 1 auto; max-width: 58%; display: flex; align-items: flex-start; gap: 6px; overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; border-right: 1px solid var(--hairline-soft); padding-right: 10px; }
+.dv-strips .ck-mixer { flex-wrap: nowrap; }
+.ck-strip[data-selected] .channel-strip { outline: 2px solid var(--engine, var(--info)); outline-offset: 1px; border-radius: 10px; }
+.dv-strips .ck-strip .channel-strip-name, .dv-strips .ck-strip-what { cursor: pointer; }
+.dv-master { flex: none; align-self: stretch; width: 78px; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 8px; border-radius: 10px; border: 1px solid var(--hairline-soft); background: rgb(255 255 255 / 0.03); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; text-align: center; }
+.dv-master[aria-pressed="true"] { outline: 2px solid var(--info, #8fb3ff); outline-offset: 1px; }
+.dv-console .dv-chain { flex: 1 1 auto; min-width: 0; }
+.dv-eq { min-width: 460px; max-width: 620px; }
+.dv-eq .beleb { min-width: 0; }
+.dv-name { font-size: 13px; flex: 1; }
+
+/* Console panes (maia-ui TileLayout) and the strips' easy sideways scroll (HScroll.tsx). */
+.bottom-panel .tile-layout { height: 100%; }
+.dv-on { font-size: 12px; color: var(--engine, var(--ink)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hscroll { position: relative; display: flex; align-items: stretch; gap: 4px; height: 100%; min-width: 0; }
+.hscroll-row { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 6px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--hairline) transparent; padding-bottom: 8px; cursor: grab; }
+.hscroll-row[data-panning] { cursor: grabbing; -webkit-user-select: none; user-select: none; }
+.hscroll-row .ck-mixer { flex-wrap: nowrap; }
+.hscroll-row::-webkit-scrollbar { height: 10px; }
+.hscroll-row::-webkit-scrollbar-thumb { background: var(--hairline); border-radius: 999px; }
+.hscroll-btn { flex: none; width: 22px; border-radius: 8px; border: 1px solid var(--hairline-soft); background: rgb(255 255 255 / 0.03); color: var(--ink-dim); font-size: 16px; cursor: pointer; }
+.hscroll-btn:hover:not(:disabled) { color: var(--ink); border-color: var(--hairline); }
+.hscroll-btn:disabled { opacity: 0.25; cursor: default; }
+.tile-body .dv-chain { height: auto; min-height: 100%; }
+.tile-body .dv-eq { min-width: 0; max-width: none; flex: 1; }
+.hscroll-row .ck-mixer { flex: none; overflow: visible; }
+/* the mixer console's labels never take a text selection (they sit on and between controls) */
+.bottom-panel .ck-strip-what, .bottom-panel .dv-source, .bottom-panel .dv-master, .bottom-panel .dv-name, .bottom-panel .dv-on, .bottom-panel .ck-mixer { -webkit-user-select: none; user-select: none; }
+
+/* Mixer strips: every strip the same height (8 Dec 2026, the owner: "mixer bars should always be same height ... dont
+   need the descriptions below ... when multiple effects are added that section can be scrollable"); sizes S, M, L. */
+:root { --ck-strip-w: 78px; --ck-fader-h: 128px; --ck-inserts-h: 96px; }
+:root[data-mixer-size="s"] { --ck-strip-w: 64px; --ck-fader-h: 96px; --ck-inserts-h: 76px; }
+:root[data-mixer-size="l"] { --ck-strip-w: 96px; --ck-fader-h: 176px; --ck-inserts-h: 120px; }
+.bottom-panel .ck-strip .channel-strip { width: var(--ck-strip-w); }
+.bottom-panel .ck-strip .fader-track { height: var(--ck-fader-h); }
+.bottom-panel .ck-strip .channel-strip-slot[data-slot="inserts"] { height: var(--ck-inserts-h); overflow-y: auto; overflow-x: hidden; justify-content: flex-start; scrollbar-width: thin; }
+.bottom-panel .ck-strip .channel-strip-name { display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the name is in the strip's head; the fader's own "<name> volume" line made strips different heights */
+.bottom-panel .ck-strip .fader-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.bottom-panel .ck-strip-what { display: none; }
+.dv-size { display: inline-flex; gap: 2px; margin-left: auto; }
+.dv-size-btn { font: inherit; font-size: 10.5px; width: 22px; height: 20px; border-radius: 5px; border: 1px solid var(--hairline-soft); background: transparent; color: var(--ink-faint); cursor: pointer; }
+.dv-size-btn[aria-checked="true"] { color: var(--ink); border-color: var(--hairline); background: rgb(255 255 255 / 0.06); }
+
+/* starfield's background in step with the stream (StreamBackdrop.tsx): its look and folof, no overlays, in the sky's
+   place (the sky steps aside while it runs). */
+html.stream-backdrop-on .sky-layer { display: none; }
+.stream-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: #05050a; overflow: hidden; contain: strict; }
+.stream-backdrop canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stream-backdrop-fo { position: absolute; inset: 0; }
+/* a soft veil keeps the panels readable over a bright look */
+.stream-backdrop::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 100% at 50% 40%, rgb(5 5 10 / 0.25), rgb(5 5 10 / 0.6)); }
+
+/* Who plays the visuals (SteerSwitch.tsx): one switch, You or Autopilot, and when the autopilot takes over. */
+.steer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--hairline-soft); background: rgb(255 255 255 / 0.03); }
+.steer[data-who="autopilot"] { border-color: color-mix(in srgb, var(--live, #7cf3ff) 45%, transparent); }
+.steer-switch { display: inline-flex; padding: 3px; gap: 3px; border-radius: 999px; border: 1px solid var(--hairline); background: rgb(0 0 0 / 0.25); }
+.steer-opt { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 18px; border-radius: 999px; border: 0; background: transparent; color: var(--ink-dim); cursor: pointer; }
+.steer-opt[aria-checked="true"] { background: var(--ink); color: #05050a; }
+.steer[data-who="autopilot"] .steer-opt[aria-checked="true"] { background: var(--live, #7cf3ff); }
+.steer-opt:focus-visible { outline: 2px solid var(--info, #8fb3ff); outline-offset: 2px; }
+.steer-line { margin: 0; flex: 1 1 220px; font-size: 12.5px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+
+/* The middle (Streams.tsx): Live | Queued | Visual controls as panes (maia-ui TileLayout), filling the space between
+   the page head and the mixer console, each pane scrolling inside itself. */
+/* the nav is gone: a tight head (title, line, buttons on one band), the panes start right under it */
+.st-main:has(.st-middle) { padding-top: 10px; }
+.st-main:has(.st-middle) .page-head { margin-bottom: 10px; }
+.st-middle { height: calc(100dvh - var(--bottom-reserve, 0px) - 156px); min-height: 380px; }
+.st-middle .tile-body { padding: 10px; }
+.st-pane-on { font-size: 12px; }
+.st-card[data-part="live"] { padding: 12px; }
+.st-live { display: flex; flex-direction: column; gap: 8px; }
+.st-queue .pp, .st-controls { display: flex; flex-direction: column; gap: 12px; }
+.st-vcontrols { display: flex; flex-direction: column; gap: 14px; }
+/* in the Queued pane the Apply bar sits with its preview, no need to stick */
+.st-queue .pp-bar { position: static; }
+.ck-strip-add { flex: none; align-self: stretch; width: 36px; border-radius: 10px; border: 1px dashed var(--hairline); background: transparent; color: var(--ink-dim); font-size: 18px; cursor: pointer; }
+.ck-strip-add:hover:not(:disabled) { color: var(--ink); border-color: var(--info, #8fb3ff); }
+.ck-strip-add:disabled { opacity: 0.3; cursor: default; }

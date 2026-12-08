@@ -7,7 +7,7 @@ import { Badge, GlassCard, PillButton } from 'maia-ui';
 import { get } from '../../../api';
 import { Page } from '../../../ui/bits';
 import BlendPanel from '../blend/BlendPanel';
-import { MurumSection, TuneSound } from './CockpitControls';
+import { TuneSound } from './CockpitControls';
 import { CockpitNav, CockpitSection } from './Section';
 import { SoundsGood } from './SoundPanel';
 import { StreamHealth } from './Streams';
@@ -56,7 +56,6 @@ export default function CockpitPage() {
       />
       <AutopilotCard section />
       <TuneSound snd={snd} />
-      <MurumSection snd={snd} />
       <BlendPanel section />
     </Page>
   );

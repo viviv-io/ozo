@@ -587,6 +587,10 @@ export class FmRadio {
   setEq(strips: Partial<Record<string, import('../eq/design').BelebState>>): void {
     this.auto.setEq({ chip: strips.pipip, bass: strips.wubuw, drums: strips.tumut, breaks: strips.breaks, tex: strips.sasas, vox: strips.vovov });
   }
+  /** kerek on the same own-bus engines (the stream's sound.fx), after each one's EQ. */
+  setFx(strips: Partial<Record<string, import('../fx/rack').RackState>>): void {
+    this.auto.setFx({ chip: strips.pipip, bass: strips.wubuw, drums: strips.tumut, breaks: strips.breaks, tex: strips.sasas, vox: strips.vovov });
+  }
   // [/automation]
 
   /** Lite: fewer engines from the next phrase (vovov, the breaks layer and the atmosphere return stop). */

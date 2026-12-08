@@ -17,7 +17,8 @@ export default function StationPops({ page }: { page: string }) {
     <DockDeck page={page} storageKey={DOCK_KEY} peekLabel="Pops" dissolveColors={POP_COLOURS} library={POPS_LIBRARY}>
       <CaptureDock />
       <PopsMount />
-      <PopsPanel openSheet={() => {}} />
+      {/* the pops are in the mixer console's Pops pane on the Streams page: no glyph rail over the page's right edge */}
+      <PopsPanel openSheet={() => {}} rail={false} />
       <PunupPop path={page} />
       <LopolDock />
     </DockDeck>

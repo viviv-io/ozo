@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defaultSound, engineGain, fmMix, likesFor, mergeSound, readLike, readSound } from './sound';
+import { defaultSound, engineGain, fmMix, likesFor, mergeSound, readLike, readSound, FX_MAX_SLOTS } from './sound';
 
 test('defaults: fewer instruments, the arps off', () => {
   const s = defaultSound();
@@ -63,4 +63,17 @@ test('eq: flat master by default; a strip EQ is set whole and removed with null'
   expect(s.eq.strips.pipip?.bands.length).toBe(1);
   expect(s.eq.master.bands).toEqual([]);
   expect(mergeSound(s, { eq: { strips: { pipip: null } } }).eq.strips.pipip).toBeUndefined();
+});
+
+test('effects per strip: read defensively, capped, merged whole per strip, null removes', () => {
+  const rack = { version: 1, slots: [{ id: 's1', type: 'delay', on: true, mix: 0.4, params: { time: 0.3 } }] };
+  const s = readSound({ fx: { tumut: rack, wubuw: 'junk', nope: rack, pipip: { version: 1, slots: [] } } });
+  expect(Object.keys(s.fx)).toEqual(['tumut']);
+  expect(s.fx.tumut!.slots[0]).toEqual({ id: 's1', type: 'delay', on: true, mix: 0.4, params: { time: 0.3 } });
+  const many = readSound({ fx: { tumut: { version: 1, slots: Array.from({ length: 20 }, (_, i) => ({ id: `s${i}`, type: 'chorus' })) } } });
+  expect(many.fx.tumut!.slots.length).toBe(FX_MAX_SLOTS);
+  let m = mergeSound(s, { fx: { wubuw: rack } });
+  expect(Object.keys(m.fx).sort()).toEqual(['tumut', 'wubuw']);
+  m = mergeSound(m, { fx: { tumut: null } });
+  expect(Object.keys(m.fx)).toEqual(['wubuw']);
 });
