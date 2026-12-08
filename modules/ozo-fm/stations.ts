@@ -2,7 +2,7 @@
 //   Synced (/s/<id>): one of fm's shipped playlists, looped from a fixed moment in UTC with a fixed seed. The page
 //   works out from the clock which stop and bar the station is on, and starts there, so every listener lands on the
 //   same stop and bar. No server: the music is made in the browser, so a synced station plays offline too.
-//   Live (/live/<id>): HLS from Nova (see live.ts and LivePage.tsx); "off air" offers the nearest synced station.
+//   Live (/live/<id>): HLS from the station host (see live.ts and LivePage.tsx); "off air" offers the nearest synced station.
 // Everything here up to StationDriver is pure (time in, position out) and tested in stations.test.ts.
 import { blendAt } from './genres';
 import { SHIPPED, type Moment } from './moments';
