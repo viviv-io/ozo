@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- Used only by starfield.devhot's device builds while the App Group group.io.viviv.command-station is not yet
+     registered on the developer account: the app and its widgets build and install, but the widgets get no data
+     from the app. Once the group is registered, the normal entitlements build again and this file goes unused. -->
+<dict/>
+</plist>

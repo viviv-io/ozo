@@ -1,0 +1,20 @@
+# devhot config for ozo's web dev server: the one running copy that serves starfield and the ozo pages (Vite on 5847,
+# the Bun API server on 47137), always from this checkout, which stays on main (baton context/starfield.md, "One
+# running copy"). Vite and `bun --watch` already hot-reload the pages and the server code, so devhot only keeps the
+# pair running (it restarts them if they exit) and restarts them when something they read only at start changes:
+# the dependencies, the Vite config, the brand file or tools/dev.ts.
+# A copy started by hand (in a terminal tab, from a worktree) holding 5847 or 47137 is stopped and replaced.
+# For a branch preview use a temporary port of its own (OZO_VITE_PORT), never these two.
+name=ozo-dev
+kind=server
+watch=(package.json bun.lock vite.config.ts brand.json tools/dev.ts)
+port=(5847 47137)
+takeover='(node_modules/.bin/vite|bun --bun vite|server/index.ts)'
+
+ozo_dev() {
+  local b=$(git branch --show-current 2>/dev/null)
+  [[ $b == main ]] || log "warning: this checkout is on '${b:-detached}', not main; starfield will show that branch"
+  log "serving $(git log -1 --format='%h %s' 2>/dev/null | cut -c1-70)"
+  exec bun tools/dev.ts
+}
+serve=ozo_dev
