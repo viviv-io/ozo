@@ -13,6 +13,7 @@ import { noteName } from '../synths/chip/format';
 import { blendAt, draw, lead, type Blend, type DrumKind, type PadEngine } from './genres';
 import type { Colour } from './colour';
 import { pickLead } from './leadPick';
+import { arcSeed, offsIn, phrasingOf, planArc, sliceArc, twinOf, windowAt, type Arc } from './phrasing';
 
 export const MODES = {
   minor: [0, 2, 3, 5, 7, 8, 10],
@@ -23,9 +24,11 @@ export const MODES = {
   lydian: [0, 2, 4, 6, 7, 9, 11],
   mixolydian: [0, 2, 4, 5, 7, 9, 10],
   major: [0, 2, 4, 5, 7, 9, 11],
+  /** The darkest (chip deathcore): a minor second and a diminished fifth over the root. */
+  locrian: [0, 1, 3, 5, 6, 8, 10],
 } as const;
 export type ModeId = keyof typeof MODES;
-export const MODE_NAME: Record<ModeId, string> = { minor: 'minor', dorian: 'Dorian', phrygian: 'Phrygian', harmonic: 'harmonic minor', melodic: 'melodic minor', lydian: 'Lydian', mixolydian: 'Mixolydian', major: 'major' };
+export const MODE_NAME: Record<ModeId, string> = { minor: 'minor', dorian: 'Dorian', phrygian: 'Phrygian', harmonic: 'harmonic minor', melodic: 'melodic minor', lydian: 'Lydian', mixolydian: 'Mixolydian', major: 'major', locrian: 'Locrian' };
 /** The owner's favourite colours (6 Dec 2026): dark blends lean to the first two, bright ones to the last two. */
 const FAVOURITE_DARK: ModeId[] = ['harmonic', 'phrygian'], FAVOURITE_BRIGHT: ModeId[] = ['lydian', 'melodic'];
 const NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -75,8 +78,11 @@ export const INSTRUMENTS: readonly Instrument[] = [
   { name: 'Hat', wave: 'noise', noise: 'long', env: { attack: 0.001, decay: 0.03, sustain: 0, release: 0.02 }, volume: 0.5 },
   { name: 'Snare', wave: 'noise', env: { attack: 0.001, decay: 0.15, sustain: 0, release: 0.05 }, volume: 0.75 },
   { name: 'Noise kick', wave: 'noise', sweep: -3, sweepTicks: 4, env: { attack: 0.001, decay: 0.06, sustain: 0, release: 0.03 } },
+  // The chip metal's (8 Dec 2026): a palm-muted power-chord stab on the thin pulse, and the noise channel's pig squeal.
+  { name: 'Chug', wave: 'pulse', duty: 0.125, env: { attack: 0.001, decay: 0.07, sustain: 0.25, release: 0.03 }, volume: 0.7 },
+  { name: 'Squeal', wave: 'noise', noise: 'short', env: { attack: 0.002, decay: 0.2, sustain: 0.4, release: 0.08 }, volume: 0.4 },
 ];
-const I = { lead: 1, leadNarrow: 2, arp: 3, bass: 4, kick: 5, hat: 6, snare: 7, noiseKick: 8 } as const;
+const I = { lead: 1, leadNarrow: 2, arp: 3, bass: 4, kick: 5, hat: 6, snare: 7, noiseKick: 8, chug: 9, squeal: 10 } as const;
 
 /** One wubuw step. `note` is MIDI (null: rest); `len` is the gate in rows; `slide` ties into the next note. */
 export interface AcidStep { note: number | null; accent: boolean; slide: boolean; len: number }
@@ -174,6 +180,8 @@ export class Composer {
   private arpShape = 0;
   private leadGenre = '';
   private register = 0;
+  /** The long-phrasing lead's arc now (phrasing.ts): planned at its window's start, played a slice a phrase. */
+  private arc: { sig: string; from: number; arc: Arc | null } | null = null;
 
   constructor(readonly seed: number, at: { x: number; y: number } = { x: 0.52, y: 0.7 }) {
     this.r = rng(seed);
@@ -325,7 +333,11 @@ export class Composer {
 
     // Channel 0: pipip's lead tune, C4 to E5, fitted to each bar's chord.
     const leadOn = (section === 'full' || section === 'break' || (section === 'groove' && n % 2 === 1)) && this.chance(Math.min(1, 0.3 + b.chip));
-    if (leadOn) {
+    // Long-phrasing genres (phrasing.ts) play arcs over several phrases in place of the motif; the draw above still
+    // happens, so every other part is written as before.
+    const phrasing = phrasingOf(b);
+    const harmRows = phrasing === 'short' ? null : this.writeArc(n, section, phrasing, twinOf(b), rows, leadNotes);
+    if (leadOn && phrasing === 'short') {
       for (let k = 0; k < 2; k++) {
         const root = bars[k]!;
         const m = k === 1 && n % 4 === 3 ? this.motifB : this.motif;
@@ -340,6 +352,11 @@ export class Composer {
         }
       }
     }
+
+    // The chip metal (drums 'thrash' or 'blast'): pipip's triangle gallop and chugs, power-chord stabs and squeals.
+    const metal = drums === 'thrash' || drums === 'blast';
+    const chugs = metal ? this.chugRows(drums === 'blast') : new Set<number>();
+    if (metal) this.metalRiff(rows, leadNotes, section, bars, drums === 'blast', n, chugs, harmRows);
 
     // wubuw: acid steps, a rolling line or long notes, on each bar's root.
     const acidness = Math.max(0.15, Math.min(1, b.acid * 1.2));
@@ -377,8 +394,9 @@ export class Composer {
           case 'boombap': if (kick && (s === 0 || s === 7 || s === 10)) put('kick', 0.85); if (back && (s === 4 || s === 12)) put('snare', 0.7); if (s % 2 === 0) put('chh', 0.18); break;
           case 'dembow': if (kick && s % 4 === 0) put('kick', 0.85); if (back && [3, 6, 11, 14].includes(s)) put('snare', 0.55); if (s % 2 === 0) put('chh', 0.16); break;
           case 'backbeat': if (kick && (s === 0 || s === 8 || (s === 6 && this.chance(0.4)))) put('kick', 0.9); if (back && (s === 4 || s === 12)) put('snare', 0.75); if (s % 2 === 0) put('chh', 0.2); break;
+          case 'thrash': case 'blast': metalDrums(drums === 'blast', section, n, r, chugs, put); break;
         }
-        if (section === 'build' && r >= 16 && r % 2 === 0) put('snare', 0.2 + (r - 16) * 0.03);
+        if (section === 'build' && r >= 16 && r % 2 === 0 && !metal) put('snare', 0.2 + (r - 16) * 0.03);
       }
     }
 
@@ -401,11 +419,151 @@ export class Composer {
     };
   }
 
+  /**
+   * The long-phrasing lead (phrasing.ts): the arc for this phrase's window, planned when the window starts (or again
+   * when the key, mode, progression or leading genre moves inside it), with its own seeded draws. Writes the phrase's
+   * slice to channel 0 (the answers on the narrow pulse), key-offs where notes end, and the same notes for another
+   * engine. Returns the twin harmony's rows (metal), or null when no arc plays.
+   */
+  private writeArc(n: number, section: Section, phrasing: 'long' | 'epic', twin: boolean, rows: string[][], leadNotes: LeadNote[]): Map<number, { note: number; len: number }> | null {
+    const pos = n % CYCLE.length, win = windowAt(phrasing, pos);
+    if (!win) { this.arc = null; return null; }
+    const start = n - (pos - win[0]);
+    const sig = `${phrasing}|${twin}|${start}|${this.tonic}|${this.mode}|${this.prog.join()}|${this.register}|${this.leadGenre}`;
+    if (!this.arc || this.arc.sig !== sig) {
+      const phrases = win[0] + win[1] - pos;
+      const rnd = rng(arcSeed(this.seed, n, this.tonic, this.prog.length, phrases));
+      // Most windows sing; now and then one rests whole, so the arcs breathe at the scale of the cycle too.
+      const plays = twin || rnd() < 0.85;
+      const arc = !plays ? null : planArc({
+        bars: phrases * 2, kind: phrasing, twin, rnd,
+        chords: Array.from({ length: phrases * 2 }, (_, j) => this.prog[(n * 2 + j) % this.prog.length]!),
+        motif: this.motif.hits, pitch: (d) => this.pitch(d, 60), lo: 55, hi: CHIP_TOP, harmLo: 47, // register by octaves only (the range fit), so it stays in key
+      });
+      this.arc = { sig, from: n, arc };
+    }
+    const arc = this.arc.arc;
+    if (!arc) return null;
+    const at = (n - this.arc.from) * ROWS, soft = section === 'break' || section === 'build';
+    const harm = new Map<number, { note: number; len: number }>();
+    for (const x of sliceArc(arc, at)) {
+      const inst = x.voice === 'answer' ? I.leadNarrow : I.lead;
+      const vol = (x.voice === 'answer' ? 34 : x.voice === 'run' ? 36 : 42) - (soft ? 4 : 0);
+      rows[x.row]![0] = cell(x.note, inst, vol, ...(x.len >= 6 ? ['442'] : []));
+      const len = Math.min(x.len, ROWS);
+      leadNotes.push({ row: x.row, note: x.note, len, vel: (x.voice === 'answer' ? 0.5 : x.voice === 'run' ? 0.55 : 0.68) - (soft ? 0.08 : 0), arp: false });
+      if (x.harm !== undefined) { harm.set(x.row, { note: x.harm, len: x.len }); leadNotes.push({ row: x.row, note: x.harm, len, vel: 0.46, arp: false }); }
+    }
+    for (const r of offsIn(arc, at)) if (rows[r]![0] === EMPTY) rows[r]![0] = cell('off');
+    return harm;
+  }
+
+  /** Where the metal's chugs land this phrase (rows 0..31): syncopated, the kick doubling them in breakdowns. */
+  private chugRows(death: boolean): Set<number> {
+    const bars: readonly (readonly number[])[] = death
+      ? [[0, 3, 6, 8, 11, 14], [0, 2, 3, 6, 7, 10, 12], [0, 3, 4, 7, 10, 11, 14], [0, 1, 4, 6, 9, 12, 13]]
+      : [[0, 3, 6, 8, 10, 11, 14], [0, 2, 3, 6, 8, 10, 11], [0, 3, 6, 10, 12, 14]];
+    const a = this.pick(bars), b = this.chance(0.5) ? a : this.pick(bars);
+    return new Set([...a, ...b.map((s) => s + 16)]);
+  }
+
+  /**
+   * The chip metal's rhythm section on pipip (tumut plays its drums): channel 2 the triangle, as low as the chip goes,
+   * in gallops (chip metal) or tremolo chugs (deathcore), syncopated chugs in breakdowns and sudden stops; channel 1
+   * power-chord stabs (the 07C arpeggio: root, fifth, octave) on palm-muted gates, or the twin lead's harmony while an
+   * arc plays (builds keep the arps: the shred climb into the drop); channel 3 the noise squeals in breakdowns.
+   */
+  private metalRiff(rows: string[][], leadNotes: LeadNote[], section: Section, bars: number[], death: boolean, n: number, chugs: Set<number>, harm: Map<number, { note: number; len: number }> | null): void {
+    const stop = (section === 'break' && death) || section === 'build' ? 28 : ROWS; // the sudden stop before the drop
+    const lo = death ? 28 : 33;
+    const OFF = cell('off');
+    for (let r = 0; r < ROWS; r++) {
+      const s = r % 16, k = Math.floor(r / 16), root = bars[k]!;
+      // A step up on the last half beat of the second bar (the minor second in Phrygian and Locrian), home on the downbeat.
+      const walk = k === 1 && s >= 14 && section !== 'break' ? 1 : 0;
+      const bass = this.fit(this.pitch(root + walk, 24), lo, lo + 12);
+      let hit: boolean;
+      if (r >= stop) hit = false;
+      else if (section === 'intro') hit = s === 0 || (death && s === 8);
+      else if (section === 'break' || (death && section === 'groove')) hit = chugs.has(r);
+      else if (section === 'build' || (death && section === 'full')) hit = true; // tremolo sixteenths
+      else hit = s % 4 !== 1; // the gallop: an eighth and two sixteenths a beat
+      if (hit) rows[r]![2] = cell(bass, I.bass, 64);
+      else if (r > 0 && rows[r - 1]![2] !== EMPTY && rows[r - 1]![2] !== OFF) rows[r]![2] = OFF;
+    }
+    if (section !== 'build') {
+      for (let r = 0; r < ROWS; r++) rows[r]![1] = EMPTY;
+      if (harm && harm.size) {
+        for (const [r, h] of harm) {
+          rows[r]![1] = cell(h.note, I.leadNarrow, 30, ...(h.len >= 6 ? ['442'] : []));
+          const e = r + h.len;
+          if (e < ROWS && !harm.has(e) && rows[e]![1] === EMPTY) rows[e]![1] = OFF;
+        }
+      } else if (section !== 'intro') {
+        for (let r = 0; r < stop; r++) {
+          const s = r % 16, root = bars[Math.floor(r / 16)]!;
+          const on = section === 'break' || death ? chugs.has(r) : s % 8 === 0 || s % 8 === 2 || s % 8 === 3;
+          if (!on) continue;
+          const note = this.fit(this.pitch(root, 48), 45, 57);
+          rows[r]![1] = cell(note, I.chug, 40, '07C');
+          if (r + 1 < ROWS && rows[r + 1]![1] === EMPTY) rows[r + 1]![1] = OFF;
+          for (const d of [0, 7, 12]) leadNotes.push({ row: r, note: note + d, len: 1, vel: 0.36, arp: false });
+        }
+      }
+    }
+    // Squeals: the noise channel bent upward, off the beat in breakdowns (and in the deathcore's full sections now and then).
+    if (section === 'break' || (death && section === 'full' && n % 4 === 3)) {
+      for (const r of [14, 22, 30]) if (r < stop) {
+        rows[r]![3] = cell(40 + (r % 5), I.squeal, 36, '130');
+        if (r + 2 < ROWS) rows[r + 2]![3] = OFF;
+      }
+    }
+  }
+
   private bend(m: Motif): Motif {
     const hits = m.hits.map((h) => ({ ...h }));
     for (let k = 0; k < 2; k++) { const h = hits[Math.floor(this.r() * hits.length)]!; h.deg += this.pick([-2, -1, 1, 2]); }
     return { hits };
   }
+}
+
+type Put = (v: DrumHit['v'], vel: number) => void;
+/** tumut in the chip metal: 'thrash' (double kick, skank beats, breakdowns doubling the chugs) and 'blast' (blast and
+ *  gravity blasts, half-time grooves, breakdowns, sudden stops). Row `r` of 32. */
+function metalDrums(death: boolean, section: Section, n: number, r: number, chugs: Set<number>, put: Put): void {
+  const s = r % 16;
+  if (section === 'intro') {
+    if (s === 0 || s === (death ? 6 : 8) || (death && s === 10)) put('kick', 0.9);
+    if (death && s === 8) put('snare', 0.85);
+    if (r === 0) put('crash', 0.6); else if (s % 4 === 0) put('ride', 0.28);
+    return;
+  }
+  if (section === 'break') {
+    if (death && r >= 28) return; // the stop
+    if (chugs.has(r)) put('kick', 0.92);
+    if (s === 8) put('snare', 0.9);
+    if (s === 0 || s === 8) put('crash', 0.5);
+    return;
+  }
+  if (section === 'build') {
+    if (r >= 28) return; // the stop before the drop
+    if (s % 4 === 0 || r >= 16) put('kick', 0.7);
+    put('snare', Math.min(0.9, 0.25 + (r / 28) * 0.6)); // a roll that swells into the stop
+    return;
+  }
+  if (section === 'groove') {
+    if (death) { if (chugs.has(r)) put('kick', 0.9); if (s === 8) put('snare', 0.9); if (s % 4 === 0) put('ride', 0.3); return; } // half time
+    if (s % 4 === 0) put('kick', 0.9); // the skank beat
+    if (s % 4 === 2) put('snare', 0.7);
+    if (s % 2 === 0) put('chh', 0.24);
+    return;
+  }
+  // full (and atmos): a gravity blast now and then, the blast beat, or the double kick
+  if (death && n % 4 === 3 && r >= 16) { if (s % 4 === 0) put('kick', 0.9); put('snare', s % 4 === 0 ? 0.8 : 0.5); return; }
+  if (death) { put('kick', 0.75); if (s % 2 === 1) put('snare', 0.72); else put('ride', 0.3); if (r === 0) put('crash', 0.6); return; }
+  put('kick', s % 2 === 0 ? 0.85 : 0.7);
+  if (s === 4 || s === 12) put('snare', 0.85);
+  if (r === 0) put('crash', 0.6); else if (s % 4 === 0) put('ride', 0.32);
 }
 
 /** A chip Song holding two phrase slots (A and B), so one can be rewritten while the other plays. */

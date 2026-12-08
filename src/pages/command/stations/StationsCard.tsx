@@ -1,4 +1,4 @@
-// ozo fm's sixteen stations on the Streams page (#/command/streams): Tune in makes the stream play that station (on
+// ozo fm's seventeen stations on the Streams page (#/command/streams): Tune in makes the stream play that station (on
 // fm's shared clock, crossfading on a bar line), the one on air is highlighted, and Auto blend hands the steering to
 // the stream's autopilot at once (modules/broadcast/autopilot.ts), which moves to a neighbouring station every few
 // sections. Picking a station is a touch: you steer again. Built from ozo fm's own station list and glyphs and

@@ -55,7 +55,7 @@ export function voiceCatalog(): LeadVoice[] {
 export const voiceName = (v: LeadVoice): string => `${v.preset} · ${ENGINE_LABEL[v.engine].split(' ')[0]}`;
 
 /** Genres that really are chip: pipip leads them, unchanged. */
-export const CHIP_GENRES: ReadonlySet<string> = new Set(['chiptune-keygen-tracker', 'hyperpop']);
+export const CHIP_GENRES: ReadonlySet<string> = new Set(['chiptune-keygen-tracker', 'hyperpop', 'chip-metal', 'chip-deathcore']);
 /** A blend with this much weight in chip genres keeps pipip. */
 export const CHIP_KEEP = 0.4;
 

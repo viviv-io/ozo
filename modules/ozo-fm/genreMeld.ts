@@ -41,9 +41,11 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 /** Half or double time for B when it is clearly nearer A's tempo (and stays a playable tempo). */
 export function foldFor(ta: number, tb: number): 0.5 | 1 | 2 {
   let best: 0.5 | 1 | 2 = 1, d = Math.abs(Math.log(tb / ta));
+  // Up to 190, or 230 where either side is already past 180 (the chip metal corner, 184 and 200 BPM).
+  const top = ta > 180 || tb > 180 ? 230 : 190;
   for (const f of [0.5, 2] as const) {
     const felt = tb * f, dd = Math.abs(Math.log(felt / ta));
-    if (felt >= 60 && felt <= 190 && dd < d - 0.1) { best = f; d = dd; }
+    if (felt >= 60 && felt <= top && dd < d - 0.1) { best = f; d = dd; }
   }
   return best;
 }
