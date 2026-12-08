@@ -14,6 +14,10 @@ watch=(package.json bun.lock vite.config.ts brand.json tools/dev.ts)
 if [[ $OZO_BRANCH == dev ]]; then
   name=ozo-server-dev; port=(5857 47147); follow=dev
   export OZO_VITE_PORT=5857 OZO_PORT=47147
+  # ozo on dev builds against maia-ui on dev: its own checkout beside this one (../maia-ui, a maia-ui worktree on dev),
+  # followed the same way. node_modules/maia-ui is pointed there at every start (bun install would point it back).
+  OZO_MAIA=${OZO_MAIA:-${${:-../maia-ui}:A}}
+  [[ -d $OZO_MAIA/.git || -f $OZO_MAIA/.git ]] && follow_dirs=($OZO_MAIA)
 else
   name=ozo-server; port=(5847 47137); follow=main
   # Before 8 Dec 2026 this config ran as "ozo-dev": while that older watcher is still up, `devhot up` leaves it be.
@@ -24,6 +28,9 @@ takeover='(node_modules/.bin/vite|bun --bun vite|server/index.ts)'
 
 ozo_server() {
   [[ $OZO_BRANCH == (main|dev) ]] || log "warning: this checkout is on '${OZO_BRANCH:-detached}', not main or dev"
+  if [[ $OZO_BRANCH == dev && -n ${follow_dirs[1]:-} ]]; then
+    ln -sfn $follow_dirs[1] node_modules/maia-ui && log "maia-ui: $(git -C $follow_dirs[1] branch --show-current)@$(git -C $follow_dirs[1] rev-parse --short HEAD)"
+  fi
   log "serving $OZO_BRANCH $(git log -1 --format='%h %s' 2>/dev/null | cut -c1-70) on ${(j:, :)port}"
   exec bun tools/dev.ts
 }
