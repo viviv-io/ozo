@@ -13,6 +13,16 @@ pop, Shift+H is the clean view). Pops open with a short pop and dissolve when cl
   `decodeAudio` for a dropped file.
 - Demo: `/modules/pops/demo.html`. Tests: `bun test modules/pops modules/binaural modules/dilid modules/fxpops`.
 
+## Icons (8 Dec 2026)
+
+`popIcon(p)` (`icons.ts`, also `popIconById`, `popIconForCommand`) gives every pop a glyph name for `<Glyph name=… />`
+(src/ui/glyphs.tsx): its own hand-made `glyph` first, then its engine's, then one generated from its words
+(`glyphGen.ts`). A generated glyph is a name like `gen:eq.press.tr`: a motif (37, many reused from glyphs.tsx) picked from
+the title, keywords, category and line through a tag table, drawn at three quarters size, plus a small accent (stereo bars,
+a beat tick, a spark…) in a corner picked by a hash of the pop id. Same 16 grid, stroke 1.4, round caps, no fills; the
+same every run. Shown in the pops panel and strip, fetef's "Open the … pop" entries and the toolbag cards.
+`glyphGen.test.ts` checks every pop resolves, every combination is valid path data inside the viewBox, and hand-made wins.
+
 ## Effect categories (7 Dec 2026)
 
 The panel's Effects are collapsible groups, one per kerek family (`modules/fx/effects` FAMILIES is the one place that

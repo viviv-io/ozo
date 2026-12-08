@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { Badge, PillButton, PrimaryButton, StatusPill, TabPanel, Table, Tabs } from 'maia-ui';
 import { Glyph } from '../../src/ui/glyphs';
+import { popIconById } from '../pops/icons';
 import { runsIn, type ManifestParam, type ManifestPort, type PluginManifest } from './manifest';
 
 export type MarketLook = 'a' | 'b' | 'c';
@@ -19,6 +20,8 @@ export const DEFAULT_LOOK: MarketLook = 'b';
 
 const KIND_LABEL: Record<PluginManifest['kind'], string> = { engine: 'Engine', effect: 'Effect', pop: 'Pop', node: 'Node' };
 const KIND_GLYPH: Record<PluginManifest['kind'], string> = { engine: 'instruments', effect: 'wave', pop: 'grid', node: 'ring' };
+/** An engine's own glyph; a plugin that opens as a pop shows that pop's icon (its own, else a generated one, modules/pops/icons.ts). */
+const glyphOf = (m: PluginManifest) => (m.kind === 'engine' ? `engine:${m.name}` : (m.entry.pop && popIconById(m.entry.pop)) || KIND_GLYPH[m.kind]);
 
 /** First-party items ship inside ozo, so they are always installed. */
 export const isInstalled = (m: PluginManifest): boolean => m.publisher === 'ozo';
@@ -39,7 +42,7 @@ export function MarketCard({ m }: { m: PluginManifest }) {
   const sub = m.title.includes(' · ') ? m.title.split(' · ').slice(1).join(' · ') : m.family;
   return (
     <div className="mk-card">
-      <span className="mk-glyph"><Glyph name={m.kind === 'engine' ? `engine:${m.name}` : KIND_GLYPH[m.kind]} size={22} /></span>
+      <span className="mk-glyph"><Glyph name={glyphOf(m)} size={22} /></span>
       <span className="mk-kind">{KIND_LABEL[m.kind]} · {m.family}</span>
       <span className="mk-name">{m.name}</span>
       <span className="mk-sub">{sub}</span>
@@ -80,7 +83,7 @@ export function MarketDetail({ m, onOpenPop, onOpenRoute }: MarketDetailProps) {
   return (
     <article className="mk-detail" aria-label={`${m.title} details`}>
       <header className="mk-detail-head">
-        <span className="mk-glyph"><Glyph name={m.kind === 'engine' ? `engine:${m.name}` : KIND_GLYPH[m.kind]} size={28} /></span>
+        <span className="mk-glyph"><Glyph name={glyphOf(m)} size={28} /></span>
         <div>
           <p className="mk-kind">{KIND_LABEL[m.kind]} · {m.family}</p>
           <h2 className="mk-detail-name">{m.title}</h2>

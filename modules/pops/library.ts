@@ -1,5 +1,6 @@
 // The pops panel's list, pure (tested): every pop from the registry (pops.library()), pinned ones first in the order
 // they were pinned, the rest by name; a search over name, line and keywords. Pins are kept per machine.
+import { generatedGlyph } from './glyphGen';
 import type { PopCategory, PopListing } from './registry';
 
 export const PINS_KEY = 'ozo.pops.pins.v1';
@@ -22,11 +23,12 @@ export function readPins(raw: string | null): string[] {
   try { const v = JSON.parse(raw ?? '[]'); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 64) : []; } catch { return []; }
 }
 
-/** The glyph a pop shows: its own, else its engine's (the title's first word, when that engine has a glyph), else 'pop'. */
+/** The glyph a pop shows: its own (hand-made, always first), else its engine's (the title's first word, when that engine
+ *  has a glyph), else one generated from its words (glyphGen.ts: 'gen:<motif>.<accent>.<corner>', the same every run). */
 export function popGlyph(p: PopListing, hasEngine: (name: string) => boolean): string {
   if (p.glyph) return p.glyph;
   const first = p.title.split(/[\s·]+/)[0]?.toLowerCase() ?? '';
-  return hasEngine(first) ? `engine:${first}` : 'pop';
+  return hasEngine(first) ? `engine:${first}` : generatedGlyph(p);
 }
 
 export interface PopGroup { id: string; title: string; rows: PopListing[] }
