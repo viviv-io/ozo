@@ -5,18 +5,17 @@
 // Reads only what the page already read before: /api/voice-queue, /api/command/needs, /api/sites, /api/baton, plus
 // /api/command-board (the last fingerprint and the design passes waiting). No token is ever made or shown here: the code
 // is this page's own tailnet address, the same link the old "On your phone" card showed.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Badge, CodeField, Collapsible, ConfirmDialog, NumberField, Segmented, GlyphMark, HoloFoil, IconButton, LinkButton, mountHoloQr, type GlyphPart } from 'maia-ui';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Badge, CodeField, Collapsible, ConfirmDialog, NumberField, Segmented, GlyphMark, HoloFoil, IconButton, LinkButton, mountHoloQr, type GlyphPart, phoneUrl, useTailnet, dateTime, useLoad } from 'maia-ui';
 import { FlaskIcon } from 'maia-ui';
 import { get } from '../../../api';
 import { RAIL_MAP, visibleTabs } from '../../../railMap';
 import { Glyph } from '../../../ui/glyphs';
-import { phoneUrl, useTailnet } from '../../../ui/tailnet';
 import { leftLine, load as loadVq, PARCEL_URL, start, type Counts, type Launched } from '../voicequeue/api';
 import { load as loadSites, type Overview as SitesOverview } from '../sites/api';
 import { load as loadBaton, type Overview as BatonOverview } from '../baton/api';
 import type { Board as BoardData } from '../../../../modules/command-board/index';
-import { countdown, sendEnd, sendGuest, useGuestLive, useSitePin, whenText, type SiteLive } from '../sitepin';
+import { countdown, sendEnd, sendGuest, useGuestLive, useSitePin, type SiteLive } from '../sitepin';
 import { foilProps } from 'maia-ui';
 import { holo, useCardFoil, useHoloPrefs } from './holoPref';
 import './board.css';
@@ -35,12 +34,8 @@ const g = (parts: GlyphPart[], size = 17, tint = 'currentColor') => <GlyphMark p
 interface Need { id: string; tone: 'act' | 'look'; title: string; detail: string }
 const DESIGN_URL = 'http://127.0.0.1:1111';
 
-function useLoad<T>(fn: () => Promise<T>, every = 30_000): { v: T | null; err: boolean } {
-  const [v, setV] = useState<T | null>(null), [err, setErr] = useState(false);
-  const run = useCallback(() => { fn().then((d) => { setV(d); setErr(false); }, () => setErr(true)); }, [fn]);
-  useEffect(() => { run(); const t = setInterval(run, every); window.addEventListener('focus', run); return () => { clearInterval(t); window.removeEventListener('focus', run); }; }, [run, every]);
-  return { v, err };
-}
+/** The loader every card shares: again every 30 s (or `every`) and when the window gets focus (maia-ui's useLoad). */
+const LOAD = { every: 30_000, onFocus: true } as const;
 
 /** One card: a glyph and its title, a big number, then the card's own content. */
 function Tile({ title, glyph, tint, big, className, children, aside }: { title: string; glyph: ReactNode; tint?: string; big?: ReactNode; className?: string; children?: ReactNode; aside?: ReactNode }) {
@@ -64,7 +59,7 @@ function GlyphBtn({ label, onClick, href, external, children, primary, busy, pre
 }
 
 function VoiceCard() {
-  const { v, err } = useLoad<Counts & { parcel: string }>(loadVq);
+  const { data: v, error: err } = useLoad<Counts & { parcel: string }>(loadVq, [], LOAD);
   const [busy, setBusy] = useState(false), [done, setDone] = useState<Launched | null>(null);
   const go = async () => { setBusy(true); setDone(null); try { setDone(await start()); } finally { setBusy(false); } };
   const left = v?.data === 'ok' ? v.left : null;
@@ -100,7 +95,7 @@ function Fingerprint({ b }: { b: BoardData | null }) {
 
 /** Sign in a device: this page's own tailnet address as maia-ui's holographic QR (the link the old phone card showed). */
 function SignIn() {
-  const host = useTailnet();
+  const host = useTailnet({ enabled: __OZO_DEV__ });
   const url = typeof location === 'undefined' ? null : (phoneUrl(location.href, host) ?? (host && location.hostname === host ? location.href : null));
   const el = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
@@ -181,7 +176,7 @@ function GuestCode({ expires, onChanged, err }: { expires: string | null; onChan
         {open ? <GlyphBtn label="End Now" onClick={() => setEnding(true)} busy={sending}>{g(CLOSE, 15)}</GlyphBtn> : null}
       </div>
       {expires ? (
-        <p className="cb-note" aria-live="polite">{open ? `Open until ${whenText(expires)} (${left}).` : `The guest code ended ${whenText(expires)}. It no longer opens the sites.`}</p>
+        <p className="cb-note" aria-live="polite">{open ? `Open until ${dateTime(expires)} (${left}).` : `The guest code ended ${dateTime(expires)}. It no longer opens the sites.`}</p>
       ) : null}
       {expires && sites.length > 0 ? (
         <>
@@ -210,8 +205,8 @@ function Pins() {
     <Tile title="Pins" glyph={g(KEY, 17, 'var(--sf-amber, var(--warn))')} tint="var(--sf-amber, var(--warn))" className="cb-pins"
       aside={failed ? <Badge tone="error" dot>{failed} push failed</Badge> : null}>
       <PinRow label="Site PIN" hasIt={!!o?.hasPin} shown={shown?.which === 'site'} pin={shown?.which === 'site' ? shown.pin : undefined} busy={busy !== ''} onShow={() => reveal('site')} />
-      {guest?.has ? <PinRow label="Guest Code" hasIt shown={shown?.which === 'guest'} pin={shown?.which === 'guest' ? shown.pin : undefined} busy={busy !== ''} onShow={() => reveal('guest')} note={`until ${whenText(guest.expires)}`} /> : null}
-      <p className="cb-note" role={err ? 'alert' : undefined}>{err ? err : o ? (o.state.at ? `Last ${o.state.action} ${whenText(o.state.at)}.` : 'No PIN pushed from this Mac yet.') : 'Looking…'}</p>
+      {guest?.has ? <PinRow label="Guest Code" hasIt shown={shown?.which === 'guest'} pin={shown?.which === 'guest' ? shown.pin : undefined} busy={busy !== ''} onShow={() => reveal('guest')} note={`until ${dateTime(guest.expires)}`} /> : null}
+      <p className="cb-note" role={err ? 'alert' : undefined}>{err ? err : o ? (o.state.at ? `Last ${o.state.action} ${dateTime(o.state.at)}.` : 'No PIN pushed from this Mac yet.') : 'Looking…'}</p>
       <GuestCode expires={guest?.expires ?? o?.state.guestExpires ?? null} onChanged={() => void load()} err={setErr} />
       <div className="cb-actions">
         <GlyphBtn label={busy === 'reset' ? 'Making a New PIN…' : 'Make a New PIN'} onClick={() => setConfirm(true)} busy={busy !== ''}>{g(PLUS, 15)}</GlyphBtn>
@@ -225,7 +220,7 @@ function Pins() {
 }
 
 function Needs() {
-  const { v, err } = useLoad(useCallback(() => get<{ needs: Need[] }>('/api/command/needs'), []), 10_000);
+  const { data: v, error: err } = useLoad(() => get<{ needs: Need[] }>('/api/command/needs'), [], { ...LOAD, every: 10_000 });
   const n = v?.needs ?? [];
   const row = (x: Need) => <li key={x.id} data-tone={x.tone}><b>{x.title}</b><span className="cb-dim">{x.detail}</span></li>;
   return (
@@ -238,7 +233,7 @@ function Needs() {
 }
 
 function Deploys() {
-  const { v, err } = useLoad<SitesOverview>(loadSites);
+  const { data: v, error: err } = useLoad<SitesOverview>(loadSites, [], LOAD);
   const live = v?.sites.filter((s) => s.live) ?? [];
   const waiting = v?.status.running?.waiting ? 1 : 0;
   return (
@@ -254,7 +249,7 @@ function Deploys() {
 }
 
 function Baton() {
-  const { v, err } = useLoad<BatonOverview>(loadBaton);
+  const { data: v, error: err } = useLoad<BatonOverview>(loadBaton, [], LOAD);
   const ok = v && v.data !== 'missing';
   return (
     <Tile title="Baton" glyph={<Glyph name="bolt" size={17} />} tint="var(--sf-pink, var(--warn))" big={ok ? v.counts.waiting ?? 0 : err ? '—' : '…'} className="cb-baton">
@@ -286,7 +281,7 @@ function GoTo() {
 
 export default function Board() {
   const foilOn = useHoloPrefs().all.enabled;
-  const { v: b } = useLoad<BoardData>(useCallback(() => get<BoardData>('/api/command-board'), []));
+  const { data: b } = useLoad<BoardData>(() => get<BoardData>('/api/command-board'), [], LOAD);
   return (
     <div className="cb-wrap">
       <div className="cb-bar">

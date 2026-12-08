@@ -2,7 +2,6 @@
 // the X-Starfield-Confirm header, sent only from a ChangeConfirm the owner said yes to. No token ever reaches the page.
 import { get } from '../../../api';
 
-const two = (n: number) => String(n).padStart(2, '0');
 import type { AnalyticsSite, Bucket, Deployment, Domain, DnsRecord, Done, Overview, Project, ZoneInfo } from '../../../../modules/cloudflare/index';
 export type { AnalyticsSite, Bucket, Deployment, Domain, DnsRecord, Done, Overview, Project, ZoneInfo };
 import type { Analytics, Range, SiteStats, ZoneStats, Top, Need } from '../../../../modules/cloudflare/analytics';
@@ -11,6 +10,7 @@ export type { Analytics, Range, SiteStats, ZoneStats, Top, Need, LiveLink };
 export { liveLinks };
 export type View = Overview & { demo?: boolean };
 import type { Health, SiteHealth, ZoneBrief, DeployBrief, Attention } from '../../../../modules/cloudflare/health';
+import { shortDateTime } from 'maia-ui';
 export type { SiteHealth, ZoneBrief, DeployBrief, Attention };
 export type HealthView = Health & { ready: boolean; why: string | null; demo?: boolean };
 export const loadHealth = (o: { fresh?: boolean; demo?: boolean } = {}) =>
@@ -22,7 +22,7 @@ export const loadAnalytics = (o: { range?: Range; fresh?: boolean; demo?: boolea
 
 /** A bucket's x label: the hour in local time for 24 h (14:00), the day otherwise (7 Dec). */
 export function bucketLabel(t: string, range: Range) {
-  if (range === '24h') { const d = new Date(t); return Number.isNaN(d.getTime()) ? t : `${two(d.getHours())}:00`; }
+  if (range === '24h') { const d = new Date(t); return Number.isNaN(d.getTime()) ? t : `${String(d.getHours()).padStart(2, '0')}:00`; }
   const d = new Date(`${t}T12:00:00Z`);
   return Number.isNaN(d.getTime()) ? t : `${d.getUTCDate()} ${d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })}`;
 }
@@ -44,11 +44,8 @@ export async function change(what: 'rollback' | 'domain' | 'delete' | 'analytics
   return { done: false, message: j.error ?? `HTTP ${r.status}` };
 }
 
-export function when(iso: string | null | undefined) {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })} ${two(d.getHours())}:${two(d.getMinutes())}`;
-}
+/** "6 Dec 18:01", or — when there is no time. */
+export const when = (iso: string | null | undefined) => shortDateTime(iso) || '—';
 export type Tone = 'neutral' | 'live' | 'info' | 'warn' | 'error';
 export const domainTone = (s: string): Tone => (s === 'active' ? 'live' : s === 'pending' || s === 'initializing' ? 'warn' : s === 'error' || s === 'blocked' || s === 'deactivated' ? 'error' : 'neutral');
 export const stageTone = (s: string | null): Tone => (s === 'success' ? 'live' : s === 'failure' || s === 'canceled' ? 'error' : s === 'active' || s === 'idle' ? 'info' : 'neutral');

@@ -3,7 +3,7 @@
 // shape (iris-lab's masks and starfield's own), the glass, Performance mode, the events (on/off, frequency, snooze)
 // and "Save this state". Two maia-ui DockWindows in one DockDeck ('starfield.dock.v1'): Look, and Shape.
 import { useEffect, useReducer, useState } from 'react';
-import { DockDeck, DockWindow, PillButton, Segmented, Select, Slider, TextField, Toggle, dockDeck } from 'maia-ui';
+import { DockDeck, DockWindow, PillButton, Segmented, Select, Slider, TextField, Toggle, dockDeck, VIVIV_HUES } from 'maia-ui';
 import { snoozeEnd, snoozed, type Frequency } from './director';
 import { MASK_LABEL, SKY_MASKS, parseSkyState, stateFile, stateJson, type MoodChoice, type Overlay, type SkyLook, type SkyMask, type SkyShape, type SkyState } from './look';
 import { PRESETS, savedStates, storeState } from './library';
@@ -36,7 +36,7 @@ function download(name: string, text: string) {
 /** The deck with both panels. `page` is the layout's key (one layout per page). */
 export function SkyPanels({ sky, page = 'command' }: { sky: SkyHandle; page?: string }) {
   return (
-    <DockDeck page={page} storageKey={DOCK_KEY} keys={null} peekLabel="Look" dissolveColors={['#7cf3ff', '#a99bff', '#ff8fd6', '#ffd59a']}>
+    <DockDeck page={page} storageKey={DOCK_KEY} keys={null} peekLabel="Look" dissolveColors={[...VIVIV_HUES]}>
       <LookPanel sky={sky} />
     </DockDeck>
   );

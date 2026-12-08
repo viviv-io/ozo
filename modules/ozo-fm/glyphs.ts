@@ -6,18 +6,11 @@
 //   B  pixel: 12 by 12 pixel glyphs, two tones (each "#" or "+" a filled square, look "duo").
 //   C  reel:  the line glyph inside a tape-reel window (look "hub"); the reel turns on the station playing here.
 // Colours are the viviv spectrum on ozo's dark field: each station gets a main and a second tone from it.
-import type { GlyphLook, GlyphPart } from 'maia-ui';
-import { VIVIV_SPECTRUM } from '../../src/brand/viviv';
+import { VIVIV_SPECTRUM, stationGlyphData, type GlyphPart, type GlyphStyle, type StationGlyphData } from 'maia-ui';
 
-export type GlyphStyle = 'A' | 'B' | 'C';
-export interface GlyphStyleDef { id: GlyphStyle; name: string; note: string; look: GlyphLook }
-/** The styles, the default first. */
-export const GLYPH_STYLES: readonly GlyphStyleDef[] = [
-  { id: 'A', name: 'Line', note: 'One-line monoline glyphs', look: 'line' },
-  { id: 'B', name: 'Pixel', note: '8-bit pixel glyphs in two tones', look: 'duo' },
-  { id: 'C', name: 'Reel', note: 'The line glyph in a tape-reel window', look: 'hub' },
-];
-export const DEFAULT_GLYPH_STYLE: GlyphStyle = GLYPH_STYLES[0]!.id;
+// The styles, the saved choice, the pixel grid and the StationGlyph that draws them are maia-ui's (shared with
+// Starfield); ozo fm keeps its stations' drawings and colours, and the key the listener's choice is kept under.
+export const GLYPH_KEY = 'ozo.fm.glyphs';
 
 const SPEC = [VIVIV_SPECTRUM.ecto, VIVIV_SPECTRUM.violet, VIVIV_SPECTRUM.pink, VIVIV_SPECTRUM.amber] as const;
 
@@ -92,18 +85,6 @@ const PIXEL: Record<string, string[]> = {
   'ozo-factory': ['.........##.', '.........##.', '#..#..#..##.', '##.##.##.##.', '###########.', '###########.', '............', '.++..++..++.', '.++..++..++.', '############', '.#...#...#..', '............'],
 };
 
-/** A pixel grid as GlyphMark parts on a 48 grid: each filled cell a square, "+" cells as the second tone. Pure. */
-export function pixelParts(rows: readonly string[]): GlyphPart[] {
-  const n = Math.max(rows.length, ...rows.map((r) => r.length)), u = 48 / n;
-  const out: GlyphPart[] = [];
-  rows.forEach((r, y) => [...r].forEach((c, x) => {
-    if (c === '#' || c === '+') out.push({ el: 'rect', a: { x: x * u, y: y * u, width: u + 0.05, height: u + 0.05 }, fill: true, ...(c === '+' ? { dim: 0.6 } : {}) });
-  }));
-  return out;
-}
-
-export interface StationGlyph { parts: GlyphPart[]; look: GlyphLook; tint: string; ink: string; grid: number }
-
 /** The stations that have a glyph (every station on the home). */
 export const GLYPH_IDS: readonly string[] = Object.keys(LINE);
 
@@ -113,19 +94,10 @@ export function stationTones(index: number): { tint: string; ink: string } {
 }
 
 /** A station's glyph in a style (null for a station with none). */
-export function stationGlyph(id: string, style: GlyphStyle, index: number): StationGlyph | null {
+export function stationGlyph(id: string, style: GlyphStyle, index: number): StationGlyphData | null {
   const line = LINE[id], pix = PIXEL[id];
-  if (!line || !pix) return null;
-  const look = GLYPH_STYLES.find((s) => s.id === style)?.look ?? 'line';
-  return { parts: style === 'B' ? pixelParts(pix) : line, look, grid: 48, ...stationTones(index) };
+  return line && pix ? stationGlyphData(line, pix, style, stationTones(index)) : null;
 }
-
-// The listener's choice of style (kept in this browser). Unknown or missing: the default.
-const STORE = 'ozo.fm.glyphs';
-export function savedGlyphStyle(): GlyphStyle {
-  try { const v = localStorage.getItem(STORE); return GLYPH_STYLES.some((s) => s.id === v) ? (v as GlyphStyle) : DEFAULT_GLYPH_STYLE; } catch { return DEFAULT_GLYPH_STYLE; }
-}
-export function saveGlyphStyle(s: GlyphStyle): void { try { localStorage.setItem(STORE, s); } catch { /* storage blocked */ } }
 
 /** For tests: the raw data. */
 export const GLYPH_DATA = { LINE, PIXEL } as const;

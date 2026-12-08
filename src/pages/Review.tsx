@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import '../flavour';
 import { bus } from '../../modules/audio';
-import { audioUrl, get, post, toast } from '../api';
-import { Empty, Page, Play, TagChip, secs, setLooks, useLoad } from '../ui/bits';
+import { audioUrl, get, post } from '../api';
+import { Empty, Play, TagChip, secs, setLooks } from '../ui/bits';
 import { nudge } from '../ui/HoloLayer';
 import { soundProps } from '../ui/soundMenu';
-import { PillButton } from 'maia-ui';
+import { PillButton, toast, PageFrame, useLoad } from 'maia-ui';
 
 interface Item { file: string; path: string; recipe?: string; seconds?: number; bpm?: number; key?: string; tags?: string[]; words?: string[]; listened: boolean; suggest?: { verdict: string; reason: string; by: string } }
 interface Batch { section: string; batch: string; items: Item[] }
@@ -27,7 +27,7 @@ export default function Review() {
   const play = (it: Item) => { bus.play(audioUrl(full(it.path)), it.file).catch(() => {}); post('/api/listened', { path: it.path }).catch(() => {}); };
   const items = (b?.items ?? []).filter((i) => !gone.has(i.path));
   return (
-    <Page title="Review" line="Resampled sounds waiting for your ear. Keep stages it, Discard moves it to _discarded (logged), Longer makes a 4–8 bar version.">
+    <PageFrame title="Review" line="Resampled sounds waiting for your ear. Keep stages it, Discard moves it to _discarded (logged), Longer makes a 4–8 bar version.">
       {loading && <Empty>Loading…</Empty>}
       {data && !data.length && <Empty>Nothing waiting. Make some with the resample lab in Tools.</Empty>}
       {data && data.length > 0 && <div className="cols" style={{ gridTemplateColumns: '260px minmax(0,1fr)' }}>
@@ -58,6 +58,6 @@ export default function Review() {
           {b && !items.length && <Empty>This batch is done.</Empty>}
         </div>
       </div>}
-    </Page>
+    </PageFrame>
   );
 }

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { emit, get, post, toast } from '../api';
+import { emit, get, post } from '../api';
 import { useRoute } from '../router';
-import { Empty, Page, confirm, useLoad } from '../ui/bits';
+import { Empty } from '../ui/bits';
 import { TierBadge, TierSelect, shows, useAvailability, useTier } from '../ui/tier';
-import { Checkbox, PillButton, PrimaryButton, Select } from 'maia-ui';
+import { Checkbox, PillButton, PrimaryButton, Select, toast, PageFrame, confirm, useLoad } from 'maia-ui';
 
 interface Field { key: string; label: string; kind: 'files' | 'file' | 'number' | 'text' | 'flag' | 'takes'; hint?: string; required?: boolean; default?: unknown; min?: number; max?: number; step?: number }
 interface Tool { id: string; name: string; group: string; skill?: string; what: string; writes: string; command: string; fields: Field[]; confirms: boolean; runsOn: string; runsNote?: string }
@@ -19,7 +19,7 @@ export default function Runs() {
   const tools = (data?.tools ?? []).filter((t) => shows(t.runsOn));
   const groups = [...new Set(tools.map((t) => t.group))];
   return (
-    <Page title="Tools" line="Every tool here is one of the project’s own scripts. A run shows its steps live in Runs. Owner-only tools (approve, reject, ban) stay on their own pages with a confirm." actions={<TierSelect />}>
+    <PageFrame title="Tools" line="Every tool here is one of the project’s own scripts. A run shows its steps live in Runs. Owner-only tools (approve, reject, ban) stay on their own pages with a confirm." actions={<TierSelect />}>
       {!data && <Empty>Loading…</Empty>}
       {groups.map((g) => (
         <div key={g} style={{ marginBottom: 18 }}>
@@ -31,7 +31,7 @@ export default function Runs() {
         <div className="group-head"><b>Staging/tools.json</b><span className="faint">the manifest local agents use too</span></div>
         <div className="grid wide">{data.manifest.filter((t) => shows(t.runsOn)).map((t) => <ManifestCard key={t.name} t={t} open={open === `m:${t.name}`} setOpen={(o) => setOpen(o ? `m:${t.name}` : '')} />)}</div>
       </>}
-    </Page>
+    </PageFrame>
   );
 }
 

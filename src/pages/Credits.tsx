@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { get, post, toast } from '../api';
-import { Empty, Page, Play, useLoad } from '../ui/bits';
-import { PillButton, Select } from 'maia-ui';
+import { get, post } from '../api';
+import { Empty, Play } from '../ui/bits';
+import { PillButton, Select, toast, PageFrame, useLoad } from 'maia-ui';
 import { OPEN_SOURCE } from '../../modules/credits/openSource';
 
 interface Credit { library: string; maker: string; own: boolean; rights: string; file: string; line: string; marked?: boolean }
@@ -17,7 +17,7 @@ export default function Credits() {
   const check = async (paths: string[]) => { try { setCredits({ ...credits, ...(await post('/api/credits', { paths })) }); } catch (e) { toast((e as Error).message, 'error'); } };
   const mark = async (p: string, r: string) => { await post('/api/rights', { path: p, rights: r }); await check([p]); toast(`Marked ${r}`); };
   return (
-    <Page title="Credits and rights" line="Who made each sound (Staging/credits.py reads the catalogs) and what you may do with it. Your own marks win and are kept in Staging/rights.json."
+    <PageFrame title="Credits and rights" line="Who made each sound (Staging/credits.py reads the catalogs) and what you may do with it. Your own marks win and are kept in Staging/rights.json."
       actions={<PillButton onClick={() => check(list.map((s) => s.path))}>Check these {list.length}</PillButton>}>
       <div className="card row" style={{ marginBottom: 14 }}>
         <input className="inp" aria-label="Sound path" style={{ flex: 1 }} placeholder="Any path in the project, e.g. Staging/Sounds/stg-0001 …wav" value={path} onChange={(e) => setPath(e.target.value)} />
@@ -41,6 +41,6 @@ export default function Credits() {
         </tbody></table>
         {(data.sounds.length > n) && <PillButton size="sm" style={{ margin: 10 }} onClick={() => setN(n + 40)}>More</PillButton>}</div>
       )}
-    </Page>
+    </PageFrame>
   );
 }

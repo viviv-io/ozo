@@ -1,8 +1,7 @@
 // ozo Preferences (7 Dec 2026): one place for how ozo looks and behaves on this machine. Sections come from
 // ./sections.ts (Look and feel first; Audio and MIDI reserved for its own agent). #/preferences/<section>.
 import { Suspense, useSyncExternalStore } from 'react';
-import { EmptyState, PickList } from 'maia-ui';
-import { Page } from '../ui/bits';
+import { EmptyState, PickList, PageFrame } from 'maia-ui';
 import { navigate, useRoute } from '../router';
 import { DEFAULT_SECTION, preferencesSections, subscribePreferences } from './sections';
 import './preferences.css';
@@ -17,7 +16,7 @@ export default function Preferences() {
   const cur = sections.find((s) => s.id === want) ?? sections[0];
   const Body = cur?.page;
   return (
-    <Page title="Preferences" line="How ozo looks and behaves on this machine. ⌘, opens this page in the ozo app (⌥⌘, in a browser).">
+    <PageFrame title="Preferences" line="How ozo looks and behaves on this machine. ⌘, opens this page in the ozo app (⌥⌘, in a browser).">
       <div className="prefs">
         <nav className="card prefs-nav" aria-label="Preferences sections">
           <PickList label="Preferences sections" value={cur?.id} onPick={(id) => navigate(`/preferences/${id}`)}
@@ -29,6 +28,6 @@ export default function Preferences() {
             : <EmptyState compact>{cur?.soon ?? 'Nothing here yet.'}</EmptyState>}
         </section>
       </div>
-    </Page>
+    </PageFrame>
   );
 }

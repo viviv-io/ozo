@@ -3,8 +3,8 @@
 // hides again after 30 s), Copy once revealed, Reset behind a confirm dialog (new PIN, its hash to every Pages project,
 // everyone logged out), and where and when the hash last went. Same as `bun tools/site-pin.ts`.
 import { useEffect, useRef, useState } from 'react';
-import { Badge, ConfirmDialog, CopyButton, GlassCard, PillButton } from 'maia-ui';
-import { get, toast } from '../../api';
+import { Badge, ConfirmDialog, CopyButton, GlassCard, PillButton, toast, dateTime } from 'maia-ui';
+import { get } from '../../api';
 import { intents } from '../../../modules/fetef/stationRun';
 import './site-pin.css';
 
@@ -18,7 +18,6 @@ const send = async <T,>(path: string): Promise<T> => {
   if (!r.ok) throw new Error(j.error ?? `${r.status}`);
   return j as T;
 };
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
 export default function SitePinCard() {
   const [o, setO] = useState<Overview | null>(null);
@@ -90,7 +89,7 @@ export default function SitePinCard() {
       </div>
       {err && <p className="sp-err" role="alert">{err}</p>}
       <div className="sp-pushes">
-        <span className="dim">{o?.state.at ? `Last ${o.state.action} ${when(o.state.at)}:` : o ? 'No PIN pushed from this Mac yet.' : 'Looking…'}</span>
+        <span className="dim">{o?.state.at ? `Last ${o.state.action} ${dateTime(o.state.at)}:` : o ? 'No PIN pushed from this Mac yet.' : 'Looking…'}</span>
         {byProject.map(({ name, rows }) => (
           <Badge key={name} tone={!rows.length ? 'neutral' : rows.every((r) => r.ok) ? 'live' : 'error'} dot>
             {name}{rows.length ? ` · ${rows.filter((r) => r.ok).map((r) => r.env).join(' + ') || 'failed'}` : ' · not yet'}

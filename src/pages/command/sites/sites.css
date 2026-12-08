@@ -27,8 +27,6 @@
 .si-time { color: var(--ink-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .si-hmain { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .si-note { overflow-wrap: anywhere; }
-.si-card-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
-.si-card-line { margin: 2px 0 0; font-size: 13px; }
 .si-card-dots { margin-top: var(--space-2); }
 @media (max-width: 520px) {
   .si-hrow { grid-template-columns: 1fr; gap: var(--space-1); }

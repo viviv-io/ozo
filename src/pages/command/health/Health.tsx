@@ -3,16 +3,13 @@
 // presence (names only), the newest backup's age and the waiting-on-you count. From /api/health/all (modules/health); the
 // VS Code health view reads the same endpoint. Refreshes every 15 seconds while open.
 import { useEffect } from 'react';
-import { Badge, EmptyState, GlassCard, LinkButton, PillButton, ShareLink, Table, type TableColumn, type Tone } from 'maia-ui';
-import { openHref, phoneUrl, useTailnet } from '../../../ui/tailnet';
+import { Badge, EmptyState, GlassCard, LinkButton, PillButton, ShareLink, Table, type TableColumn, type Tone, openHref, phoneUrl, useTailnet, PageFrame, useLoad, timeAgo } from 'maia-ui';
 import { get } from '../../../api';
-import { Page, useLoad } from '../../../ui/bits';
 import type { DesignPassState, DiskState, Health as HealthData, KeychainState, LoginState, RepoState, ServiceState } from '../../../../modules/health/types';
 import './health.css';
 
 /** A latency's tone: under 150 ms live, under 600 ms info, slower warn. */
 export function latencyTone(ms: number | null): Tone { return ms === null ? 'error' : ms < 150 ? 'live' : ms < 600 ? 'info' : 'warn'; }
-export const ago = (ms: number, now = Date.now()) => { const m = Math.round((now - ms) / 60000); return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 
 const serviceCols = (host: string | null): TableColumn<ServiceState>[] => [
   { key: 'name', label: 'Service', render: (s) => <span>{s.name}{s.optional && <span className="dim"> (optional)</span>}</span> },
@@ -45,7 +42,7 @@ const REPO_COLS: TableColumn<RepoState>[] = [
   { key: 'branch', label: 'Branch', width: 120, render: (r) => r.ok ? <span className="mono">{r.branch}</span> : <Badge tone="error" dot>{r.error}</Badge> },
   { key: 'dirty', label: 'Changed', width: 100, render: (r) => r.ok ? (r.dirty ? <Badge tone="warn" dot>{r.dirty}</Badge> : <Badge tone="live" dot>clean</Badge>) : null },
   { key: 'ab', label: 'Ahead / behind', width: 130, render: (r) => r.ahead === null ? <span className="dim">no upstream</span> : <span className="mono">↑{r.ahead} ↓{r.behind}</span> },
-  { key: 'last', label: 'Latest commits', render: (r) => <ul className="hl-commits">{r.commits.map((c) => <li key={c.hash}><span className="mono dim">{c.hash.slice(0, 7)}</span> <span className="hl-subject" title={c.subject}>{c.subject}</span> <span className="dim">{ago(c.at)}</span></li>)}</ul> },
+  { key: 'last', label: 'Latest commits', render: (r) => <ul className="hl-commits">{r.commits.map((c) => <li key={c.hash}><span className="mono dim">{c.hash.slice(0, 7)}</span> <span className="hl-subject" title={c.subject}>{c.subject}</span> <span className="dim">{timeAgo(c.at)}</span></li>)}</ul> },
 ];
 const DISK_COLS: TableColumn<DiskState>[] = [
   { key: 'name', label: 'Disk', render: (d) => <span>{d.name} <span className="mono dim">{d.path}</span></span> },
@@ -65,11 +62,11 @@ function Section({ title, meta, children }: { title: string; meta?: React.ReactN
 
 export default function Health() {
   const { data, error, loading, reload } = useLoad(() => get<HealthData>('/api/health/all'));
-  const host = useTailnet();
+  const host = useTailnet({ enabled: __OZO_DEV__ });
   useEffect(() => { const t = setInterval(reload, 15000); return () => clearInterval(t); }, []);
   const up = data?.services.filter((s) => s.up).length ?? 0;
   return (
-    <Page title="Health"
+    <PageFrame title="Health"
       line={<>Every server, login item, repo, disk and Keychain item this work leans on, checked read-only. Ports answer an HTTP ping with a {1.5} second limit; Keychain items show only whether they exist. Settings in <span className="mono">{data?.config ?? 'Docs/health.json'}</span>. VS Code shows the same in its viviv Health view.</>}
       actions={<><LinkButton href="#/command" variant="pill" size="sm">Command Center</LinkButton><PillButton size="sm" onClick={reload} disabled={loading}>{loading ? 'Checking…' : 'Refresh'}</PillButton></>}>
       {error && <EmptyState title="Could not check">{error} (is the dev server running with --dev?)</EmptyState>}
@@ -89,6 +86,6 @@ export default function Health() {
         <Section title="Disks"><Table label="Disk space" columns={DISK_COLS} rows={data.disks} rowKey={(d) => d.name} stickyHeader={false} /></Section>
         <Section title="Keychain" meta={<span className="dim">names from the records; values never read</span>}><Table label="Keychain items: presence only" columns={KEY_COLS} rows={data.keychain} rowKey={(k) => k.service} empty="The records name no secrets." stickyHeader={false} /></Section>
       </>}
-    </Page>
+    </PageFrame>
   );
 }

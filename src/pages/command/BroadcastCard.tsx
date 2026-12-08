@@ -1,14 +1,13 @@
 // The Command center's Broadcast card (dev server and station build): the station's state, uptime and alerts, any
 // remote stations from station.json, the virtual station's streams (station-virtual/), and a link to #/command/broadcast.
 import { useEffect, useState } from 'react';
-import { Badge, GlassCard, LinkButton } from 'maia-ui';
+import { Badge, GlassCard, LinkButton, duration } from 'maia-ui';
 import { get } from '../../api';
 import type { StationStatus } from '../../../modules/broadcast/types';
 import type { StreamStatus, VirtualStatus } from '../../../station-virtual/config';
 import { dark } from '../../pages/broadcast/virtual';
 import './broadcast-dash.css';
 
-const up = (ms: number) => { const m = Math.floor(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
 
 export default function BroadcastCard() {
   const [s, setS] = useState<StationStatus | null>(null);
@@ -32,7 +31,7 @@ export default function BroadcastCard() {
           <p className="bd-note">
             {err ? 'Could not reach the station routes (dev server or station mode only).'
               : !s ? 'Looking…'
-              : s.want ? <>Live to {s.target}, up {s.liveSince ? up(s.now - s.liveSince) : '—'}.</>
+              : s.want ? <>Live to {s.target}, up {s.liveSince ? duration((s.now - s.liveSince) / 1000, { coarse: true }) : '—'}.</>
               : 'Off air.'}
             {stations.length > 0 && <> Also watching {stations.map((x) => x.name).join(', ')}.</>}
           </p>

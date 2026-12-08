@@ -4,8 +4,9 @@
 // default), D wireframe light. Each has a full icon (32 px and up), a 16 px cut (no detail, heavier stroke, no motion)
 // and one flat mono glyph (currentColor) for the rail and menus.
 import { ENGINES, TREATMENTS, type Engine, type Part, type TreatmentId } from './engines';
+import { VIVIV_SPECTRUM } from 'maia-ui';
 
-const ECTO = '#7cf3ff', VIOLET = '#a99bff', PINK = '#ff8fd6', AMBER = '#ffd59a';
+const { ecto: ECTO, violet: VIOLET, pink: PINK, amber: AMBER } = VIVIV_SPECTRUM;
 const GROUND = '#0b0a12';
 
 const attrs = (a: Record<string, string | number>) => Object.entries(a).map(([k, v]) => `${k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}="${v}"`).join(' ');

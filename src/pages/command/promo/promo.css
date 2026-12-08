@@ -5,7 +5,7 @@
 .promo-small { font-size: 13px; margin: 0; }
 .promo-make h2, .promo-cal h2 { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
 .promo-make-row { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-3); }
-.promo-make .runlog { margin-top: var(--space-3); }
+.promo-make .output-log { margin-top: var(--space-3); }
 .promo-gallery { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); min-width: 0; }
 .glass-card.panel.promo-piece { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-4); min-width: 0; overflow: hidden; }
 .promo-piece-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -28,8 +28,6 @@
 .promo-checklist, .promo-upcoming { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); font-size: 13px; }
 .promo-checklist li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .promo-add { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); align-items: end; }
-.promo-card-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
-.promo-card-line { margin: 2px 0 0; font-size: 13px; }
 @media (max-width: 760px) {
   .promo-cal-cols { grid-template-columns: 1fr; }
   .promo-gallery { grid-template-columns: 1fr; }

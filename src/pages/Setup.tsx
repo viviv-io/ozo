@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { FLAVOUR_LABEL } from '../flavour';
 import BRAND from '../../brand.json';
-import { get, post, toast } from '../api';
-import { Page, useLoad } from '../ui/bits';
+import { get, post } from '../api';
 import { TierSelect } from '../ui/tier';
-import { EmptyState, PillButton, PrimaryButton, TextButton } from 'maia-ui';
+import { EmptyState, PillButton, PrimaryButton, TextButton, toast, PageFrame, useLoad } from 'maia-ui';
 import { FourDSetupCard } from '../../modules/space/SpacePanel';
 import { CaptureSetupCard } from '../../modules/capture/CaptureSetupCard';
 import { EngineIconSetup } from '../brand/engine-icons/EngineIconSetup';
@@ -18,7 +17,7 @@ export default function Setup() {
   const mode = useLoad(() => get<{ mode: string; ceiling: string; net: boolean; ai: boolean; leftOut: { id: string; title: string }[] }>('/api/mode'));
   const [s, setS] = useState<S | null>(null);
   useEffect(() => { if (data) setS(data.settings); }, [data]);
-  if (!s || !data) return <Page title="Setup"><EmptyState compact>Loading…</EmptyState></Page>;
+  if (!s || !data) return <PageFrame title="Setup"><EmptyState compact>Loading…</EmptyState></PageFrame>;
   const c = data.check as { project: string; python: string; ollama: string; plugin: string; roots: (Root & { ok: boolean })[] };
   const save = async () => { try { const r = await post('/api/settings', s); toast(r.restart ? 'Saved. Restart ozo to open the new project.' : 'Saved'); reload(); } catch (e) { toast((e as Error).message, 'error'); } };
   const line = (k: keyof S, label: string, hint: string, state?: string) => (
@@ -29,7 +28,7 @@ export default function Setup() {
     <label className="lab">{label}<textarea className="inp" rows={2} value={s[k].join('\n')} placeholder={hint} onChange={(e) => setS({ ...s, [k]: e.target.value.split('\n').map((x) => x.trim()).filter(Boolean) })} /></label>
   );
   return (
-    <Page title="Setup" line={data.firstRun ? `${BRAND.mission} Point ozo at a project and the folders you want it to find sounds in.` : 'Where things are on this machine. Kept in ~/.config/ozo/settings.json, which never leaves this machine.'}
+    <PageFrame title="Setup" line={data.firstRun ? `${BRAND.mission} Point ozo at a project and the folders you want it to find sounds in.` : 'Where things are on this machine. Kept in ~/.config/ozo/settings.json, which never leaves this machine.'}
       actions={<><span className="dim">Show tools that need</span><TierSelect /><PrimaryButton onClick={save}>Save</PrimaryButton></>}>
       <div className="cols">
         <div className="card stack">
@@ -71,6 +70,6 @@ export default function Setup() {
           {list('skillDirs', 'Skill folders (Tools page descriptions)', 'one folder per line')}
         </div>
       </div>
-    </Page>
+    </PageFrame>
   );
 }

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { get, post, toast } from '../api';
-import { Empty, Page, confirm, useLoad } from '../ui/bits';
+import { get, post } from '../api';
+import { Empty } from '../ui/bits';
 import { contextProps } from '../ui/contextMenu';
-import { PrimaryButton, Segmented, Select } from 'maia-ui';
+import { PrimaryButton, Segmented, Select, toast, PageFrame, confirm, useLoad } from 'maia-ui';
 
 interface Set { name: string; path: string; modified: number }
 interface Proj { path: string; name: string; area: string; sets: Set[]; modified: number; status: string }
@@ -28,7 +28,7 @@ export default function Projects() {
     { title: 'Status', items: (data?.statuses ?? []).map((s) => ({ id: s, label: s[0].toUpperCase() + s.slice(1), checked: p.status === s, run: () => status(p, s) })) },
   ], p.name);
   return (
-    <Page title="Projects" line="Songs, performance sets, lessons and sampling sessions. Right-click one to set its status or open a set in Live (it asks first).">
+    <PageFrame title="Projects" line="Songs, performance sets, lessons and sampling sessions. Right-click one to set its status or open a set in Live (it asks first).">
       <div className="card stack" style={{ marginBottom: 14 }}>
         <h3>Start something</h3>
         <div className="row">
@@ -59,6 +59,6 @@ export default function Projects() {
           {ideas.data?.open.slice().reverse().slice(0, 30).map((l, i) => <p key={i} className="dim" style={{ margin: 0, fontSize: 12.5 }}>{l.replace(/^[-*]\s*/, '')}</p>)}
         </div>
       </div>
-    </Page>
+    </PageFrame>
   );
 }
