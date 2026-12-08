@@ -12,6 +12,7 @@ import type { DrumHit, LeadPart } from './compose';
 import { voiceFor, type LeadEngine } from './leadPick';
 import { MACRO_IDS, levelVolume, macroValues, type StationTune } from './leadTune';
 import { LEAD_ENGINE_STRIP, PAD_ENGINE_STRIP, type FmEngine } from './gate';
+import { louder, MeterTap, type Level } from '../broadcast/meterTap';
 
 const DRUM_URL = new URL('../synths/drums/processor.js', import.meta.url);
 
@@ -67,6 +68,7 @@ export class Pads {
   private held: { e: PadEngine; notes: number[] } | null = null;
   /** The mixer strips (the stream cockpit), by engine: a gain after each engine's crossfade; 0 is off. */
   private strips: Partial<Record<FmEngine, number>> = {};
+  private taps = new Map<PadEngine, MeterTap>();
   constructor(private ctx: AudioContext, private out: AudioNode) {}
 
   /** The strips now: each loaded engine glides to its gain over about 50 ms. */
@@ -83,6 +85,7 @@ export class Pads {
         const strip = this.ctx.createGain(); strip.gain.value = this.stripGain(e); strip.connect(this.out);
         const g = this.ctx.createGain(); g.gain.value = 0; g.connect(strip);
         s.hostIn(this.ctx, g); s.loadPreset(PAD_PRESET[e]); s.setVolume(0.36); s.start(); await s.ready; // 0.36: under 0 dBFS into its own master; the pad bus makes it up
+        if (!this.taps.has(e)) this.taps.set(e, new MeterTap(this.ctx, strip));
         const v = { s, g, strip }; this.synths.set(e, v); return v;
       });
       this.loading.set(e, p);
@@ -107,6 +110,13 @@ export class Pads {
     for (const [k, x] of this.synths) x.g.gain.setTargetAtTime(k === e ? 1 : 0, at, 0.6);
     for (const n of notes) v.s.noteOn(n, 0.55, at);
     this.held = { e, notes };
+  }
+
+  /** Cockpit strip meters for loaded pad engines. */
+  meters(): Partial<Record<FmEngine, Level>> {
+    const out: Partial<Record<FmEngine, Level>> = {};
+    for (const [e, tap] of this.taps) out[PAD_ENGINE_STRIP[e]] = tap.read();
+    return out;
   }
 
   stop(): void { for (const { s } of this.synths.values()) s.allOff(); this.held = null; }
@@ -157,6 +167,7 @@ export class Leads {
   /** The mixer strips (the stream cockpit): a gain per voice, set by its engine's strip; 0 is off. */
   private strips: Partial<Record<FmEngine, number>> = {};
   private stripNodes = new Map<string, GainNode>();
+  private taps = new Map<string, MeterTap>();
   constructor(private ctx: AudioContext, private out: AudioNode) {}
 
   /** The strips now: each loaded voice glides to its engine's gain over about 50 ms. */
@@ -186,6 +197,7 @@ export class Leads {
     if (!p) {
       p = LEAD_LOAD[v.engine]().then(async (s) => {
         const strip = this.ctx.createGain(); strip.gain.value = this.stripGain(id); strip.connect(this.out); this.stripNodes.set(id, strip);
+        if (!this.taps.has(id)) this.taps.set(id, new MeterTap(this.ctx, strip));
         s.hostIn(this.ctx, strip); s.loadPreset(v.preset); s.setVolume(v.volume); s.start(); await s.ready;
         const g = s as unknown as { getParam(i: string): number };
         this.base.set(id, Object.fromEntries(MACRO_IDS[v.engine].flatMap((p) => { try { return [[p, g.getParam(p)] as const]; } catch { return []; } })));
@@ -207,6 +219,17 @@ export class Leads {
     let m = this.by.get(part);
     if (!m) { m = new Map(); for (const n of part.notes) { const a = m.get(n.row); if (a) a.push(n); else m.set(n.row, [n]); } this.by.set(part, m); }
     for (const n of m.get(r) ?? []) { s.noteOn(n.note, Math.min(1, n.vel * (n.arp ? this.arps : 1)), t); s.noteOff(n.note, t + Math.max(0.04, d * n.len * 0.9)); }
+  }
+
+  /** Cockpit strip meters: louder voice per lead engine strip (ziriz / wawaw / tabat / humuh). */
+  meters(): Partial<Record<FmEngine, Level>> {
+    const out: Partial<Record<FmEngine, Level>> = {};
+    for (const [id, tap] of this.taps) {
+      const v = voiceFor(id); if (!v) continue;
+      const e = LEAD_ENGINE_STRIP[v.engine];
+      out[e] = louder(out[e], tap.read());
+    }
+    return out;
   }
 
   stop(): void { for (const s of this.synths.values()) s.allOff(); }

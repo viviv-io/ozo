@@ -7,6 +7,7 @@
 import { cleanJam, type JamHear } from '../../../station-virtual/core/jam';
 import { JamRx, type JamAction } from '../../../modules/kekek/airRx';
 import { jamToSpeakers } from '../../../modules/kekek/jamMonitor';
+import { MeterTap, type Level } from '../../../modules/broadcast/meterTap';
 import { JAM_SOUNDS, type JamSound } from '../../../modules/kekek/jamSound';
 import { keyPcs, parseKeyText } from '../../../modules/kekek/nowKey';
 import { readHeld } from '../../../modules/kekek/chordRead';
@@ -42,6 +43,7 @@ export class StreamJam {
   private strip: GainNode;
   private gate: GainNode;
   private hearGain: GainNode;
+  private tap: MeterTap;
   private synth: Playable | null = null;
   private loading: Promise<void> | null = null;
   private sound: JamSound = JAM_SOUNDS[0];
@@ -55,6 +57,7 @@ export class StreamJam {
     this.strip = ctx.createGain(); this.strip.gain.value = 0.7;
     this.gate = ctx.createGain(); this.gate.gain.value = 1;
     this.hearGain = ctx.createGain(); this.hearGain.gain.value = speakerTapLevel('local');
+    this.tap = new MeterTap(ctx, this.strip);
     // own limiter: jam no longer rides the music bus (so Hear it here can omit it), but capture stays peak-safe
     const lim = ctx.createDynamicsCompressor();
     lim.threshold.value = -1.5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.15;
@@ -65,6 +68,8 @@ export class StreamJam {
 
   /** The cockpit's mixer strip (sound.engines.kekek). */
   level(s: StreamSound): void { this.strip.gain.setTargetAtTime(engineGain(s, 'kekek'), this.ctx.currentTime, 0.015); }
+  /** Cockpit strip meter for kekek. */
+  meter(): Level { return this.tap.read(); }
 
   /** One batch from the cockpit (as the manager passed it on). */
   receive(raw: unknown, music: JamMusic): void {
@@ -148,6 +153,7 @@ export class StreamJam {
     this.panic();
     if (this.reopen) clearTimeout(this.reopen);
     try { this.synth?.allOff(); } catch { /* gone */ }
+    try { this.tap.dispose(); } catch { /* gone */ }
     setTimeout(() => { try { this.strip.disconnect(); this.gate.disconnect(); this.hearGain.disconnect(); } catch { /* gone */ } }, 200);
   }
 }

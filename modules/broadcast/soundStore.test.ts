@@ -1,8 +1,26 @@
 import { describe, expect, test } from 'bun:test';
 import { defaultSound, fmEngineLevels, murumParams, stationTune, mergeSound } from './sound';
-import { LIKES_MAX, SoundStore } from './soundStore';
+import { LIKES_MAX, METERS_STALE_MS, SoundStore } from './soundStore';
 import { murumPlan } from '../../src/pages/broadcast/murum';
 import { PRESETS } from '../synths/nature/params';
+import { cleanMeters } from './meterTap';
+
+describe('live strip meters', () => {
+  test('cleanMeters keeps finite 0..1 levels', () => {
+    expect(cleanMeters({ pipip: { rms: 0.2, peak: 0.5 }, bad: { rms: 'x' }, nope: null })).toEqual({ pipip: { rms: 0.2, peak: 0.5 } });
+    expect(cleanMeters({})).toEqual({});
+    expect(cleanMeters(null)).toBeNull();
+  });
+  test('SoundStore holds meters until they go stale', () => {
+    let t = 1_000;
+    const st = new SoundStore(null, null, () => {}, () => {}, () => t);
+    expect(st.meters()).toBeNull();
+    st.setMeters({ tumut: { rms: 0.4, peak: 0.8 } });
+    expect(st.meters()).toEqual({ tumut: { rms: 0.4, peak: 0.8 } });
+    t += METERS_STALE_MS + 1;
+    expect(st.meters()).toBeNull();
+  });
+});
 
 describe('the stream sound on the server', () => {
   test('GET falls back to the defaults; POST merges, saves and counts', () => {
