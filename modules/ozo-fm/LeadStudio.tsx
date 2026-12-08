@@ -34,7 +34,7 @@ export function GenrePools({ onTune }: { onTune: (x: number, y: number) => void 
   const [paste, setPaste] = useState('');
   const [msg, setMsg] = useState('');
   const catalog = useMemo(() => voiceCatalog(), []);
-  const builtinChip = useMemo(() => new Set(['chiptune-keygen-tracker', 'hyperpop']), []);
+  const builtinChip = useMemo(() => new Set(['chiptune-keygen-tracker', 'hyperpop', 'chip-metal', 'chip-deathcore']), []);
   const commit = (p: LeadPools) => { applyPools(p); bump((n) => n + 1); };
   const cur = leadPools();
   const shown = filterGenres(ALL_GENRES, q, family, onlyTuned);

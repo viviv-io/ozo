@@ -1,6 +1,6 @@
 // ozo fm's landing page (/, 7 Dec 2026; the owner: "we should make one as the default landing page and offer 16 differnt
 // stations with a glyph or design to make them each stand out"). Calm and music-first: a dimmed Holo look behind, the
-// sixteen stations as tiles (glyph, name, what is on now, one Tune in tap), and a way into the free-wander player
+// seventeen stations as tiles (glyph, name, what is on now, one Tune in tap), and a way into the free-wander player
 // (/wander). No audio starts here: a tile opens its station's page, which tunes in on the shared clock.
 // The look behind is ozo's own Holo, small and slow: a third of the resolution, at most 30 frames a second, held on
 // one frame under Calm visuals or Performance mode, slowed right down under Reduce motion, and off on lite devices.
@@ -52,7 +52,7 @@ export function StationsHome({ lite = false }: { lite?: boolean }) {
         <header className="fm-home-head">
           <div>
             <h1>ozo fm</h1>
-            <p className="fm-line">Sixteen stations, always on. Pick one and tune in.</p>
+            <p className="fm-line">Seventeen stations, always on. Pick one and tune in.</p>
           </div>
           <ComfortControls size="sm" />
         </header>

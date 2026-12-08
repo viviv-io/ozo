@@ -748,6 +748,47 @@
      "atmos": 1
     }
    ]
+  },
+  {
+   "v": 1,
+   "id": "pulse-pit",
+   "title": "Pulse pit",
+   "subtitle": "Chip metal into chip deathcore: twin pulse leads, blast beats and breakdowns.",
+   "keywords": [
+    "chip metal",
+    "deathcore",
+    "pipip",
+    "metal"
+   ],
+   "stops": [
+    {
+     "genres": {
+      "chip-metal": 1
+     },
+     "bars": 48,
+     "atmos": 0,
+     "look": {
+      "look": "aberration-shards",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "chip-deathcore": 1
+     },
+     "bars": 48,
+     "atmos": 0
+    },
+    {
+     "zone": {
+      "x": 0.905,
+      "y": 0.245
+     },
+     "bars": 32,
+     "atmos": 0
+    }
+   ]
   }
  ]
 }

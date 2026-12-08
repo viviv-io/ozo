@@ -11,8 +11,8 @@ describe('station glyphs', () => {
     expect(DEFAULT_GLYPH_STYLE).toBe('A');
     expect(GLYPH_STYLES.map((s) => s.look)).toEqual(['line', 'duo', 'hub']);
   });
-  it('every one of the sixteen stations has a glyph in every style', () => {
-    expect(STATIONS.length).toBe(16);
+  it('every one of the seventeen stations has a glyph in every style', () => {
+    expect(STATIONS.length).toBe(17);
     STATIONS.forEach((s, i) => { for (const st of GLYPH_STYLES) { const g = stationGlyph(s.id, st.id, i); expect(g).not.toBeNull(); expect(g!.parts.length).toBeGreaterThan(0); } });
     expect(stationGlyph('nope', 'A', 0)).toBeNull();
   });
@@ -26,7 +26,7 @@ describe('station glyphs', () => {
       seen.add(rows.join());
     }
     const lines = new Set(STATIONS.map((s) => JSON.stringify(GLYPH_DATA.LINE[s.id])));
-    expect(lines.size).toBe(16);
+    expect(lines.size).toBe(17);
   });
   it('pixel cells become squares on the 48 grid, "+" in the second tone', () => {
     const p = pixelParts(['#+', '..']);
@@ -36,7 +36,7 @@ describe('station glyphs', () => {
     expect(p[1]!.dim).toBe(0.6);
   });
   it('tones come from the viviv spectrum, main and second different, neighbours different', () => {
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 17; i++) {
       const t = stationTones(i);
       expect(SPECTRUM).toContain(t.tint);
       expect(SPECTRUM).toContain(t.ink);

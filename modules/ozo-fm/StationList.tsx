@@ -1,4 +1,4 @@
-// ozo fm's station grid: the sixteen stations as maia-ui StationTiles in a StationGrid, each with its glyph (glyphs.ts,
+// ozo fm's station grid: the seventeen stations as maia-ui StationTiles in a StationGrid, each with its glyph (glyphs.ts,
 // drawn by GlyphMark), its name, what it plays, what is on now (synced: from the shared clock, no audio needed; live:
 // on air or not) and one Tune in tap. The same grid is the home (StationsHome.tsx) and the Stations dialog in the
 // player (StationsButton), so the two never differ (7 Dec 2026).
