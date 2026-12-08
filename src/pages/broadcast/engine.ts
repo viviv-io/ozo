@@ -303,7 +303,12 @@ export class BroadcastEngine {
       const fx = await getJson<Effects>('/api/broadcast/chat/effects');
       const prev = this.fx; this.fx = fx;
       this.owner.take(fx.owner ?? []);
-      if (fx.lookSeq !== this.fxSeen.look) { this.fxSeen.look = fx.lookSeq; if (fx.look && this.onAirIds.has(fx.look) && this.seq) this.seq.go(fx.look, 'chat', this.stage!.bus.features); }
+      if (fx.lookSeq !== this.fxSeen.look) {
+        this.fxSeen.look = fx.lookSeq;
+        // a folof look (`folof:<preset>`) melds the folof layer to it, starting the layer if the stream had none
+        if (fx.look?.startsWith('folof:')) void this.setFolof(fx.look.slice(6)).then((say) => this.event('folof', `chat: ${say}`));
+        else if (fx.look && this.onAirIds.has(fx.look) && this.seq) this.seq.go(fx.look, 'chat', this.stage!.bus.features);
+      }
       const burst = this.settings?.overlay.bursts.on !== false;
       if (fx.bursts !== this.fxSeen.bursts) { const n = Math.min(3, fx.bursts - this.fxSeen.bursts); this.fxSeen.bursts = fx.bursts; if (n > 0 && prev) { this.stage?.bus.pulse(0.6); if (burst) this.bursts.fire(n); } }
       if (fx.flourishes !== this.fxSeen.flourishes) { const n = fx.flourishes - this.fxSeen.flourishes; this.fxSeen.flourishes = fx.flourishes; if (n > 0 && prev) { this.stage?.bus.pulse(1); if (burst) this.bursts.fire(2); } }

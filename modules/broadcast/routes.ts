@@ -14,6 +14,7 @@ import { Feed, tool } from './feed';
 import { readSecret, SERVICES } from './keychain';
 import type { ScreenCard } from './layout';
 import { lookRows } from './looks';
+import { stationLooks } from '../folof/presets';
 import { Station, type PageConn } from './station';
 import { uploadPlan } from './radio';
 import { chatRoutes, makeController } from './chat/routes';
@@ -25,7 +26,8 @@ import { pilot, pilotRoutes } from './pilot';
 const DATA = join(APP, 'data', 'broadcast');
 const G = globalThis as unknown as { __ozoStation?: Station; __ozoFeed?: Feed | null; __ozoChat?: ChatController; __ozoBlend?: BlendStore; __ozoStationTimer?: ReturnType<typeof setInterval>; __ozoRemote?: Server<undefined>[] };
 const feed = (G.__ozoFeed ??= SANDBOX ? new Feed(SANDBOX) : null);
-const onAirLooks = () => (feed ? lookRows(feed.cat).filter((r) => r.onAir).map((r) => ({ id: r.id, name: r.name })) : []);
+// Viewers' !look: Holo's on-air looks, then folof's loved ones (`folof:<id>`; ours, so always on air).
+const onAirLooks = () => [...(feed ? lookRows(feed.cat).filter((r) => r.onAir).map((r) => ({ id: r.id, name: r.name })) : []), ...stationLooks()];
 // the genre blend (blend.ts): saved in data/broadcast/blend.json, changed live from the dashboard
 const BLEND_FILE = join(DATA, 'blend.json');
 const readJson = (f: string): unknown => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };

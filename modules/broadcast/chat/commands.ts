@@ -27,8 +27,9 @@ const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]
 /** A look by id or name: exact, then prefix, then contains. Only from the allowed list. */
 export function findLook(q: string, looks: readonly Look[]): Look | null {
   const n = norm(q); if (n.length < 2) return null;
-  return looks.find((l) => norm(l.id) === n || norm(l.name) === n)
-    ?? looks.find((l) => norm(l.name).startsWith(n) || norm(l.id).startsWith(n))
+  const id = (l: Look) => norm(l.id.replace(/^folof:/, '')); // folof's stream looks answer to their bare preset id
+  return looks.find((l) => id(l) === n || norm(l.id) === n || norm(l.name) === n)
+    ?? looks.find((l) => norm(l.name).startsWith(n) || id(l).startsWith(n))
     ?? looks.find((l) => norm(l.name).includes(n)) ?? null;
 }
 

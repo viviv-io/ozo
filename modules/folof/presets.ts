@@ -280,7 +280,7 @@ export const PRESETS: Preset[] = [
   },
   // ---- chrome voxels (voxel.ts): the first shader made under the shaders rule (Parcel shaders-vs-engines) ----
   {
-    id: 'voxel-chrome', name: 'Chrome voxel garden', strength: 0.7,
+    id: 'voxel-chrome', name: 'Chrome voxel garden', strength: 0.7, loved: true,
     from: 'An isometric chrome voxel prototype the owner pasted (a description only; rebuilt from scratch)',
     line: 'Chrome blocks under a violet sky, drifting past: the columns pump with the spectrum, the grid pulses and spreads on the beat, vines grow with the level, notes open blooms.',
     graph: solo(n('voxel', 'field', {}, [{ param: 'vine', source: 'rms', amount: 0.3, smooth: 0.6, curve: 'ease' }, { param: 'glow', source: 'low', amount: 0.15, smooth: 0.2 }]), { vignette: 0.25, grain: 0.004 }),
@@ -321,6 +321,13 @@ export const PRESETS: Preset[] = [
 export const DEFAULT_PRESET = 'prism-breathe';
 
 export function presetById(id: string): Preset | undefined { return PRESETS.find((p) => p.id === id); }
+
+/** Stream looks from folof: the loved presets (no camera), as viewer looks with a `folof:` id, so `!look` can pick them
+ *  beside Holo's. The broadcast engine sends a `folof:` look to its folof layer. */
+export const FOLOF_LOOK = 'folof:';
+export function stationLooks(): { id: string; name: string }[] {
+  return PRESETS.filter((p) => p.loved && !p.experimental).map((p) => ({ id: FOLOF_LOOK + p.id, name: p.name }));
+}
 
 /** A fresh terminal director for a preset that has one (Hacker shell), else null. */
 export function directorFor(id: string): Director | null { const d = presetById(id)?.director; return d === undefined ? null : new Director(d); }
