@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useRoute } from '../router';
-import { emit, get, post, toast } from '../api';
-import { Empty, Page, Play, useLoad } from '../ui/bits';
+import { emit, get, post } from '../api';
+import { Empty, Play } from '../ui/bits';
 import { contextProps } from '../ui/contextMenu';
-import { Badge, PickList, PillButton, PrimaryButton, TextButton } from 'maia-ui';
+import { Badge, PickList, PillButton, PrimaryButton, TextButton, toast, PageFrame, useLoad } from 'maia-ui';
 
 interface Sample { file: string; origin: string; library: string; pack: string; maker: string; own: boolean; rights?: string }
 interface Prov { song: string; made: string; ai_models: { model: string; role: string }[]; scripts: { path: string; commit: string }[]; renders: { file: string; renderer: string }[]; samples: Sample[]; samples_by_origin: Record<string, number>; rights_summary: Record<string, number>; notes?: string[] }
@@ -40,7 +40,7 @@ export default function Songs() {
     { id: 'finder', label: 'Show in Finder', run: () => post('/api/reveal', { path: s.path }) },
   ] }], s.name);
   return (
-    <Page title="Song flow" line="Songs made with songflow: start one from a few words, build it into a Live set with stems and a preview, and see every source it used and its rights.">
+    <PageFrame title="Song flow" line="Songs made with songflow: start one from a few words, build it into a Live set with stems and a preview, and see every source it used and its rights.">
       {data && !data.songflow && <Empty>songflow isn’t in this project yet.</Empty>}
       <div className="card row" style={{ marginBottom: 14 }}>
         <input className="inp" style={{ maxWidth: 240 }} placeholder="New song title" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -90,7 +90,7 @@ export default function Songs() {
           </>}
         </div>
       </div>
-    </Page>
+    </PageFrame>
   );
 }
 

@@ -2,12 +2,12 @@
 // wrapper adds its section and the event keeps bubbling, so a page can add its own sections around it.
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { contextProps, type ContextSection } from '../../src/ui/contextMenu';
-import { toast } from '../../src/api';
 import { navigate } from '../../src/router';
 import { sheetIdFor } from '../cheatsheets/ozo';
 import { sheets } from '../cheatsheets/store';
 import { copyText, parsePaste, randomIn, type KnobSpec } from './knob';
 import { arm, knobs, mount } from './learn';
+import { toast } from 'maia-ui';
 
 export function knobSections(engine: string, spec: KnobSpec, value: number, set: (v: number) => void): ContextSection[] {
   const key = `${engine}:${spec.id}`;

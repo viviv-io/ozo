@@ -2,16 +2,16 @@ import BRAND from '../../brand.json';
 import '../flavour';
 import { get } from '../api';
 import { routeIndex } from '../routeIndex';
-import { useLoad } from '../ui/bits';
 import { Glyph } from '../ui/glyphs';
 import { MARK } from '../brand';
+import { useLoad } from 'maia-ui';
 
 const GROUP: Record<string, string> = { find: 'Find', revive: 'Bring back', make: 'Make' };
 
 export default function Home() {
   const { data } = useLoad(() => get('/api/overview'));
   return (
-    <section className="page">
+    <section className="page-frame">
       <img className="home-mark" src={MARK.display} alt={BRAND.name} height={44} />
       <p className="faint">{BRAND.name} · {BRAND.tagline}</p>
       <p className="mission">{BRAND.mission}</p>

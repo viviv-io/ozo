@@ -4,8 +4,7 @@
 // changes: roll back, delete a preview deployment (permanent), attach a domain, turn Web Analytics auto-install off.
 // Not set up (no Keychain items): the token's exact scopes and the two Keychain commands. Controls are maia-ui's.
 import { useEffect, useState, type ReactNode } from 'react';
-import { Badge, ChangeConfirm, CodeBlock, CopyButton, EmptyState, GlassCard, PillButton, Table, Tabs, TextField, type ChangeRow, type TableColumn } from 'maia-ui';
-import { Page } from '../../../ui/bits';
+import { Badge, ChangeConfirm, CodeBlock, CopyButton, EmptyState, GlassCard, PillButton, Table, Tabs, TextField, type ChangeRow, type TableColumn, PageFrame } from 'maia-ui';
 import { replaceRoute } from '../../../router';
 import { StatsTab } from './Analytics';
 import { HealthTab } from './Health';
@@ -200,7 +199,7 @@ export default function Cloudflare() {
   const counts = v ? { pages: v.projects.length, dns: v.zones.reduce((n, z) => n + z.dns.length, 0), analytics: v.analytics.length, r2: v.buckets.length } : null;
   return (
     <div className="cc-page">
-      <Page title="Cloudflare" line={<>Health, analytics, Pages, domains, DNS, Web Analytics and R2 for the owner's account. Reading is free; every change asks first and names what changes. DNS and tokens are read only here. <a href="#/command">Back to the Command center</a>.</>}
+      <PageFrame title="Cloudflare" line={<>Health, analytics, Pages, domains, DNS, Web Analytics and R2 for the owner's account. Reading is free; every change asks first and names what changes. DNS and tokens are read only here. <a href="#/command">Back to the Command center</a>.</>}
         actions={<>{v && !v.demo && v.setup.ready && <Badge tone={DATA_TONE[v.data]} dot title={v.why ?? undefined}>{v.data}</Badge>}{v?.demo && <PillButton size="sm" onClick={() => { setDemo(false); void reload({ demo: false }); }}>Leave demo</PillButton>}<PillButton size="sm" onClick={() => void reload({ fresh: true })}>Refresh</PillButton></>}>
         <div className="si-stack">
           {err && <EmptyState compact>{err}</EmptyState>}
@@ -226,7 +225,7 @@ export default function Cloudflare() {
             </>
           )}
         </div>
-      </Page>
+      </PageFrame>
       <ChangeConfirm open={!!pending} title={pending?.title ?? ''} summary={pending?.summary} changes={pending?.field === 'domain' ? (pending.changes.map((c) => ({ ...c, to: field.trim() ? `${c.from === 'none' ? '' : `${c.from}, `}${field.trim().toLowerCase()}` : 'type the domain below' }))) : pending?.changes ?? []} permanent={pending?.permanent}
         permanentText={pending?.permanentText}
         confirmLabel={pending?.confirmLabel ?? 'Confirm'} busy={busy} busyLabel={pending?.busyLabel} error={cErr || undefined}

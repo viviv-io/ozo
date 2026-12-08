@@ -3,17 +3,10 @@
 // on air or not) and one Tune in tap. The same grid is the home (StationsHome.tsx) and the Stations dialog in the
 // player (StationsButton), so the two never differ (7 Dec 2026).
 import { useEffect, useState, type CSSProperties } from 'react';
-import { Dialog, GlyphMark, PillButton, StationGrid, StationTile } from 'maia-ui';
+import { Dialog, PillButton, StationGlyph, StationGrid, StationTile, savedGlyphStyle, useClock, type GlyphStyle } from 'maia-ui';
 import { STATIONS, positionAt, stationSchedule, type StationDef } from './stations';
 import { airWords, checkAir, type Air } from './live';
-import { savedGlyphStyle, stationGlyph, type GlyphStyle } from './glyphs';
-
-/** The clock, once a second (the tiles' now lines move with it). */
-export function useClock(ms = 1000): number {
-  const [t, setT] = useState(() => Date.now());
-  useEffect(() => { const i = setInterval(() => setT(Date.now()), ms); return () => clearInterval(i); }, [ms]);
-  return t;
-}
+import { GLYPH_KEY, stationGlyph } from './glyphs';
 
 /** Broadcast stations' air state, checked now and every 30 s (offline counts as off air). */
 export function useAir(ids: readonly string[], every = 30_000): Record<string, Air> {
@@ -46,16 +39,10 @@ export function tileNow(s: StationDef, now: number, air: Air | undefined): { sta
   };
 }
 
-/** The glyph for a tile, in a style. `playing`: the reel style turns on the station playing here. */
-export function StationGlyph({ id, index, style, size = 30, playing = false }: { id: string; index: number; style: GlyphStyle; size?: number; playing?: boolean }) {
-  const g = stationGlyph(id, style, index);
-  return g ? <GlyphMark parts={g.parts} look={g.look} tint={g.tint} ink={g.ink} grid={g.grid} size={size} spin={playing} detail={style === 'B' ? true : undefined} /> : null;
-}
-
 export function StationList({ current, style, onTune }: { current?: string; style?: GlyphStyle; onTune?: (s: StationDef) => void }) {
   const now = useClock();
   const air = useAir(STATIONS.filter((s) => s.kind === 'live').map((s) => s.id));
-  const gs = style ?? savedGlyphStyle();
+  const gs = style ?? savedGlyphStyle(GLYPH_KEY);
   return (
     <StationGrid label="Stations" className="fm-station-grid">
       {STATIONS.map((s, i) => {
@@ -64,7 +51,7 @@ export function StationList({ current, style, onTune }: { current?: string; styl
         return (
           <StationTile key={s.id} title={s.title} line={s.line} state={t.state} stateLabel={t.stateLabel} now={t.now}
             href={onTune ? undefined : stationHref(s)} onTune={onTune ? () => onTune(s) : undefined} current={current === s.id}
-            glyph={<StationGlyph id={s.id} index={i} style={gs} playing={current === s.id} />}
+            glyph={<StationGlyph glyph={stationGlyph(s.id, gs, i)} playing={current === s.id} />}
             style={{ '--station-accent': tones?.tint, '--station-accent-2': tones?.ink } as CSSProperties} />
         );
       })}

@@ -1,10 +1,10 @@
 // The context menu every sound row brings: play, credit and rights, tags, smear and meld, longer, stage, Finder.
 // Rows call soundProps(sound) and spread it; the selection (for meld) lives here too.
 import { bus } from '../../modules/audio';
-import { audioUrl, emit, go, post, toast } from '../api';
+import { audioUrl, emit, go, post } from '../api';
 import { contextProps, type ContextSection } from './contextMenu';
-import { confirm, promptText } from './bits';
 import { Glyph } from './glyphs';
+import { confirm, promptText, toast } from 'maia-ui';
 
 export interface SoundLike { id: string; path: string; name: string; pool?: string; status?: string; tags?: string[] }
 

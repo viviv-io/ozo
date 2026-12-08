@@ -3,8 +3,7 @@
 // nothing restarts), Switch the station to it, Switch back, Restart. Switch, back and restart stop every stream on the
 // station Mac; a live stream comes back only when the owner goes live again on the Streams page (`live <build hash>`).
 import { useEffect, useState, type ReactNode } from 'react';
-import { Badge, ChangeConfirm, EmptyState, GlassCard, LinkButton, PillButton, PrimaryButton, ProgressRing, type ChangeRow } from 'maia-ui';
-import { Page } from '../../../ui/bits';
+import { Badge, ChangeConfirm, EmptyState, GlassCard, LinkButton, PillButton, PrimaryButton, ProgressRing, type ChangeRow, PageFrame } from 'maia-ui';
 import '../../command.css';
 
 type Action = 'prepare' | 'switch' | 'back' | 'restart';
@@ -68,7 +67,7 @@ export default function StationSource() {
   const j = v?.job;
   return (
     <div className="command">
-      <Page title="Station source" line="Which ozo checkout the station Mac runs, and moving it. Each change asks first." actions={<PillButton size="sm" onClick={() => void refresh(true)}>Refresh</PillButton>}>
+      <PageFrame title="Station source" line="Which ozo checkout the station Mac runs, and moving it. Each change asks first." actions={<PillButton size="sm" onClick={() => void refresh(true)}>Refresh</PillButton>}>
         {!v && !err && <ProgressRing label="Reading the station Mac" />}
         {err && <p className="cf-err si-small">{err}</p>}
         {v?.data === 'missing' && <EmptyState title="No station Mac to read">{v.why}{!v.source && <> Put {'{ "host", "dir", "origin", "project" }'} in ~/.config/ozo/station-source.json.</>}</EmptyState>}
@@ -93,7 +92,7 @@ export default function StationSource() {
             </GlassCard>
           </>
         )}
-      </Page>
+      </PageFrame>
       <ChangeConfirm open={!!pending} title={pending?.title ?? ''} summary={pending?.summary} changes={pending?.changes ?? []}
         confirmLabel={pending?.confirmLabel ?? 'Confirm'} busy={busy} busyLabel={pending?.busyLabel} error={cErr || undefined}
         onConfirm={() => void confirm()} onCancel={() => { if (!busy) setPending(null); }} />

@@ -3,16 +3,14 @@
 // them (modules/broadcast/chat/cheatsheet.ts); the three Twitch About panels ready to copy; buttons that show a list
 // on stream now; and what viewers asked for lately. Twitch can't autocomplete bot commands, so these stand in for it.
 import { useCallback, useEffect, useState } from 'react';
-import { Badge, Collapsible, CopyButton, GlassCard, PillButton } from 'maia-ui';
-import { get, post, toast } from '../../../api';
+import { Badge, Collapsible, CopyButton, GlassCard, PillButton, toast, StationGlyph, savedGlyphStyle, clockTime } from 'maia-ui';
+import { get, post } from '../../../api';
 import type { Sheet } from '../../../../modules/broadcast/chat/cheatsheet';
-import { StationGlyph } from '../../../../modules/ozo-fm/StationList';
-import { savedGlyphStyle } from '../../../../modules/ozo-fm/glyphs';
+import { GLYPH_KEY, stationGlyph } from '../../../../modules/ozo-fm/glyphs';
 import { STATIONS } from '../../../../modules/ozo-fm/stations';
 import './viewer-sheet.css';
 
 interface Data { sheet: Sheet; panels: { title: string; text: string }[]; replies: Record<'stations' | 'looks' | 'commands', string>; asks: { t: number; what: string; platform: string | null; done: boolean }[]; everyMin: number }
-const hm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const PLATFORM: Record<string, string> = { twitch: 'Twitch', youtube: 'YouTube', sim: 'test chat' };
 
 export default function ViewerSheet() {
@@ -21,7 +19,7 @@ export default function ViewerSheet() {
   useEffect(() => { void load(); const t = setInterval(() => void load(), 5000); return () => clearInterval(t); }, [load]);
   const show = (kind: 'stations' | 'looks' | 'commands') => void post('/api/broadcast/chat/show', { kind }).then(() => toast(`Showing ${kind === 'commands' ? 'the cheat sheet' : kind} on stream`)).catch((e) => toast((e as Error).message, 'error'));
   if (!d) return <GlassCard variant="panel" className="vs-card"><h2>Viewer commands</h2><p className="dim">Loading…</p></GlassCard>;
-  const style = savedGlyphStyle(), s = d.sheet;
+  const style = savedGlyphStyle(GLYPH_KEY), s = d.sheet;
   return (
     <GlassCard variant="panel" className="vs-card">
       <div className="vs-head">
@@ -39,7 +37,7 @@ export default function ViewerSheet() {
         <section>
           <h3>Stations</h3>
           <ul className="vs-stations">
-            {s.stations.map((x) => { const i = STATIONS.findIndex((y) => y.id === x.id); return <li key={x.id}><StationGlyph id={x.id} index={i} style={style} size={22} /><span>{x.title}</span><code>!station {x.word}</code></li>; })}
+            {s.stations.map((x) => { const i = STATIONS.findIndex((y) => y.id === x.id); return <li key={x.id}><StationGlyph glyph={stationGlyph(x.id, style, i)} size={22} /><span>{x.title}</span><code>!station {x.word}</code></li>; })}
           </ul>
         </section>
         <section>
@@ -52,7 +50,7 @@ export default function ViewerSheet() {
         </section>
         <section>
           <h3>Asked lately</h3>
-          {d.asks.length ? <ul className="vs-asks">{d.asks.map((a, i) => <li key={i}><span className="mono">{hm(a.t)}</span> {a.what} {a.platform ? <span className="dim">{PLATFORM[a.platform] ?? a.platform}</span> : null} {a.done ? <Badge tone="live">done</Badge> : <Badge tone="neutral">not now</Badge>}</li>)}</ul> : <p className="dim">Nothing yet.</p>}
+          {d.asks.length ? <ul className="vs-asks">{d.asks.map((a, i) => <li key={i}><span className="mono">{clockTime(a.t)}</span> {a.what} {a.platform ? <span className="dim">{PLATFORM[a.platform] ?? a.platform}</span> : null} {a.done ? <Badge tone="live">done</Badge> : <Badge tone="neutral">not now</Badge>}</li>)}</ul> : <p className="dim">Nothing yet.</p>}
         </section>
       </div>
       <Collapsible title="Twitch About panels (copy and paste)">

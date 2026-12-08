@@ -4,12 +4,12 @@
 // scanlines. It reads the engine's own Master analyser (no new analyser), draws at most 30 fps, only while `live` and on
 // screen, and follows Reduce Motion, Calm visuals and Performance mode (maia-ui's OutputScope does that part).
 // Rebuilt 6 Dec 2026 from a thin white line: "holo spectral and wave graphs ... for all instruments that have one".
-import { OutputScope, type ClipPalette, type ScopePalette, type ScopeView } from 'maia-ui';
+import { OutputScope, type ClipPalette, type ScopePalette, type ScopeView, VIVIV_HUES } from 'maia-ui';
 import './holo-scope.css';
 
 /** The viviv spectrum with a pale cyan core, as Holo's engine icons draw it. */
 export const HOLO_SCOPE: ScopePalette = {
-  stops: ['#7cf3ff', '#a99bff', '#ff8fd6', '#ffd59a'],
+  stops: VIVIV_HUES,
   core: '#d8fbff',
   dim: 'rgba(169, 155, 255, 0.55)',
 };

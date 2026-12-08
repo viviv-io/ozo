@@ -2,10 +2,9 @@
 // shows at #/command). A header with the mark, the name and the Command center's places as tabs; toasts, confirms
 // and a run log. Links to the rest of ozo open ozo (in the apps, a tab of their built-in browser).
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { EffectsProvider, GlassCard, LinkButton, PillButton, Tabs, ToastStack, createMoteEngine, type ToastItem } from 'maia-ui';
-import { on, type Job } from '../api';
+import { EffectsProvider, GlassCard, LinkButton, PillButton, Tabs, ToastHost, JobLog, createMoteEngine, ConfirmHost } from 'maia-ui';
+import { follow, on, stopJob, type Job } from '../api';
 import { navigate, useRoute } from '../router';
-import { ConfirmHost, RunLog } from '../ui/bits';
 import { FindHost } from '../../modules/find/FindHost';
 import { StationSearch, StationSearchButton } from '../../modules/fetef/StationSearch';
 // The viviv mark (direction A, Signal: the pass's default; no direction picked yet), from viviv-site's favicon.
@@ -32,13 +31,6 @@ export const placeOf = (sub: string): Place => (PLACES.find((p) => p.value && su
 /** Where a nav event goes: Command center places stay here; any other ozo page opens ozo itself. */
 export const navTarget = (to: string): { here: true; hash: string } | { here: false; url: string } => (to.startsWith('/command') ? { here: true, hash: to } : { here: false, url: `/#${to}` });
 
-const TONE = { ok: 'neutral', warn: 'warn', error: 'error' } as const;
-function Toasts() {
-  const [list, setList] = useState<ToastItem[]>([]);
-  useEffect(() => on((e) => { if (e.type === 'toast') setList((l) => [...l.slice(-3), { id: Date.now() + Math.random(), text: e.text, tone: TONE[e.tone ?? 'ok'] }]); }), []);
-  return <ToastStack toasts={list} duration={5000} onDismiss={(id) => setList((l) => l.filter((x) => x.id !== id))} />;
-}
-
 function Runs() {
   const [job, setJob] = useState<Job | null>(null);
   useEffect(() => on((e) => { if (e.type === 'job') setJob(e.job); }), []);
@@ -46,7 +38,7 @@ function Runs() {
   return (
     <GlassCard variant="panel" className="st-runs">
       <div className="st-runs-head"><b>{job.title}</b><PillButton size="sm" onClick={() => setJob(null)}>Close</PillButton></div>
-      <RunLog job={job} />
+      <JobLog job={job} follow={follow} onStop={stopJob} />
     </GlassCard>
   );
 }
@@ -97,7 +89,7 @@ export function StationApp() {
       <StationSearch />
       <FindHost />
       <ConfirmHost />
-      <Toasts />
+      <ToastHost duration={5000} />
     </EffectsProvider>
   );
 }

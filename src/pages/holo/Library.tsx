@@ -5,9 +5,8 @@
 // Search, family and favourites live in the address (#/holo/library?q=&fam=&fav=1), replaced as you type, so Back
 // from a look comes back to the same grid; the scroll position is kept for the visit.
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { Badge, BrandMark, Chip, ChipRow, EmptyState, IconButton, PillButton, SearchField, Segmented, StarIcon, Toggle } from 'maia-ui';
+import { Badge, BrandMark, Chip, ChipRow, EmptyState, IconButton, PillButton, SearchField, Segmented, StarIcon, Toggle, toast } from 'maia-ui';
 import { FeatureBus, FAMILIES, MARK_SVG, Thumbs, creditLine, isOurs, list, originOf, type VisualiserDef } from 'holo-arsenal';
-import { toast } from '../../api';
 import { replaceRoute } from '../../router';
 import { motionQuery } from '../../ui/comfort';
 import { OzoFeed, arsenal, holoSource, loseContext, plainText, prefs, previewHoloSource, savedSource, setHoloSource } from '../../ui/arsenal';

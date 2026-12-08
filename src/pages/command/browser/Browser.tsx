@@ -5,8 +5,7 @@
 // or iPad. Starting a preview runs only the command the owner set in previews.json (modules/previews); nothing is
 // invented. Inside the starfield Mac app a link opens in the floating browser, anywhere else in a new tab. Controls are maia-ui's.
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { Badge, CopyButton, GlyphMark, GlassCard, IconButton, LinkButton, mountHoloQr, type GlyphPart } from 'maia-ui';
-import { Page } from '../../../ui/bits';
+import { Badge, CopyButton, GlyphMark, GlassCard, IconButton, LinkButton, mountHoloQr, type GlyphPart, PageFrame } from 'maia-ui';
 import { get } from '../../../api';
 import { grouped, type RailItem, type RailStore } from '../../../../modules/web-rail/model';
 import type { Item } from '../../../../modules/previews';
@@ -121,7 +120,7 @@ export default function Browser() {
   const running = (previews ?? []).filter((p) => p.running).length;
   return (
     <div className="cc-page">
-      <Page title="Browser" line={<>Pages to keep close and a preview of each site before it is published. <a href="#/command">Back to the Command Center</a>.</>}
+      <PageFrame title="Browser" line={<>Pages to keep close and a preview of each site before it is published. <a href="#/command">Back to the Command Center</a>.</>}
         actions={previews ? <Badge tone={running ? 'live' : 'neutral'} dot>{running} running</Badge> : undefined}>
         <div className="br-layout">
           <Rail docked={docked} previews={previews ?? []} sel={sel} onSel={pick} />
@@ -132,7 +131,7 @@ export default function Browser() {
             <div className="br-bench">{(previews ?? []).map((p) => <Card key={p.id} p={p} selected={sel === p.id} busy={busy === p.id} onStart={() => void act('start', p.id)} onStop={() => void act('stop', p.id)} />)}</div>
           </div>
         </div>
-      </Page>
+      </PageFrame>
     </div>
   );
 }

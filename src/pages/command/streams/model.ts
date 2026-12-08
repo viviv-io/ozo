@@ -2,6 +2,7 @@
 // audio, picture) and the Go live phrase check. Tested.
 import type { StreamStatus } from '../../../../station-virtual/core/types';
 import { dark } from '../../broadcast/virtual';
+import { duration } from 'maia-ui';
 
 export type Dest = 'twitch' | 'youtube' | 'kick' | 'file';
 export interface Spec { id: string; dest: Dest; key: string | null; url: string | null; theme: string; lockup: string; genre: string | null; look: string | null; mood: string | null; hide?: string | null; folof?: string | null; drift?: string | null }
@@ -56,6 +57,6 @@ export function pictureInfo(s: StreamStatus): { tone: Tone; text: string; value:
 }
 /** The Go live box: the answer is right once it matches the phrase (spaces and case aside). */
 export const phraseOk = (typed: string, phrase: string) => typed.trim().replace(/\s+/g, ' ').toLowerCase() === phrase.toLowerCase();
-export const fmtUptime = (s: number | undefined) => (s === undefined ? '' : s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`);
+export const fmtUptime = (s: number | undefined) => (s === undefined ? '' : duration(s, { coarse: true }));
 /** Quick owner commands per stream (the same ones chat's owner has). */
 export const QUICK = ['!drop', '!build', '!breakdown', '!keygen', '!hyperspace', '!confetti', '!skip'] as const;

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { get } from '../api';
 import { useRoute } from '../router';
-import { Empty, Page, useLoad } from '../ui/bits';
+import { Empty } from '../ui/bits';
 import { Markdown, outline } from '../ui/markdown';
+import { PageFrame, useLoad } from 'maia-ui';
 
 interface Doc { slug: string; title: string; group: string; file: string }
 interface Merge { hash: string; date: string; subject: string; branch: string; files: { status: string; path: string }[] }
@@ -19,7 +20,7 @@ export default function Docs() {
   const history = (doc.data as { history?: Merge[] } | null)?.history;
   const link = (slug: string, title: string) => <a key={slug} href={`#/docs?d=${slug}`} className={slug === d ? 'on' : ''}>{title}</a>;
   return (
-    <Page title="Docs" line="The project’s Docs folder, its agent guides, and the merge history.">
+    <PageFrame title="Docs" line="The project’s Docs folder, its agent guides, and the merge history.">
       <div className="docs">
         <nav>
           <input className="inp" aria-label="Search docs" placeholder="Search docs" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 8 }} />
@@ -40,6 +41,6 @@ export default function Docs() {
         </article>
         <aside>{body && <><div className="rail-head">On this page</div>{outline(body).map((h) => <a key={h.id} className={h.level === 3 ? 'h3' : ''} href={`#/docs?d=${d}`} onClick={(e) => { e.preventDefault(); document.getElementById(h.id)?.scrollIntoView({ behavior: 'smooth' }); }}>{h.title}</a>)}</>}</aside>
       </div>
-    </Page>
+    </PageFrame>
   );
 }

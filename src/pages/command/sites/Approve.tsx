@@ -3,8 +3,8 @@
 // which runs exactly `deploy approve <site> <commit> --dist <hash12>` for that row (modules/sites/approve.ts).
 // A superseded build or one whose smoke test did not pass shows why and cannot be pressed. Never voice, never a link.
 import { useEffect, useState } from 'react';
-import { Badge, ChangeConfirm, LinkButton, PrimaryButton } from 'maia-ui';
-import { approveBuild, loadStatus, refusal, stateTone, TITLES, waitingText, type Awaiting } from './api';
+import { Badge, ChangeConfirm, LinkButton, PrimaryButton, toneFor } from 'maia-ui';
+import { approveBuild, loadStatus, refusal, TITLES, waitingText, type Awaiting } from './api';
 
 /** "216 KB gz (+1 KB)" from the pipeline's summary line ("ozo-site 4d6b7f6 · 216 KB gz (+1 KB) · built in 16 s"). */
 export const sizeChange = (summary: string) => summary.split(' · ').slice(1).find((p) => /\bKB|MB\b/.test(p)) ?? 'not measured';
@@ -51,7 +51,7 @@ export default function Approve({ site, host, address, a, onDone }: { site: stri
           { label: 'Commit', to: <span className="mono">{a.commit}</span> },
           { label: 'Dist', to: <span className="mono">{a.dist}</span> },
           { label: 'Size change', to: sizeChange(a.summary) },
-          { label: 'Smoke result', to: <Badge tone={stateTone(a.smoke)} dot>{a.smoke || 'not run'}</Badge> },
+          { label: 'Smoke result', to: <Badge tone={toneFor(a.smoke)} dot>{a.smoke || 'not run'}</Badge> },
         ]}
         confirmLabel={`Yes, go live on ${host}`} busy={busy} busyLabel={wait ?? 'Going live…'} error={err}
         onConfirm={press} onCancel={() => setOpen(false)}

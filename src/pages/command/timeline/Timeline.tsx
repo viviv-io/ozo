@@ -2,15 +2,11 @@
 // (time, area, status, size), or as a plain list by day. Read from /api/timeline (How we got here's timeline.csv, with
 // git merges filling the gaps); ozo only reads. With Reduce Motion the list is the default and the space holds still.
 import { useEffect, useMemo, useRef, useState, lazy, Suspense, type KeyboardEvent } from 'react';
-import {
-  Badge, Checkbox, CopyButton, EmptyState, GlassCard, Keycap, LinkButton, Param, PillButton, Segmented, Table, TabPanel, Tabs, Toggle,
-  useReducedMotion, type TableColumn,
-} from 'maia-ui';
+import { Badge, Checkbox, CopyButton, EmptyState, GlassCard, Keycap, LinkButton, Param, PillButton, Segmented, Table, TabPanel, Tabs, Toggle, useReducedMotion, type TableColumn, PageFrame, toneFor, dayKey, dayLabel } from 'maia-ui';
 import { get } from '../../../api';
-import { Page } from '../../../ui/bits';
 import { AREAS, STATUSES, type Area, type Feature, type Status, type Timeline as TimelineData } from '../../../../modules/timeline/types';
 import { AREA_COLOR, step } from './geometry';
-import { PARCEL, STATUS_TONE, dayKey, dayLabel, fmtLines, fmtWhen } from './format';
+import { PARCEL, fmtLines, fmtWhen } from './format';
 import './timeline.css';
 import { useAreaTheme } from './areaTheme';
 
@@ -28,7 +24,7 @@ function Detail({ f, onClose }: { f: Feature; onClose: () => void }) {
       {f.line && f.line !== f.title && <p className="tl-detail-line">{f.line}</p>}
       <div className="tl-badges">
         <Badge color={AREA_COLOR[f.area]} variant="outline">{f.area}</Badge>
-        <Badge tone={STATUS_TONE[f.status]} dot>{f.status}</Badge>
+        <Badge tone={toneFor(f.status)} dot>{f.status}</Badge>
         {f.lines > 0 && <Badge>{fmtLines(f.lines)} lines</Badge>}
         <Badge variant="outline">{f.source === 'csv' ? 'How we got here' : 'from git'}</Badge>
       </div>
@@ -101,7 +97,7 @@ export default function Timeline() {
     { key: 'time', label: 'Time', width: 64, numeric: true, render: (f) => f.time },
     { key: 'area', label: 'Area', width: 96, render: (f) => <Badge color={AREA_COLOR[f.area]} variant="outline">{f.area}</Badge> },
     { key: 'title', label: 'Feature', render: (f) => <div className="tl-row-title"><b>{f.title}</b>{f.line && f.line !== f.title && <span className="dim">{f.line}</span>}</div> },
-    { key: 'status', label: 'Status', width: 170, render: (f) => <Badge tone={STATUS_TONE[f.status]} dot>{f.status}</Badge> },
+    { key: 'status', label: 'Status', width: 170, render: (f) => <Badge tone={toneFor(f.status)} dot>{f.status}</Badge> },
     { key: 'repo', label: 'Where', width: 180, render: (f) => <span className="mono faint">{f.repo}{f.commit ? ` ${f.commit.slice(0, 7)}` : ''}</span> },
     { key: 'parcel', label: 'Parcel', width: 96, render: (f) => f.slug ? <LinkButton href={PARCEL(f.slug)} external variant="pill" size="sm">Parcel</LinkButton> : <span className="faint">·</span> },
   ], []);
@@ -112,7 +108,7 @@ export default function Timeline() {
   }, [order]);
 
   return (
-    <Page title="Feature timeline"
+    <PageFrame title="Feature timeline"
       line={<>Everything that landed, as light in four dimensions: time runs along, each area has its lane, what needs you comes forward, and W turns size into the picture. From How we got here{data && !data.csv ? ' (its timeline.csv is not there yet, so git fills in)' : ''} and the merges in {data?.repos.length ?? 'the'} repos. ozo only reads.</>}
       actions={<><LinkButton href="#/command" variant="pill" size="sm">Command Center</LinkButton><PillButton size="sm" onClick={() => void load()}>Refresh</PillButton></>}>
       {err && <EmptyState title="Could not read the timeline">{err} (is the dev server running with --dev?)</EmptyState>}
@@ -132,7 +128,7 @@ export default function Timeline() {
               {STATUSES.map((s) => (
                 <Checkbox key={s} checked={statuses.has(s)}
                   onChange={(on) => setStatuses((cur) => { const n = new Set(cur); if (on) n.add(s); else n.delete(s); return n; })}
-                  label={<span className="tl-tab">{s} <Badge tone={STATUS_TONE[s]} dot={s === 'waiting on you' && countStatus(s) > 0}>{countStatus(s)}</Badge></span>} />
+                  label={<span className="tl-tab">{s} <Badge tone={toneFor(s)} dot={s === 'waiting on you' && countStatus(s) > 0}>{countStatus(s)}</Badge></span>} />
               ))}
             </div>
             {mode === 'space' && <div className="tl-w">
@@ -157,7 +153,7 @@ export default function Timeline() {
               {sel && !foc && <div className="tl-selected"><GlassCard variant="bar" className="tl-selected-card">
                 <span className="tl-dot" style={{ background: AREA_COLOR[sel.area] }} aria-hidden="true" />
                 <b>{sel.title}</b><span className="faint mono">{fmtWhen(sel)}</span>
-                <Badge tone={STATUS_TONE[sel.status]} dot>{sel.status}</Badge>
+                <Badge tone={toneFor(sel.status)} dot>{sel.status}</Badge>
                 <PillButton size="sm" onClick={() => setFocused(sel.id)}>Open <Keycap>Enter</Keycap></PillButton>
               </GlassCard></div>}
               {foc && <div className="tl-focus"><Detail f={foc} onClose={() => setFocused(null)} /></div>}
@@ -179,6 +175,6 @@ export default function Timeline() {
         <p className="visually-hidden" aria-live="polite">{sel ? `${sel.title}. ${fmtWhen(sel)}, ${sel.area}, ${sel.status}.${foc ? ' Open.' : ''}` : ''}</p>
         {waiting > 0 && <p className="faint tl-small">{waiting} waiting on you: they pulse softly in the space.</p>}
       </div>}
-    </Page>
+    </PageFrame>
   );
 }

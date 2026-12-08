@@ -2,9 +2,8 @@
 // findings by category (file:line, rule, the match cut to four characters), past audits with their markdown, and the
 // command to run it again. Read-only: ozo never runs Umbra itself.
 import { useEffect, useMemo, useState } from 'react';
-import { Badge, CodeBlock, Collapsible, CopyButton, EmptyState, GlassCard, LinkButton, PillButton, Table, TabPanel, Tabs, type TableColumn } from 'maia-ui';
+import { Badge, CodeBlock, Collapsible, CopyButton, EmptyState, GlassCard, LinkButton, PillButton, Table, TabPanel, Tabs, type TableColumn, PageFrame } from 'maia-ui';
 import { get } from '../../api';
-import { Page } from '../../ui/bits';
 import { reportUrl, type Finding, type Overview, type Summary, type Target } from './types';
 import './privacy.css';
 
@@ -72,7 +71,7 @@ export default function Privacy() {
   ], []);
 
   return (
-    <Page title="Privacy audits" line={<>What Umbra found the last time it audited the open-source repos. Matches show their first four characters only. Read from <span className="mono">{o?.dir ?? '~/.cache/umbra/audits'}</span>; ozo only reads.</>}
+    <PageFrame title="Privacy audits" line={<>What Umbra found the last time it audited the open-source repos. Matches show their first four characters only. Read from <span className="mono">{o?.dir ?? '~/.cache/umbra/audits'}</span>; ozo only reads.</>}
       actions={<><LinkButton href="#/command" variant="pill" size="sm">Command Center</LinkButton><PillButton size="sm" onClick={() => void load()}>Refresh</PillButton></>}>
       {err && <EmptyState title="Could not read the audits">{err}</EmptyState>}
       {!o && !err && <EmptyState compact>Looking…</EmptyState>}
@@ -106,6 +105,6 @@ export default function Privacy() {
         <h2>Past audits</h2>
         <Table label="Past audits, newest first" columns={PAST_COLS} rows={o.audits} rowKey={(a) => a.name} stickyHeader={false} />
       </GlassCard>}
-    </Page>
+    </PageFrame>
   );
 }

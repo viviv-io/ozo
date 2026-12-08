@@ -23,16 +23,16 @@
 .cc-change.server { color: #8fd3ff; border-color: rgba(143,211,255,.45); }
 .cc-needs { margin: 0; font-size: 12.5px; color: var(--ink-dim); border-left: 2px solid rgba(255,179,138,.55); padding-left: 8px; }
 .cc-needs b { color: var(--ink); font-weight: 600; }
-.cc-item .runlog, .cc-need .runlog { margin-top: 4px; }
+.cc-item .output-log, .cc-need .output-log { margin-top: 4px; }
 
 /* Breathing room (owner, 6 Dec 2026: "more padding and space"). Scoped to the Command center, so ozo and the
    standalone viviv command station (command.html) both get it and no other page changes. */
 .cc-page { padding: var(--space-4) var(--space-5) var(--space-7); }
-.cc-page .page { max-width: 1240px; }
-.cc-page .page-head { flex-wrap: wrap; align-items: flex-end; gap: var(--space-5) var(--space-7); margin-bottom: var(--space-7); padding-bottom: var(--space-6); border-bottom: 1px solid var(--hairline-soft); }
-.cc-page .page-head > div:first-child { flex: 1 1 420px; min-width: 0; }
-.cc-page .page-head .lede { margin-top: var(--space-3); }
-.cc-page .page-head > .row { flex: 0 1 auto; gap: var(--space-3); flex-wrap: wrap; justify-content: flex-end; }
+.cc-page .page-frame:not([data-wide]) { max-width: 1240px; }
+.cc-page .page-frame-head { flex-wrap: wrap; align-items: flex-end; gap: var(--space-5) var(--space-7); margin-bottom: var(--space-7); padding-bottom: var(--space-6); border-bottom: 1px solid var(--hairline-soft); }
+.cc-page .page-frame-head > div:first-child { flex: 1 1 420px; min-width: 0; }
+.cc-page .page-frame-head .page-frame-line { margin-top: var(--space-3); }
+.cc-page .page-frame-head > .page-frame-actions { flex: 0 1 auto; gap: var(--space-3); flex-wrap: wrap; justify-content: flex-end; }
 .cc-page .cc-search { width: 320px; max-width: 100%; }
 .cc-page .cc-stack { display: flex; flex-direction: column; gap: var(--space-4); margin-bottom: var(--space-6); }
 .cc-page .cc-stack > * { margin: 0; }
@@ -46,9 +46,9 @@
 .cc-page .promo-stack { gap: var(--space-5); }
 @media (max-width: 720px) {
   .cc-page { padding: var(--space-2) var(--space-1) var(--space-6); }
-  .cc-page .page-head { flex-direction: column; align-items: stretch; gap: var(--space-4); margin-bottom: var(--space-5); padding-bottom: var(--space-5); }
-  .cc-page .page-head > div:first-child { flex: none; }
-  .cc-page .page-head > .row { justify-content: flex-start; }
+  .cc-page .page-frame-head { flex-direction: column; align-items: stretch; gap: var(--space-4); margin-bottom: var(--space-5); padding-bottom: var(--space-5); }
+  .cc-page .page-frame-head > div:first-child { flex: none; }
+  .cc-page .page-frame-head > .page-frame-actions { justify-content: flex-start; }
   .cc-page .cc-search { width: 100%; }
   .cc-page .glass-card.panel, .cc-page .card { padding: var(--space-4); }
   .cc-page .cc-needs-grid { grid-template-columns: 1fr; }

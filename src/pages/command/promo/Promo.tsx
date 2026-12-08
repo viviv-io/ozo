@@ -3,10 +3,9 @@
 // compose pages; a post calendar he ticks by hand; "Make promo from pass" (this Mac only). It never posts anything
 // and holds no platform key. Controls are maia-ui's.
 import { useEffect, useMemo, useState } from 'react';
-import { Badge, Checkbox, CopyButton, EmptyState, GlassCard, LinkButton, MediaFrame, MonthCalendar, PillButton, PrimaryButton, Segmented, Select, Tabs, TextField, type CalendarMark } from 'maia-ui';
-import { toast, type Job } from '../../../api';
-import { Page, RunLog } from '../../../ui/bits';
-import { change, fileUrl, load, send, today, type PromoData, type Piece, type Status } from './api';
+import { Badge, Checkbox, CopyButton, EmptyState, GlassCard, LinkButton, MediaFrame, MonthCalendar, PillButton, PrimaryButton, Segmented, Select, Tabs, TextField, type CalendarMark, toast, PageFrame, JobLog, dayKey } from 'maia-ui';
+import { follow, stopJob, type Job } from '../../../api';
+import { change, fileUrl, load, send, type PromoData, type Piece, type Status } from './api';
 import '../../command.css';
 import './promo.css';
 
@@ -65,7 +64,7 @@ function PieceCard({ p, data, reload }: { p: Piece; data: PromoData; reload: () 
       ) : <p className="faint promo-small">{p.hasPost ? 'post.md has no platform sections yet.' : 'No post.md yet.'}</p>}
       <footer className="promo-row promo-foot">
         <Select label="Posted on" layout="bare" value={where} options={data.platforms.map((x) => ({ value: x.id, label: x.name }))} onChange={setWhere} />
-        <PillButton size="sm" onClick={() => act({ op: 'posted', where, date: today() }, `Marked posted on ${platName(where)}`)}>Mark posted today</PillButton>
+        <PillButton size="sm" onClick={() => act({ op: 'posted', where, date: dayKey() }, `Marked posted on ${platName(where)}`)}>Mark posted today</PillButton>
         <PillButton size="sm" disabled={!data.here} title={data.here ? undefined : MAC_ONLY} onClick={() => send('/api/promo/open', { piece: p.id }).catch((e) => toast(String(e.message ?? e), 'error'))}>{data.here ? 'Open folder' : `Open folder (${MAC_ONLY.toLowerCase()})`}</PillButton>
       </footer>
     </GlassCard>
@@ -73,7 +72,7 @@ function PieceCard({ p, data, reload }: { p: Piece; data: PromoData; reload: () 
 }
 
 function Calendar({ data, reload }: { data: PromoData; reload: () => void }) {
-  const t = today();
+  const t = dayKey();
   const [month, setMonth] = useState(t.slice(0, 7)), [day, setDay] = useState<string | null>(t);
   const [where, setWhere] = useState(data.platforms[0]!.id), [piece, setPiece] = useState(''), [note, setNote] = useState('');
   const rows = data.calendar.filter((r) => !r.dropped);
@@ -130,7 +129,7 @@ export default function Promo() {
   const make = () => send<{ job: Job }>('/api/promo/make', { pass }).then((r) => { setJob(r.job); toast(`Making promo from ${pass}: this takes minutes`); }).catch((e) => toast(String(e.message ?? e), 'error'));
   return (
     <div className="cc-page">
-    <Page title="Marketing" line={<>Promo pieces made from picked design passes: preview each size, copy captions and alt text, download, then post them yourself on each platform. Nothing here posts or holds a platform key. <a href="#/command">Back to the Command Center</a>.</>}
+    <PageFrame title="Marketing" line={<>Promo pieces made from picked design passes: preview each size, copy captions and alt text, download, then post them yourself on each platform. Nothing here posts or holds a platform key. <a href="#/command">Back to the Command Center</a>.</>}
       actions={<Segmented label="Show" value={filter} onChange={setFilter} options={[{ value: 'all', label: `All ${data?.pieces.length ?? ''}` }, { value: 'draft', label: `Draft ${count('draft')}` }, { value: 'picked', label: `Picked ${count('picked')}` }, { value: 'posted', label: `Posted ${count('posted')}` }]} />}>
       <div className="promo-stack">
         {err && <EmptyState compact>{err}</EmptyState>}
@@ -146,14 +145,14 @@ export default function Promo() {
               <PillButton size="sm" disabled={!data?.here} title={data && !data.here ? MAC_ONLY : undefined} onClick={() => send('/api/promo/open', {}).catch((e) => toast(String(e.message ?? e), 'error'))}>Open promo folder</PillButton>
             </div>
           </div>
-          {job && <RunLog job={job} onEnd={(s) => { if (s === 'done') { toast('Promo pieces ready'); reload(); } }} />}
+          <JobLog job={job} follow={follow} onStop={stopJob} onEnd={(s) => { if (s === 'done') { toast('Promo pieces ready'); reload(); } }} />
         </GlassCard>
         {data && !data.pieces.length && <EmptyState title="No promo pieces yet">{data.exists ? 'The promo folder is empty.' : `No promo folder yet (${data.dir}).`} Make one from a picked pass above.</EmptyState>}
         {data && data.pieces.length > 0 && !shown.length && <EmptyState compact>No {filter} pieces.</EmptyState>}
         <div className="promo-gallery">{shown.map((p) => <PieceCard key={p.id} p={p} data={data!} reload={reload} />)}</div>
         {data && <Calendar data={data} reload={reload} />}
       </div>
-    </Page>
+    </PageFrame>
     </div>
   );
 }

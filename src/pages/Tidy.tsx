@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { get, post, toast } from '../api';
-import { Empty, Page, bytes, confirm, useLoad } from '../ui/bits';
-import { PillButton } from 'maia-ui';
+import { get, post } from '../api';
+import { Empty, bytes } from '../ui/bits';
+import { PillButton, toast, PageFrame, confirm, useLoad } from 'maia-ui';
 
 /** Tidy: reports only. Disk space, duplicates, flagged takes, stale items, per-project checklists, and the optional file index. */
 export default function Tidy() {
@@ -14,7 +14,7 @@ export default function Tidy() {
     try { const r = await post('/api/file-index/call', { tool, args, confirmed: action }); setOut({ tool, text: r.text ?? JSON.stringify(r, null, 1) }); } catch (e) { toast((e as Error).message, 'error'); }
   };
   return (
-    <Page title="Tidy" line="What takes space and what has gone stale. Nothing here deletes: it reports, and any move goes through the project’s own tools or the file index, one item at a time."
+    <PageFrame title="Tidy" line="What takes space and what has gone stale. Nothing here deletes: it reports, and any move goes through the project’s own tools or the file index, one item at a time."
       actions={<PillButton onClick={() => { get('/api/tidy?fresh=1').then(reload); }}>Measure again</PillButton>}>
       {loading && <Empty>Measuring (a few seconds)…</Empty>}
       {data && <>
@@ -42,6 +42,6 @@ export default function Tidy() {
           {out && <pre className="mono" style={{ whiteSpace: 'pre-wrap', maxHeight: 360, overflow: 'auto', margin: 0 }}>{out.text}</pre>}
         </>}
       </div>
-    </Page>
+    </PageFrame>
   );
 }

@@ -7,7 +7,7 @@
 // Motion nothing moves: the sheen is still and the level shows as a gentle change of opacity. Hidden tabs pause.
 // Inlined from mark-display.svg (the brand spot's file), so replacing the logo still works.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Tooltip, comfortMotionQuery as motionQuery, comfortPerformance } from 'maia-ui';
+import { Tooltip, comfortMotionQuery as motionQuery, comfortPerformance, VIVIV_HUES } from 'maia-ui';
 import raw from './mark-display.svg?raw';
 import { setLevelSource, subscribeLevels, type LevelInput } from '../../modules/bus/level';
 import { DRAG_PX, HOLD_MS, POWERS, Powers, dragRate, keyPower, reelStep, reelTarget, type PageHooks, type PowerId, type Target } from './powers';
@@ -34,7 +34,7 @@ export function pickTrick(last: Trick | null, rand: () => number = Math.random):
 export const REEL_RATIO = 2.2;
 
 /** The viviv spectrum the sheen is made of. */
-export const SPECTRUM = ['#7cf3ff', '#a99bff', '#ff8fd6', '#ffd59a'] as const;
+export const SPECTRUM = VIVIV_HUES;
 
 /** The mark's SVG with the sheen wired in: white paint becomes the thin-film gradient, the packs lose their inline
  *  scale (CSS drives it), and a scanline layer masked by the art itself rides on top. Pure (string in, string out). */

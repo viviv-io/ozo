@@ -1,3 +1,4 @@
+import { VIVIV_HUES } from 'maia-ui';
 // The holo "negative" foil on a hovered engine icon: one small WebGL fragment shader, one context shared by every icon
 // on the page. Our own look (inspired by the feel of holographic trading cards, no game's assets or shader): an
 // iridescent foil in the viviv spectrum, diffraction stripes and sparkle that move with the tilt, drawn into the tile's
@@ -22,7 +23,7 @@ export interface FoilTile {
 
 export const FOIL_MAX_PX = 192;
 /** The viviv spectrum: ecto, violet, pink, amber. A theme may override with --engine-foil-1..4. */
-export const FOIL_SPECTRUM = ['#7cf3ff', '#a99bff', '#ff8fd6', '#ffd59a'] as const;
+export const FOIL_SPECTRUM = VIVIV_HUES;
 
 export const FOIL_VERT = `attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
 

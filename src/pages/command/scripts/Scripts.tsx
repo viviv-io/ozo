@@ -3,9 +3,8 @@
 // you, and Run buttons only for the registry's read-only commands (list, check, plan, status), whose output streams in.
 // Anything that makes, changes, deploys, streams or touches a key is copy only. The server decides what may run.
 import { useMemo, useRef, useState } from 'react';
-import { Badge, Chip, ChipRow, Collapsible, CopyButton, EmptyState, GlassCard, LinkButton, OutputLog, PillButton, SearchField, Select, type OutputLogStatus, type Tone } from 'maia-ui';
+import { Badge, Chip, ChipRow, Collapsible, CopyButton, EmptyState, GlassCard, LinkButton, OutputLog, PillButton, SearchField, Select, type OutputLogStatus, type Tone, PageFrame, useLoad, matchesAllWords } from 'maia-ui';
 import { get } from '../../../api';
-import { Page, useLoad } from '../../../ui/bits';
 import type { Access, RunEvent, RunView, ScriptView, Scripts as ScriptsData } from '../../../../modules/scripts/types';
 import './scripts.css';
 
@@ -18,12 +17,8 @@ export const ACCESS: Record<Access, { label: string; tone: Tone }> = {
 const RUNS_ON: Record<string, string> = { script: 'script', 'local-model': 'local AI', 'free-cloud': 'free cloud', paid: 'paid' };
 
 /** Does a script match every search word (name, description, commands, needs, path)? */
-export function matches(s: ScriptView, q: string): boolean {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return true;
-  const hay = [s.id, s.name, s.what, s.group, s.path, s.repoTitle, s.outputs, ...s.needs_you, ...s.tools, ...s.usage.flatMap((u) => [u.cmd, u.note])].join(' ').toLowerCase();
-  return words.every((w) => hay.includes(w));
-}
+export const matches = (s: ScriptView, q: string): boolean => matchesAllWords([s.id, s.name, s.what, s.group, s.path, s.repoTitle, s.outputs,
+  ...s.needs_you, ...s.tools, ...s.usage.flatMap((u) => [u.cmd, u.note])], q);
 
 /** Streams one run's output from the server: one NDJSON event per line. */
 async function runStream(script: string, run: string, signal: AbortSignal, onEvent: (e: RunEvent) => void) {
@@ -148,7 +143,7 @@ export default function Scripts() {
   const shown = byText.filter((s) => group === 'all' || s.group === group);
   const groups = (data?.groups ?? []).filter((g) => group === 'all' || g.id === group);
   return (
-    <Page title="Scripts"
+    <PageFrame title="Scripts"
       line={<>Every script and tool we have made, from <span className="mono">{data?.file ?? 'Tools/scripts.json'}</span>. Copy any command. Run appears only on read-only commands (list, check, plan, status); anything that makes, changes, streams or touches a key is copy only.</>}
       actions={<><LinkButton href="#/command" variant="pill" size="sm">Command Center</LinkButton><PillButton size="sm" onClick={reload}>Refresh</PillButton></>}>
       {error && <EmptyState title="Could not read the scripts list">{error} (is the dev server running with --dev?)</EmptyState>}
@@ -185,6 +180,6 @@ export default function Scripts() {
           );
         })}
       </>}
-    </Page>
+    </PageFrame>
   );
 }
