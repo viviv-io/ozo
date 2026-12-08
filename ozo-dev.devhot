@@ -16,7 +16,7 @@ if [[ $OZO_BRANCH == dev ]]; then
   export OZO_VITE_PORT=5857 OZO_PORT=47147
   # ozo on dev builds against maia-ui on dev: its own checkout beside this one (../maia-ui, a maia-ui worktree on dev),
   # followed the same way. node_modules/maia-ui is pointed there at every start (bun install would point it back).
-  OZO_MAIA=${OZO_MAIA:-${${:-../maia-ui}:A}}
+  OZO_MAIA=${OZO_MAIA:-${PWD:h}/maia-ui}
   [[ -d $OZO_MAIA/.git || -f $OZO_MAIA/.git ]] && follow_dirs=($OZO_MAIA)
 else
   name=ozo-server; port=(5847 47137); follow=main
