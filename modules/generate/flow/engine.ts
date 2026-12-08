@@ -26,6 +26,7 @@ import {
 } from './blend';
 import { binauralPair, DEFAULT_BINAURAL, resolveBeat, type BinauralSettings } from './binaural';
 import { DEFAULT_LANGUAGE } from './genres';
+import { ALL_PARTS, laneAllowed, readParts, type FlowParts } from './parts';
 import {
   keyName, parseChord, pc, pitchClasses, planModulation, relatedKeys, sameKey, transposePlan, voiceLead, type Chord, type Key, type ModStep,
 } from './harmony';
@@ -273,6 +274,11 @@ export class FlowSource implements AudioSource {
   private stopTimer: (() => void) | null = null;
   private failures = 0;
   private readonly options: FlowOptions;
+  /** ozo fork: the short pitched parts that may sound (parts.ts; the stream cockpit switches them). */
+  private parts: FlowParts = { ...ALL_PARTS };
+  /** ozo fork: switch pluck, rim, chime and stab on or off (missing: on). Heard from the next note. */
+  setParts(p: Partial<FlowParts>): void { this.parts = readParts(p); }
+  get partsNow(): FlowParts { return { ...this.parts }; }
   private running = false;
   private nextTickTime = 0;
   private tick = 0;
@@ -929,7 +935,7 @@ export class FlowSource implements AudioSource {
     this.drums(at, t, p, s, slip, stepIndex);
     if (onStep) this.melodic(at, p, s, stepIndex, stepSeconds, slip);
     if (p.crackle > 0.01 && Math.random() < p.crackle * 0.12) this.crackle(time + Math.random() * tickSeconds, p.crackle);
-    if (s > 0.5 && Math.random() < (s - 0.5) * 0.02) this.chime(time + Math.random() * tickSeconds);
+    if (s > 0.5 && Math.random() < (s - 0.5) * 0.02 && this.parts.chime) this.chime(time + Math.random() * tickSeconds);
 
     this.last = {
       time, leader: this.leader, mode: this.key.mode, key: this.key, keyName: keyName(this.key), chord: this.chord.name,
@@ -1147,6 +1153,7 @@ export class FlowSource implements AudioSource {
       const at = time + slip();
       const row = VIEW_LANES.indexOf(lane);
       if (row >= 0) this.barHits[row][stepIndex] = Math.max(this.barHits[row][stepIndex], v);
+      if (!laneAllowed(this.parts, lane)) continue; // ozo fork: a part switched off plays nothing
       if (lane === 'stab') { if (p.stab > 0.01) this.stab(at, p, v); continue; }
       // ozo fork: the sample layer first, the synth voice as the fallback. A layer that throws is the synth's turn too.
       let played = false;
@@ -1195,7 +1202,8 @@ export class FlowSource implements AudioSource {
           note = this.chordNote(root + 24 + octave, [0, 2, 4, 7][Math.floor(r2 * 4)]);
         }
         const at = time + slip();
-        if (mv?.lead && mv.owns('lead', at)) mv.lead({ time: at, note, vel: vel(r2 > 0.7 ? 1.15 : 1), duration: Math.max(stepSeconds, (0.5 + (1 - p.brightness) * 0.7) * (1 + 3 * s) * 0.5), level: p.pluck });
+        if (!this.parts.pluck) { /* ozo fork: plucks off */ }
+        else if (mv?.lead && mv.owns('lead', at)) mv.lead({ time: at, note, vel: vel(r2 > 0.7 ? 1.15 : 1), duration: Math.max(stepSeconds, (0.5 + (1 - p.brightness) * 0.7) * (1 + 3 * s) * 0.5), level: p.pluck });
         else this.pluck(at, midiToHz(note), p.pluck * 0.07, p.brightness, p.fm, s);
       }
     }
