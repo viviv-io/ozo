@@ -20,6 +20,7 @@
   { "id": "eq", "title": "beleb: 16-band dynamic EQ (bell, shelves, cuts, notch, band pass, tilt; per-band dynamics with an external key; mid/side and L/R; zero latency, analog match and linear phase), also a bus insert and a kerek effect", "runsOn": "script", "route": "/eq" },
   { "id": "create", "title": "Create", "runsOn": "script", "route": "/create" },
   { "id": "generate", "title": "Generate", "runsOn": "script", "route": "/generate" },
+  { "id": "nature", "title": "nature bed (name pending): outdoor beds of water, birds, insects, fire, wind and thunder, all synthesised, on an XY pad with scenes, a seed and event pads", "runsOn": "script", "route": "/nature" },
   { "id": "instruments", "title": "Instruments: the gallery and player for every synth engine (layers, MIDI, presets)", "runsOn": "script", "route": "/instruments" },
   { "id": "capture", "title": "Capture: a look-back buffer on every engine page (audio off by default, MIDI kept in memory), Capture saves WAV, MIDI and a sidecar as a download", "runsOn": "script" },
   { "id": "lopol", "title": "lopol, the loop station pop: 4 to 8 loop tracks (record, overdub, undo, half, double, reverse, level, send), first-loop or transport sync, retro loop, tapes with characters, trim, MIDI learn; saves loops as captures", "runsOn": "script" },

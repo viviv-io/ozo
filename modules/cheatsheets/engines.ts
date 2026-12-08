@@ -19,6 +19,7 @@ export const ENGINE_PARAMS: Readonly<Record<string, () => Promise<readonly Param
   sub37: async () => (await import('../synths/sub37/params')).PARAMS,
   granular: async () => (await import('../synths/granular/params')).PARAMS,
   catcher: async () => (await import('../synths/catcher/params')).PARAMS,
+  nature: async () => (await import('../synths/nature/params')).PARAMS,
 };
 
 /** Any registry engine's params: its static list when listed above, else the engine's own (constructing an engine

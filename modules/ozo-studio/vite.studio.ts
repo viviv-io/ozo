@@ -26,7 +26,7 @@ export const LEFT_OUT = [
   'src/pages/Meld', 'src/pages/Runs', 'src/pages/Agent', 'src/pages/Soon', 'src/pages/Songs', 'src/pages/Mixer',
   'src/pages/Projects', 'src/pages/Tidy', 'src/pages/Docs', 'src/pages/Setup', 'src/preferences/Preferences', 'src/pages/Progress', 'src/pages/broadcast/Broadcast',
   'modules/create/CreatePage', 'modules/generate/GeneratePage', 'modules/daw/DawPage', 'modules/market/MarketPage',
-  'modules/retro/RetroPage',
+  'modules/retro/RetroPage', 'modules/nature/NaturePage',
 ].map((p) => resolve(OZO, p));
 /** Pieces that only talk to the owner's machine, swapped for stubs.tsx: the Live link chip and lupul's Pool browser. */
 export const STUBBED = ['modules/livelink/Chip', 'modules/synths/sampler/SamplerPanel'].map((p) => resolve(OZO, p));

@@ -105,6 +105,11 @@ export const ENGINES: Engine[] = [
     parts: [p('M8 26 l3 -5 l2 8 l3 -10 l3 9 l2 -6 l3 7 l3 -9 l2 6 l3 -4 l3 6 l2 -3'), c(12, 14, 1.2, { fill: true, detail: true }), c(19, 11, 1, { fill: true, detail: true, dim: 0.7 }), c(27, 15, 1.2, { fill: true, detail: true }), c(35, 12, 1, { fill: true, detail: true, dim: 0.7 }), c(15, 37, 1, { fill: true, detail: true, dim: 0.7 }), c(24, 36, 1.2, { fill: true, detail: true }), c(33, 38, 1, { fill: true, detail: true, dim: 0.7 })],
   },
   {
+    name: 'nature', code: 'nature', status: 'name pending', what: 'Nature beds: water, birds, insects, fire, wind and thunder, synthesised and never looping. Name being picked (murum, kirik, lulul).',
+    draws: 'A bird over water, the sun or moon above.',
+    parts: [p('M8 32 q4 -5 8 0 t8 0 t8 0 t8 0'), p('M11 20 Q16 13 21 19 Q26 13 31 20'), c(37, 12, 2.6, { fill: true, detail: true }), p('M8 39 q4 -4 8 0 t8 0 t8 0 t8 0', { dim: 0.5, detail: true })],
+  },
+  {
     name: 'wawaw', code: 'three-osc', status: 'in ozo', what: 'Subtractive synth: three oscillators into a resonant filter.',
     draws: 'A resonant filter curve, three oscillators below.',
     parts: [p('M8 22 H23 C28 22 29 12 32 12 C35 12 35 30 41 36'), c(12, 34, 2.2, { fill: true }), c(19, 34, 2.2, { fill: true }), c(26, 34, 2.2, { fill: true })],

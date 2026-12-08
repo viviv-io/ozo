@@ -255,13 +255,14 @@ function SamplerPanel({ engine, rev, onParams }: { engine: Playable; rev: number
 }
 
 /** robor's, sasas's and dusud's own bars (talker, mic, freeze; the bed's start), loaded with their engines' modules. */
-function BarPanel({ kind, engine, rev }: { kind: 'vocoder' | 'texture' | 'granular' | 'catcher'; engine: Playable; rev: number }) {
+function BarPanel({ kind, engine, rev }: { kind: 'vocoder' | 'texture' | 'granular' | 'catcher' | 'nature'; engine: Playable; rev: number }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [Bar, setBar] = useState<((p: any) => React.ReactElement | null) | null>(null);
   useEffect(() => {
     if (kind === 'vocoder') void import('../synths/vocoder/VocoderBar').then((m) => setBar(() => m.VocoderBar));
     else if (kind === 'granular') void import('../synths/granular/GranularPanel').then((m) => setBar(() => m.GranularPanel));
     else if (kind === 'catcher') void import('../synths/catcher/CatcherPanel').then((m) => setBar(() => m.CatcherPanel));
+    else if (kind === 'nature') void import('../synths/nature/NatureBar').then((m) => setBar(() => m.NatureBar));
     else void import('../synths/texture/TextureBar').then((m) => setBar(() => m.TextureBar));
   }, [kind]);
   const values = useMemo(() => readValues(engine), [engine, rev]);
@@ -459,7 +460,7 @@ function Player({ id, prefs, setPrefs }: { id: string; prefs: InstrumentPrefs; s
       {engine && def.panel === 'vox' && <VoxPanel engine={engine} rev={rev} />}
       {engine && def.panel === 'chip' && <ChipPanel engine={engine} volume={prefs.volume} />}
       {engine && def.panel === 'additive' && <AdditivePanel engine={engine} rev={rev} />}
-      {engine && (def.panel === 'vocoder' || def.panel === 'texture' || def.panel === 'granular' || def.panel === 'catcher') && <BarPanel kind={def.panel} engine={engine} rev={rev} />}
+      {engine && (def.panel === 'vocoder' || def.panel === 'texture' || def.panel === 'granular' || def.panel === 'catcher' || def.panel === 'nature') && <BarPanel kind={def.panel} engine={engine} rev={rev} />}
       {engine && def.panel === 'sampler' && <SamplerPanel engine={engine} rev={rev} onParams={() => setRev((r) => r + 1)} />}
       {layer && layerDef?.panel === 'vox' && <VoxPanel engine={layer} rev={layerRev} />}
       {engine && <SpacePanel engine={engine} id={id} name={def.name} bpm={def.phrase.bpm} />}

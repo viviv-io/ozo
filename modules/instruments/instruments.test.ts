@@ -53,8 +53,8 @@ function clock(): Timers & { advance(ms: number): void } {
 
 describe('registry', () => {
   it('lists every engine with unique ids, public names and phrases', () => {
-    expect(INSTRUMENTS.map((i) => i.id)).toEqual(['three-osc', 'wavetable', 'vox', 'pipip', 'fm', 'additive', 'drums', 'physical', 'sampler', 'vocoder', 'texture', 'sub37', 'granular', 'catcher', 'macro-osc', 'resonator']);
-    expect(INSTRUMENTS.map((i) => i.name)).toEqual(['wawaw', 'tabat', 'vovov', 'pipip', 'ziriz', 'humuh', 'tumut', 'gonog', 'lupul', 'robor', 'sasas', 'wubuw', 'dusud', 'nemen', 'polop', 'rinir']);
+    expect(INSTRUMENTS.map((i) => i.id)).toEqual(['three-osc', 'wavetable', 'vox', 'pipip', 'fm', 'additive', 'drums', 'physical', 'sampler', 'vocoder', 'texture', 'sub37', 'granular', 'catcher', 'macro-osc', 'resonator', 'nature']);
+    expect(INSTRUMENTS.map((i) => i.name)).toEqual(['wawaw', 'tabat', 'vovov', 'pipip', 'ziriz', 'humuh', 'tumut', 'gonog', 'lupul', 'robor', 'sasas', 'wubuw', 'dusud', 'nemen', 'polop', 'rinir', 'nature']);
     expect(registryProblems(INSTRUMENTS, {})).toEqual([]);
   });
 
@@ -68,12 +68,15 @@ describe('registry', () => {
     const { PRESETS: GRANULAR } = await import('../synths/granular/params');
     // nemen hosts lupul and dusud and loads its ring worklet through Vite too.
     const { PRESETS: CATCHER } = await import('../synths/catcher/params');
+    // the nature bed's worklet too.
+    const { PRESETS: NATURE } = await import('../synths/nature/params');
     for (const d of INSTRUMENTS) {
       engines[d.id] = d.id === 'vox' ? fake('vox', STYLES.map((s) => s.id))
         : d.id === 'texture' ? fake('texture', TEXTURE.map((p) => p.name))
         : d.id === 'vocoder' ? fake('vocoder', VOCODER.map((p) => p.name))
         : d.id === 'granular' ? fake('granular', GRANULAR.map((p) => p.name))
-        : d.id === 'catcher' ? fake('catcher', CATCHER.map((p) => p.name)) : await d.load();
+        : d.id === 'catcher' ? fake('catcher', CATCHER.map((p) => p.name))
+        : d.id === 'nature' ? fake('nature', NATURE.map((p) => p.name)) : await d.load();
     }
     expect(registryProblems(INSTRUMENTS, engines)).toEqual([]);
     for (const d of INSTRUMENTS) { const e = engines[d.id]!; for (const p of d.featured) expect(() => e.loadPreset(p)).not.toThrow(); }

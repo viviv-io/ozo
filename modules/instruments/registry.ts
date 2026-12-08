@@ -29,7 +29,7 @@ export interface InstrumentDef {
   /** The octave the computer keys start on (A plays C of it) when the player opens; the piano starts an octave lower. */
   octave: number;
   /** An engine-specific panel in the player. */
-  panel?: 'vox' | 'chip' | 'additive' | 'sampler' | 'vocoder' | 'texture' | 'granular' | 'catcher';
+  panel?: 'vox' | 'chip' | 'additive' | 'sampler' | 'vocoder' | 'texture' | 'granular' | 'catcher' | 'nature';
   /** Params the generic controls leave out (an engine panel draws them instead). */
   hide?: (id: string) => boolean;
   load: () => Promise<Playable>;
@@ -223,6 +223,18 @@ const ALL_INSTRUMENTS: readonly InstrumentDef[] = [
     phrase: { bpm: 96, notes: [n(0, 0.5, 57), n(0.5, 0.5, 64), n(1, 0.5, 69), n(1.5, 0.5, 71), n(2, 0.5, 72), n(2.5, 0.5, 71), n(3, 1, 64, 0.9)] },
     octave: 4,
     load: async () => { const { ResonatorSynth } = await import('../synths/resonator/engine'); return new ResonatorSynth(); },
+  },
+  {
+    id: 'nature',
+    name: 'nature',
+    subtitle: 'Nature beds (name pending)',
+    kind: 'Generative outdoor scenes: bubble resonators, FM bird calls, cricket pulse trains, formant frogs, fire, wind and thunder, all synthesised.',
+    about: 'A bed that never loops: water, birds, insects, fire, wind and thunder from seeded schedulers, on an XY pad (time of day, closeness) with weather and warmth. Keys fire events (a wren, a log pop, thunder); the bed runs from its Start bed button, and its own page (#/nature) has the scenes and layers.',
+    featured: ['Campfire', 'Creek at dawn', 'Summer night', 'Rainy forest'],
+    phrase: { bpm: 60, notes: [n(0, 0.5, 60, 0.9), n(1, 0.5, 62, 0.7), n(2, 0.5, 76, 0.9), n(3, 1, 64, 0.6)] },
+    octave: 4,
+    panel: 'nature',
+    load: async () => { const { NatureEngine } = await import('../synths/nature/engine'); return new NatureEngine(); },
   },
 ];
 
