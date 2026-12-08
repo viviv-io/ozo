@@ -18,6 +18,7 @@
 @media (max-width: 520px) { .bl-row { grid-template-columns: 8em minmax(60px, 1fr) 4.5em; } }
 .bl-family { display: contents; }
 /* The genre filter over the grid (8 Dec 2026). */
-.bl-filter { display: flex; align-items: center; gap: 8px; }
-.bl-filter > :first-child { flex: 1 1 200px; }
+.bl-panel .ck-filter, .ck-bare .ck-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 6px; min-width: 0; }
+.bl-panel .ck-filter > :first-child, .ck-bare .ck-filter > :first-child { flex: 1 1 200px; min-width: 0; }
+.bl-panel .ck-filter-empty, .ck-bare .ck-filter-empty { flex: 1 1 100%; margin: 0; }
 .bl-family > :first-child { grid-column: 1 / -1; margin-top: 6px; }

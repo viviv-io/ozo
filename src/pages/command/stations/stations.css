@@ -4,3 +4,6 @@
 .sg-card .dim { color: var(--ink-dim); margin: var(--space-1, 4px) 0 0; }
 .sg-head { display: flex; gap: var(--space-4, 16px); justify-content: space-between; align-items: flex-start; flex-wrap: wrap; }
 .sg-auto { display: flex; flex-direction: column; gap: var(--space-2, 8px); min-width: 260px; max-width: 420px; }
+.sg-card .ck-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; min-width: 0; }
+.sg-card .ck-filter > :first-child { flex: 1 1 160px; min-width: 0; }
+.sg-card .ck-filter-empty { flex: 1 1 100%; margin: 0; }

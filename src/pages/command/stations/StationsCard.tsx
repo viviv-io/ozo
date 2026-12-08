@@ -3,7 +3,7 @@
 // the stream's autopilot at once (modules/broadcast/autopilot.ts), which moves to a neighbouring station every few
 // sections. Picking a station is a touch: you steer again. Built from ozo fm's own station list and glyphs and
 // maia-ui's StationGrid and StationTile.
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Collapsible, GlassCard, StationGrid, StationTile, Toggle } from 'maia-ui';
 import { post, toast } from '../../../api';
 import type { AutopilotSettings, Steering, Tuned } from '../../../../modules/broadcast/autopilot';
@@ -15,6 +15,8 @@ import { StationMoves } from './StationMoves';
 import './stations.css';
 import { CockpitSection } from '../streams/Section';
 import { stationsSummary } from '../streams/cockpit';
+import { filterByQuery } from '../streams/filterQuery';
+import { PickerFilter } from '../streams/PickerFilter';
 
 interface View { settings: AutopilotSettings; steering: Steering; tuned: Tuned | null; now: number }
 const hm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -22,6 +24,7 @@ const hm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', 
 /** `section`: drawn as the Streams cockpit's folded Stations section (its summary in the fold's line). */
 export default function StationsCard({ onAir, section = false }: { onAir: boolean; section?: boolean }) {
   const [v, setV] = useState<View | null>(null);
+  const [q, setQ] = useState('');
   const now = useClock();
   const style = savedGlyphStyle();
   const load = useCallback(async () => { try { const r = await fetch('/api/broadcast/autopilot'); if (r.ok) setV(await r.json()); } catch { /* the station is starting */ } }, []);
@@ -32,6 +35,7 @@ export default function StationsCard({ onAir, section = false }: { onAir: boolea
   const setAuto = (on: boolean) => void (on ? send('/api/broadcast/autopilot/engage', {}) : send('/api/broadcast/autopilot/touch', { from: 'auto blend off' }));
   const tuned = v?.tuned?.id ?? null;
   const tunedTitle = tuned ? STATIONS.find((s) => s.id === tuned)?.title ?? tuned : null;
+  const found = useMemo(() => filterByQuery(STATIONS, q, (s) => `${s.title} ${s.id} ${s.line} ${s.kind}`), [q]);
   return (
     <Shell section={section} meta={stationsSummary(STATIONS.length, tunedTitle, Boolean(auto))}>
       <div className="sg-head">
@@ -46,8 +50,10 @@ export default function StationsCard({ onAir, section = false }: { onAir: boolea
       {v && <Collapsible title="Auto blend moves" meta={movesLine(readMoves(v.settings), STATIONS.filter((s) => s.kind === 'synced').length)} storageKey="ozo.streams.cockpit.moves" defaultOpen={section}>
         <StationMoves settings={v.settings} onView={(x) => { if (x && typeof x === 'object' && 'settings' in x) setV(x as View); }} />
       </Collapsible>}
+      <PickerFilter label="Find a station" placeholder={`Find a station (${STATIONS.length})`} value={q} onChange={setQ} shown={found.length} total={STATIONS.length} noun="station" />
       <StationGrid label="ozo fm stations">
-        {STATIONS.map((s, i) => {
+        {found.map((s) => {
+          const i = STATIONS.indexOf(s);
           const t = tileView(s, now, tuned, onAir), tones = stationGlyph(s.id, style, i);
           return (
             <StationTile key={s.id} title={s.title} line={s.line} state={t.state} stateLabel={t.stateLabel} now={t.now} current={t.current}

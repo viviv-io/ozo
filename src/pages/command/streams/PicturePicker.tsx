@@ -9,13 +9,15 @@
 //   Themes and lockups are drawn by the stream's own overlay renderer (src/pages/broadcast/overlay.ts) onto small
 //   canvases, once. Moods and folof presets are chips with their one-line description.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Badge, Chip, ChipRow, Collapsible, PillButton, PrimaryButton, SearchField, Select, ThumbCard, type Option } from 'maia-ui';
+import { Badge, Chip, ChipRow, Collapsible, PillButton, PrimaryButton, Select, ThumbCard, type Option } from 'maia-ui';
 import { FeatureBus, Thumbs } from 'holo-arsenal';
 import { LOCKS, OVERLAY_DEFAULTS, THEMES, type LockId, type ThemeId } from '../../../../modules/broadcast/layout';
 import { MOODS } from '../../../../modules/moods/model';
 import { PRESETS as FOLOF_PRESETS } from '../../../../modules/folof/presets';
 import { drawOverlay, H, NO_OWNER, W, type OverlayState } from '../../broadcast/overlay';
 import { pendingPicks, previewLine, type PictureDraft, type PictureKey } from './cockpit';
+import { filterByQuery } from './filterQuery';
+import { PickerFilter } from './PickerFilter';
 
 const AUTO = '';
 const loseContext = (gl: WebGL2RenderingContext | null | undefined) => { try { gl?.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* already gone */ } };
@@ -94,7 +96,9 @@ export function PicturePicker({ id, s, running, looks, genres, apply }: { id: st
   const [draft, setDraft] = useState<PictureDraft>({});
   const [hover, setHover] = useState<PictureDraft>({});
   const [lookOpen, setLookOpen] = useState(false);
-  const [q, setQ] = useState('');
+  const [lookQ, setLookQ] = useState('');
+  const [moodQ, setMoodQ] = useState('');
+  const [folofQ, setFolofQ] = useState('');
   const current: Record<PictureKey, string> = { theme: s.theme, lockup: s.lockup, look: s.look ?? AUTO, genre: s.genre ?? AUTO, mood: s.mood ?? AUTO, folof: s.folof ?? AUTO };
   const pending = pendingPicks(draft, current);
   const shown = { ...current, ...draft, ...hover };
@@ -116,11 +120,12 @@ export function PicturePicker({ id, s, running, looks, genres, apply }: { id: st
   const line = previewLine(pending, nameOf);
   const doApply = async () => { if (!Object.keys(pending).length) return; if (await apply(pending)) { setDraft({}); setHover({}); } };
   const cancel = () => { setDraft({}); setHover({}); };
-  const lookList = useMemo(() => {
-    const w = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return looks.filter((o) => o.value && w.every((x) => `${o.label} ${o.value}`.toLowerCase().includes(x)));
-  }, [looks, q]);
-  const moods = Object.values(MOODS), folofs = FOLOF_PRESETS.filter((p) => !p.experimental);
+  const lookChoices = useMemo(() => looks.filter((o) => o.value), [looks]);
+  const lookList = useMemo(() => filterByQuery(lookChoices, lookQ, (o) => `${o.label} ${o.value}`), [lookChoices, lookQ]);
+  const moods = Object.values(MOODS);
+  const moodList = useMemo(() => filterByQuery(Object.values(MOODS), moodQ, (m) => `${m.name} ${m.id} ${m.line}`), [moodQ]);
+  const folofs = useMemo(() => FOLOF_PRESETS.filter((p) => !p.experimental), []);
+  const folofList = useMemo(() => filterByQuery(folofs, folofQ, (p) => `${p.name} ${p.id} ${p.line} ${p.from}`), [folofs, folofQ]);
   const hoverLine = hover.mood !== undefined ? (hover.mood ? MOODS[hover.mood]?.line : "Each genre's own mood.") : hover.folof !== undefined ? (hover.folof ? FOLOF_PRESETS.find((p) => p.id === hover.folof)?.line : 'Holo alone, no folof meld.') : null;
   return (
     <div className="pp" onKeyDown={(e) => {
@@ -164,7 +169,7 @@ export function PicturePicker({ id, s, running, looks, genres, apply }: { id: st
       </Collapsible>
       <Collapsible title="Look" meta={nameOf('look', shown.look)} open={lookOpen} onOpenChange={setLookOpen}>
         <div className="pp-look-tools">
-          <SearchField label="Find a look" placeholder={`Find a look (${looks.length - 1})`} value={q} onChange={setQ} />
+          <PickerFilter label="Find a look" placeholder={`Find a look (${lookChoices.length})`} value={lookQ} onChange={setLookQ} shown={lookList.length} total={lookChoices.length} noun="look" />
           <Hover on={peek('look', AUTO)} off={unpeek}><Chip label="Rotation" active={(draft.look ?? current.look) === AUTO} onClick={() => pick('look', AUTO)} /></Hover>
         </div>
         <div className="pp-grid">
@@ -174,7 +179,6 @@ export function PicturePicker({ id, s, running, looks, genres, apply }: { id: st
                 title={o.label} selected={(draft.look ?? current.look) === o.value} badge={current.look === o.value ? <Badge tone="live">on air</Badge> : undefined} onClick={() => pick('look', o.value)} />
             </Hover>
           ))}
-          {lookList.length === 0 && <p className="dim">No look matches “{q.trim()}”.</p>}
         </div>
       </Collapsible>
       <div className="pp-row">
@@ -182,17 +186,19 @@ export function PicturePicker({ id, s, running, looks, genres, apply }: { id: st
       </div>
       <fieldset className="pp-chips">
         <legend>Mood</legend>
+        <PickerFilter label="Find a mood" placeholder={`Find a mood (${moods.length})`} value={moodQ} onChange={setMoodQ} shown={moodList.length} total={moods.length} noun="mood" />
         <ChipRow>
           <Hover on={peek('mood', AUTO)} off={unpeek}><Chip label="Genre's own" active={(draft.mood ?? current.mood) === AUTO} onClick={() => pick('mood', AUTO)} /></Hover>
-          {moods.map((m) => <Hover key={m.id} on={peek('mood', m.id)} off={unpeek}><Chip label={m.name} active={(draft.mood ?? current.mood) === m.id} onClick={() => pick('mood', m.id)} /></Hover>)}
+          {moodList.map((m) => <Hover key={m.id} on={peek('mood', m.id)} off={unpeek}><Chip label={m.name} active={(draft.mood ?? current.mood) === m.id} onClick={() => pick('mood', m.id)} /></Hover>)}
         </ChipRow>
         <p className="dim pp-desc">{hover.mood !== undefined && hoverLine ? hoverLine : (MOODS[draft.mood ?? current.mood]?.line ?? "Each genre's own mood.")}</p>
       </fieldset>
       <fieldset className="pp-chips">
         <legend>folof</legend>
+        <PickerFilter label="Find a folof look" placeholder={`Find a folof look (${folofs.length})`} value={folofQ} onChange={setFolofQ} shown={folofList.length} total={folofs.length} noun="folof look" />
         <ChipRow>
           <Hover on={peek('folof', AUTO)} off={unpeek}><Chip label="Holo (no folof)" active={(draft.folof ?? current.folof) === AUTO} onClick={() => pick('folof', AUTO)} /></Hover>
-          {folofs.map((p) => <Hover key={p.id} on={peek('folof', p.id)} off={unpeek}><Chip label={p.name} active={(draft.folof ?? current.folof) === p.id} onClick={() => pick('folof', p.id)} /></Hover>)}
+          {folofList.map((p) => <Hover key={p.id} on={peek('folof', p.id)} off={unpeek}><Chip label={p.name} active={(draft.folof ?? current.folof) === p.id} onClick={() => pick('folof', p.id)} /></Hover>)}
         </ChipRow>
         <p className="dim pp-desc">{hover.folof !== undefined && hoverLine ? hoverLine : (FOLOF_PRESETS.find((p) => p.id === (draft.folof ?? current.folof))?.line ?? 'Holo alone, no folof meld.')}</p>
       </fieldset>

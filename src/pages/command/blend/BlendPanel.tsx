@@ -2,7 +2,7 @@
 // weights, how long a genre may hold, how restless and how smooth the drift is, and how much chat may lean it.
 // Every change applies to the running pages within a second (they read /api/broadcast/blend): no restart.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Badge, Checkbox, Collapsible, GlassCard, Meter, PillButton, SearchField, Segmented, Slider, Toggle } from 'maia-ui';
+import { Badge, Checkbox, Collapsible, GlassCard, Meter, PillButton, Segmented, Slider, Toggle } from 'maia-ui';
 import { get, post, toast } from '../../../api';
 import { GENRES_ON_AIR } from '../../../../modules/broadcast/chat/owner';
 import { activeWeights, barsText, genreName, morphScale, type BlendEngine, type BlendSettings, type BlendView } from '../../../../modules/broadcast/blend';
@@ -10,6 +10,7 @@ import { FM_FAMILIES, fmGenre } from '../../../../modules/broadcast/fmGenres';
 import './blend.css';
 import { CockpitSection } from '../streams/Section';
 import { blendSummary, filterGenres, genreCount } from '../streams/cockpit';
+import { PickerFilter } from '../streams/PickerFilter';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const GENRES = GENRES_ON_AIR;
@@ -82,13 +83,9 @@ export default function BlendPanel({ section = false }: { section?: boolean }) {
   </>;
   const genres = <>
     <Segmented label="Genres from" showLabel value={s.engine} options={ENGINES} onChange={(e) => change({ engine: e })} />
-    <div className="bl-filter">
-      <SearchField label="Find a genre" placeholder={`Find a genre (${total})`} value={q} onChange={setQ} />
-      {q.trim() && <span className="dim">{shown} of {total}</span>}
-    </div>
+    <PickerFilter label="Find a genre" placeholder={`Find a genre (${total})`} value={q} onChange={setQ} shown={shown} total={total} noun="genre" />
     <fieldset className="bl-genres" aria-label="Genres in the blend">
       <legend>Genres <span className="dim">{s.engine === 'fm' ? 'ozo fm’s genre map, by family · ' : ''}weight · share now{s.chatPull > 0 ? ' (with chat)' : ''}</span></legend>
-      {found.length === 0 && <p className="dim">No genre matches “{q.trim()}”.</p>}
       {s.engine === 'fm'
         ? found.map((f) => {
             const all = FM_FAMILIES.find((x) => x.name === f.name)?.ids ?? f.ids;
