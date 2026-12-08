@@ -71,3 +71,53 @@ export function blendModeFor(blend: string): GlobalCompositeOperation {
     default: return 'source-over';
   }
 }
+
+/** Remap a source frame (e.g. Thumbs WebGL canvas) onto a 2D destination with mirror/kaleido/tile. */
+export function drawEffected(
+  dest: CanvasRenderingContext2D,
+  src: CanvasImageSource,
+  destSize: { w: number; h: number },
+  effect: EffectSpec,
+  scratch?: HTMLCanvasElement | null,
+): void {
+  const w = destSize.w, h = destSize.h;
+  if (effect.kind === 'none') {
+    dest.clearRect(0, 0, w, h);
+    dest.drawImage(src as CanvasImageSource, 0, 0, w, h);
+    return;
+  }
+  const step = Math.max(2, Math.floor(Math.min(w, h) / 160));
+  const tw = Math.ceil(w / step), th = Math.ceil(h / step);
+  const off = scratch && scratch.width === tw && scratch.height === th
+    ? scratch
+    : (() => {
+        const c = scratch ?? document.createElement('canvas');
+        c.width = tw; c.height = th;
+        return c;
+      })();
+  const octx = off.getContext('2d');
+  if (!octx) {
+    dest.clearRect(0, 0, w, h);
+    dest.drawImage(src as CanvasImageSource, 0, 0, w, h);
+    return;
+  }
+  octx.drawImage(src as CanvasImageSource, 0, 0, tw, th);
+  const pixels = octx.getImageData(0, 0, tw, th);
+  const out = octx.createImageData(tw, th);
+  for (let y = 0; y < th; y++) {
+    for (let x = 0; x < tw; x++) {
+      const uv = mapUv({ x: (x + 0.5) / tw, y: (y + 0.5) / th }, effect);
+      const sx = Math.min(tw - 1, Math.max(0, Math.floor(uv.x * tw)));
+      const sy = Math.min(th - 1, Math.max(0, Math.floor(uv.y * th)));
+      const si = (sy * tw + sx) * 4, di = (y * tw + x) * 4;
+      out.data[di] = pixels.data[si]!;
+      out.data[di + 1] = pixels.data[si + 1]!;
+      out.data[di + 2] = pixels.data[si + 2]!;
+      out.data[di + 3] = pixels.data[si + 3]!;
+    }
+  }
+  octx.putImageData(out, 0, 0);
+  dest.imageSmoothingEnabled = true;
+  dest.clearRect(0, 0, w, h);
+  dest.drawImage(off, 0, 0, w, h);
+}

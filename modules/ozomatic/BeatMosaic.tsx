@@ -1,30 +1,64 @@
 // 2×2 live look grid: beat flips cells; strong hits / bars take one over fullscreen with a 3D flip.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FeatureBus, Thumbs, list as arsenalList } from 'holo-arsenal';
-import { PillButton, Select, useComfort } from 'maia-ui';
+import { PillButton, Select, Slider, useComfort } from 'maia-ui';
 import { holoSignalNow } from '../../src/ui/holoSignal';
 import { loseContext, OzoFeed } from '../../src/ui/arsenal';
-import { EFFECT_KINDS, type EffectKind } from './effects';
-import { emptyMosaic, mosaicCells, setCellEffect, setCellLook, stepMosaic, type MosaicState } from './mosaic';
+import { drawEffected } from './compose';
+import { EFFECT_KINDS, EFFECT_LINES, MIRROR_AXES, type EffectKind } from './effects';
+import { emptyMosaic, mosaicCells, setCellEffect, setCellLook, stepMosaic, type MosaicCell, type MosaicState } from './mosaic';
 import { pickLooks } from './inventory';
 
 const EFFECT_OPTS = EFFECT_KINDS.map((e) => ({ value: e, label: e }));
+const W = 480, H = 270;
 
-function CellCanvas({ thumbs, id, focus, label }: { thumbs: Thumbs | null; id: string; focus: boolean; label: string }) {
-  const ref = useRef<HTMLCanvasElement>(null);
+function CellCanvas({
+  thumbs, cell, focus, onSrc,
+}: {
+  thumbs: Thumbs | null;
+  cell: MosaicCell;
+  focus: boolean;
+  onSrc: (id: string, cv: HTMLCanvasElement | null) => void;
+}) {
+  const srcRef = useRef<HTMLCanvasElement>(null);
+  const fxRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const cv = ref.current;
-    if (!thumbs || !cv || !id) return;
-    thumbs.add(cv, id);
-    return () => thumbs.remove(cv);
-  }, [thumbs, id]);
+    const cv = srcRef.current;
+    if (!thumbs || !cv || !cell.lookId) return;
+    thumbs.add(cv, cell.lookId);
+    onSrc(cell.id, cv);
+    return () => {
+      thumbs.remove(cv);
+      onSrc(cell.id, null);
+    };
+  }, [thumbs, cell.lookId, cell.id, onSrc]);
   useEffect(() => {
-    if (thumbs && ref.current && focus) {
-      thumbs.focus(ref.current);
+    if (thumbs && srcRef.current && focus) {
+      thumbs.focus(srcRef.current);
       return () => thumbs.focus(null);
     }
   }, [thumbs, focus]);
-  return <canvas ref={ref} className="ozo-mosaic-cv" width={480} height={270} aria-label={label} role="img" />;
+  // Keep fx canvas sized; visibility toggled by CSS via data-effect
+  useEffect(() => {
+    const fx = fxRef.current;
+    if (!fx) return;
+    if (fx.width !== W) fx.width = W;
+    if (fx.height !== H) fx.height = H;
+  }, []);
+  return (
+    <span className="ozo-mosaic-cv-wrap" data-effect={cell.effect.kind}>
+      <canvas ref={srcRef} className="ozo-mosaic-cv ozo-mosaic-cv-src" width={W} height={H} aria-hidden />
+      <canvas
+        ref={fxRef}
+        className="ozo-mosaic-cv ozo-mosaic-cv-fx"
+        width={W}
+        height={H}
+        data-cell={cell.id}
+        aria-label={cell.label}
+        role="img"
+      />
+    </span>
+  );
 }
 
 function applyDom(root: HTMLElement | null, s: MosaicState) {
@@ -51,6 +85,24 @@ function applyDom(root: HTMLElement | null, s: MosaicState) {
   }
 }
 
+function paintEffects(
+  root: HTMLElement | null,
+  cells: MosaicCell[],
+  srcById: Map<string, HTMLCanvasElement>,
+  scratch: HTMLCanvasElement,
+) {
+  if (!root) return;
+  for (const c of cells) {
+    if (c.effect.kind === 'none') continue;
+    const src = srcById.get(c.id);
+    const fx = root.querySelector<HTMLCanvasElement>(`canvas.ozo-mosaic-cv-fx[data-cell="${c.id}"]`);
+    if (!src || !fx) continue;
+    const ctx = fx.getContext('2d');
+    if (!ctx) continue;
+    drawEffected(ctx, src, { w: fx.width || W, h: fx.height || H }, c.effect, scratch);
+  }
+}
+
 export function BeatMosaic({ looks }: { looks: { id: string; name: string }[] }) {
   const { state: comfort } = useComfort();
   const reduceMotion = comfort.reduceMotion;
@@ -63,6 +115,12 @@ export function BeatMosaic({ looks }: { looks: { id: string; name: string }[] })
   const [thumbs, setThumbs] = useState<Thumbs | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef<MosaicState>(emptyMosaic(cells));
+  const srcById = useRef(new Map<string, HTMLCanvasElement>());
+  const scratchRef = useRef<HTMLCanvasElement | null>(null);
+  const onSrc = useMemo(() => (id: string, cv: HTMLCanvasElement | null) => {
+    if (cv) srcById.current.set(id, cv);
+    else srcById.current.delete(id);
+  }, []);
 
   useEffect(() => {
     const next = mosaicCells(pool);
@@ -73,11 +131,12 @@ export function BeatMosaic({ looks }: { looks: { id: string; name: string }[] })
 
   useEffect(() => {
     let th: Thumbs;
-    try { th = new Thumbs(480, 270); } catch { return; }
+    try { th = new Thumbs(W, H); } catch { return; }
     th.perFrame = 4;
     setThumbs(th);
     const fb = new FeatureBus();
     const feed = new OzoFeed(fb);
+    if (!scratchRef.current) scratchRef.current = document.createElement('canvas');
     let raf = 0, last = performance.now();
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
@@ -89,6 +148,7 @@ export function BeatMosaic({ looks }: { looks: { id: string; name: string }[] })
       fb.setReduce(reduceMotion);
       fb.update(now);
       th.frame(fb.features, true);
+      paintEffects(rootRef.current, stateRef.current.cells, srcById.current, scratchRef.current!);
       if (!armed) return;
       const prev = stateRef.current;
       const next = stepMosaic(prev, { onset: sig.onset, level: sig.level, dt, reduceMotion });
@@ -135,7 +195,12 @@ export function BeatMosaic({ looks }: { looks: { id: string; name: string }[] })
               data-effect={c.effect.kind}
               onClick={() => setSel(c.id)}
             >
-              <CellCanvas thumbs={thumbs} id={c.lookId} focus={focus === i || (mode === 'hero' && stateRef.current.hero === i)} label={c.label} />
+              <CellCanvas
+                thumbs={thumbs}
+                cell={c}
+                focus={focus === i || (mode === 'hero' && stateRef.current.hero === i)}
+                onSrc={onSrc}
+              />
               <span className="ozo-mosaic-tag">{c.label}<small>{c.effect.kind}</small></span>
             </button>
           ))}
@@ -164,7 +229,25 @@ export function BeatMosaic({ looks }: { looks: { id: string; name: string }[] })
               setCells((cs) => setCellEffect({ ...stateRef.current, cells: cs }, selected.id, kind as EffectKind).cells);
             }}
           />
-          <p className="ozo-matic-note">Start Infinite song (or a demo). Auto flips cells on the beat and pulls one full-screen on a slam.</p>
+          {(selected.effect.kind === 'kaleido' || selected.effect.kind === 'tile') && (
+            <Slider
+              label={selected.effect.kind === 'tile' ? 'Repeats' : 'Wedges'}
+              value={selected.effect.amount}
+              min={selected.effect.kind === 'tile' ? 1 : 2}
+              max={selected.effect.kind === 'tile' ? 12 : 16}
+              step={1}
+              onChange={(amount) => setCells((cs) => setCellEffect({ ...stateRef.current, cells: cs }, selected.id, selected.effect.kind, amount).cells)}
+            />
+          )}
+          {selected.effect.kind === 'mirror' && (
+            <Select
+              label="Axis"
+              value={String(selected.effect.amount) as '0' | '1' | '2'}
+              options={MIRROR_AXES.map((a, i) => ({ value: String(i), label: a }))}
+              onChange={(v) => setCells((cs) => setCellEffect({ ...stateRef.current, cells: cs }, selected.id, 'mirror', Number(v)).cells)}
+            />
+          )}
+          <p className="ozo-matic-note">{EFFECT_LINES[selected.effect.kind]} · Infinite song / demo drives flips and hero.</p>
         </div>
       )}
     </div>

@@ -336,11 +336,29 @@
 .ozo-mosaic-cell[data-hero] {
   box-shadow: inset 0 0 0 2px #fff;
 }
+.ozo-mosaic-cv-wrap {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
 .ozo-mosaic-cv {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.ozo-mosaic-cv-src,
+.ozo-mosaic-cv-fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* Thumbs keeps drawing into src; fx canvas shows remapped mirror/kaleido/tile. */
+.ozo-mosaic-cv-wrap[data-effect="none"] .ozo-mosaic-cv-fx { display: none; }
+.ozo-mosaic-cv-wrap:not([data-effect="none"]) .ozo-mosaic-cv-src {
+  opacity: 0;
+  pointer-events: none;
 }
 .ozo-mosaic-tag {
   position: absolute;
@@ -374,6 +392,3 @@
   border: 1px solid color-mix(in oklab, var(--ozo-matic-line) 55%, transparent);
   background: color-mix(in oklab, #12101a 94%, transparent);
 }
-.ozo-mosaic-cell[data-effect="mirror"] .ozo-mosaic-cv { filter: hue-rotate(20deg) saturate(1.15); }
-.ozo-mosaic-cell[data-effect="kaleido"] .ozo-mosaic-cv { filter: hue-rotate(-25deg) contrast(1.1); }
-.ozo-mosaic-cell[data-effect="tile"] .ozo-mosaic-cv { filter: saturate(1.25) brightness(1.05); }
