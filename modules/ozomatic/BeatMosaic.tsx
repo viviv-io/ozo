@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FeatureBus, Thumbs, list as arsenalList } from 'holo-arsenal';
 import { PillButton, Select, Slider, useComfort } from 'maia-ui';
-import { holoSignalNow } from '../../src/ui/holoSignal';
+import { holoSignalNow, liveFrame } from '../../src/ui/holoSignal';
 import { loseContext, OzoFeed } from '../../src/ui/arsenal';
 import { drawEffected } from './compose';
 import { EFFECT_KINDS, EFFECT_LINES, MIRROR_AXES, type EffectKind } from './effects';
@@ -13,12 +13,13 @@ const EFFECT_OPTS = EFFECT_KINDS.map((e) => ({ value: e, label: e }));
 const W = 480, H = 270;
 
 function CellCanvas({
-  thumbs, cell, focus, onSrc,
+  thumbs, cell, focus, onSrc, onFx,
 }: {
   thumbs: Thumbs | null;
   cell: MosaicCell;
   focus: boolean;
   onSrc: (id: string, cv: HTMLCanvasElement | null) => void;
+  onFx: (id: string, cv: HTMLCanvasElement | null) => void;
 }) {
   const srcRef = useRef<HTMLCanvasElement>(null);
   const fxRef = useRef<HTMLCanvasElement>(null);
@@ -26,6 +27,8 @@ function CellCanvas({
     const cv = srcRef.current;
     if (!thumbs || !cv || !cell.lookId) return;
     thumbs.add(cv, cell.lookId);
+    // Thumbs starts visible=false until IntersectionObserver fires; opacity:0 src can lag IO — force on.
+    forceThumbVisible(thumbs, cv);
     onSrc(cell.id, cv);
     return () => {
       thumbs.remove(cv);
@@ -33,12 +36,16 @@ function CellCanvas({
     };
   }, [thumbs, cell.lookId, cell.id, onSrc]);
   useEffect(() => {
+    const fx = fxRef.current;
+    onFx(cell.id, fx);
+    return () => onFx(cell.id, null);
+  }, [cell.id, onFx]);
+  useEffect(() => {
     if (thumbs && srcRef.current && focus) {
       thumbs.focus(srcRef.current);
       return () => thumbs.focus(null);
     }
   }, [thumbs, focus]);
-  // Keep fx canvas sized; visibility toggled by CSS via data-effect
   useEffect(() => {
     const fx = fxRef.current;
     if (!fx) return;
@@ -59,6 +66,13 @@ function CellCanvas({
       />
     </span>
   );
+}
+
+/** Thumbs keeps `visible` private; nudge it so opacity-0 sources still get frames during play. */
+function forceThumbVisible(thumbs: Thumbs, cv: HTMLCanvasElement) {
+  const bag = (thumbs as unknown as { thumbs?: Map<HTMLCanvasElement, { visible: boolean }> }).thumbs;
+  const t = bag?.get(cv);
+  if (t) t.visible = true;
 }
 
 function applyDom(root: HTMLElement | null, s: MosaicState) {
@@ -86,16 +100,15 @@ function applyDom(root: HTMLElement | null, s: MosaicState) {
 }
 
 function paintEffects(
-  root: HTMLElement | null,
   cells: MosaicCell[],
   srcById: Map<string, HTMLCanvasElement>,
+  fxById: Map<string, HTMLCanvasElement>,
   scratch: HTMLCanvasElement,
 ) {
-  if (!root) return;
   for (const c of cells) {
     if (c.effect.kind === 'none') continue;
     const src = srcById.get(c.id);
-    const fx = root.querySelector<HTMLCanvasElement>(`canvas.ozo-mosaic-cv-fx[data-cell="${c.id}"]`);
+    const fx = fxById.get(c.id);
     if (!src || !fx) continue;
     const ctx = fx.getContext('2d');
     if (!ctx) continue;
@@ -116,10 +129,15 @@ export function BeatMosaic({ looks }: { looks: { id: string; name: string }[] })
   const rootRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef<MosaicState>(emptyMosaic(cells));
   const srcById = useRef(new Map<string, HTMLCanvasElement>());
+  const fxById = useRef(new Map<string, HTMLCanvasElement>());
   const scratchRef = useRef<HTMLCanvasElement | null>(null);
   const onSrc = useMemo(() => (id: string, cv: HTMLCanvasElement | null) => {
     if (cv) srcById.current.set(id, cv);
     else srcById.current.delete(id);
+  }, []);
+  const onFx = useMemo(() => (id: string, cv: HTMLCanvasElement | null) => {
+    if (cv) fxById.current.set(id, cv);
+    else fxById.current.delete(id);
   }, []);
 
   useEffect(() => {
@@ -145,14 +163,24 @@ export function BeatMosaic({ looks }: { looks: { id: string; name: string }[] })
       last = now;
       feed.step();
       const sig = holoSignalNow();
+      const live = liveFrame(now);
       fb.setReduce(reduceMotion);
       fb.update(now);
       th.frame(fb.features, true);
-      paintEffects(rootRef.current, stateRef.current.cells, srcById.current, scratchRef.current!);
+      // Re-assert visibility each frame: 3D flips can make IntersectionObserver drop cells mid-play.
+      for (const cv of srcById.current.values()) forceThumbVisible(th, cv);
+      paintEffects(stateRef.current.cells, srcById.current, fxById.current, scratchRef.current!);
       if (!armed) return;
       const prev = stateRef.current;
-      const next = stepMosaic(prev, { onset: sig.onset, level: sig.level, dt, reduceMotion });
-      // Keep cell look/effect edits from React state
+      const next = stepMosaic(prev, {
+        onset: sig.onset,
+        level: sig.level,
+        beat: live ? Math.floor(live.beat) : null,
+        barPhase: live ? live.barPhase : null,
+        dt,
+        reduceMotion,
+      });
+      // Keep cell look/effect edits from React state — never let choreography wipe folds.
       next.cells = stateRef.current.cells;
       stateRef.current = next;
       applyDom(rootRef.current, next);
@@ -200,6 +228,7 @@ export function BeatMosaic({ looks }: { looks: { id: string; name: string }[] })
                 cell={c}
                 focus={focus === i || (mode === 'hero' && stateRef.current.hero === i)}
                 onSrc={onSrc}
+                onFx={onFx}
               />
               <span className="ozo-mosaic-tag">{c.label}<small>{c.effect.kind}</small></span>
             </button>
@@ -247,7 +276,7 @@ export function BeatMosaic({ looks }: { looks: { id: string; name: string }[] })
               onChange={(v) => setCells((cs) => setCellEffect({ ...stateRef.current, cells: cs }, selected.id, 'mirror', Number(v)).cells)}
             />
           )}
-          <p className="ozo-matic-note">{EFFECT_LINES[selected.effect.kind]} · Infinite song / demo drives flips and hero.</p>
+          <p className="ozo-matic-note">{EFFECT_LINES[selected.effect.kind]} · Infinite song / demo drives flips and hero — folds stay on.</p>
         </div>
       )}
     </div>

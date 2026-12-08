@@ -354,10 +354,13 @@
   width: 100%;
   height: 100%;
 }
-/* Thumbs keeps drawing into src; fx canvas shows remapped mirror/kaleido/tile. */
+/* Thumbs keeps drawing into src; fx canvas shows remapped mirror/kaleido/tile on top. */
+.ozo-mosaic-cv-fx { z-index: 1; }
 .ozo-mosaic-cv-wrap[data-effect="none"] .ozo-mosaic-cv-fx { display: none; }
 .ozo-mosaic-cv-wrap:not([data-effect="none"]) .ozo-mosaic-cv-src {
-  opacity: 0;
+  /* Keep a whisper of opacity so IntersectionObserver + Thumbs still treat the cell as on-screen
+     during 3D flips; fx sits opaque on top so the raw look never shows through. */
+  opacity: 0.02;
   pointer-events: none;
 }
 .ozo-mosaic-tag {

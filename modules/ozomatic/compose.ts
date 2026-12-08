@@ -118,6 +118,9 @@ export function drawEffected(
   }
   octx.putImageData(out, 0, 0);
   dest.imageSmoothingEnabled = true;
-  dest.clearRect(0, 0, w, h);
+  // Replace in one op so a mid-frame clear never flashes the raw (un-folded) src underneath.
+  dest.save();
+  dest.globalCompositeOperation = 'copy';
   dest.drawImage(off, 0, 0, w, h);
+  dest.restore();
 }

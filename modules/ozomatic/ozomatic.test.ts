@@ -135,6 +135,15 @@ describe('beat mosaic', () => {
     const s = setCellEffect(emptyMosaic(mosaicCells([{ id: 'a', name: 'A' }])), 'm0', 'kaleido', 8);
     expect(s.cells[0]!.effect).toEqual({ kind: 'kaleido', amount: 8 });
   });
+  test('stepMosaic keeps per-cell effects through flips and hero', () => {
+    let s = emptyMosaic(mosaicCells([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }, { id: 'd', name: 'D' }]));
+    const kinds = s.cells.map((c) => c.effect.kind);
+    s = stepMosaic(s, { onset: 0.4, level: 0.5, dt: 0.016 });
+    expect(s.cells.map((c) => c.effect.kind)).toEqual(kinds);
+    s = stepMosaic({ ...s, flipT: 0 }, { onset: 0.8, level: 0.9, dt: 0.016, barPhase: 0.02 });
+    expect(s.mode).toBe('hero');
+    expect(s.cells.map((c) => c.effect.kind)).toEqual(kinds);
+  });
 });
 
 describe('cut show', () => {

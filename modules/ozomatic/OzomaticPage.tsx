@@ -55,6 +55,8 @@ export default function OzomaticPage() {
   cutRef.current = cutShow;
   const stackRef = useRef(stack);
   stackRef.current = stack;
+  const stageModeRef = useRef(stageMode);
+  stageModeRef.current = stageMode;
 
   useEffect(() => bus.subscribe(() => setDemoPlaying(bus.playing)), []);
   useEffect(() => {
@@ -78,6 +80,11 @@ export default function OzomaticPage() {
       return next;
     });
   }, [autoCut]);
+
+  /** Music may drive Beat mosaic or the layer stack — never tear mosaic down just because sound started. */
+  const onMusicStart = useCallback(() => {
+    if (stageModeRef.current === 'stack') armCuts();
+  }, [armCuts]);
 
   // Beat-synced auto cut / stutter / split while music plays (layer stack).
   useEffect(() => {
@@ -116,10 +123,7 @@ export default function OzomaticPage() {
       setSongOn(r.playing);
       setDemoNote(r.note);
       setDemoPlaying(bus.playing || r.playing);
-      if (r.playing) {
-        setStageMode('stack');
-        armCuts();
-      }
+      if (r.playing) onMusicStart();
     } catch (e) {
       setSongError(e instanceof Error ? e.message : 'Could not start the song');
       setSongOn(songPlaying());
@@ -291,14 +295,13 @@ export default function OzomaticPage() {
         <PillButton size="sm" onClick={() => {
           if (songOn) void toggleInfiniteSong().then((r) => { setSongOn(r.playing); });
           bus.startBeat(140);
-          setDemoNote('Test beat 140 — drives look / folof reactivity.');
-          setStageMode('stack');
-          armCuts();
+          setDemoNote('Test beat 140 — drives mosaic flips / look reactivity.');
+          onMusicStart();
         }}>Demo beat 140</PillButton>
         <PillButton size="sm" onClick={() => {
           if (songOn) void toggleInfiniteSong().then((r) => { setSongOn(r.playing); });
           void bus.play(audioUrl(DEMO_AMEN), 'amen 170').then(
-            () => { setDemoNote('Amen break · Staging/Sounds/stg-0002 · 170 BPM'); setStageMode('stack'); armCuts(); },
+            () => { setDemoNote('Amen break · Staging/Sounds/stg-0002 · 170 BPM'); onMusicStart(); },
             (err) => setDemoNote(err instanceof Error ? err.message : 'Could not play amen'),
           );
         }}>Demo amen</PillButton>
