@@ -17,7 +17,7 @@ import type { LookRow } from '../../../modules/broadcast/looks';
 import type { NextSlot, PageReport } from '../../../modules/broadcast/types';
 import { bugAlpha, Bursts, drawOverlay, H, NO_OWNER, W, type ListCard, type OverlayGlyph, type OverlayState, type OwnerVisuals } from './overlay';
 import { OwnerFx, TAPE_WORKLET, type GenLike, type VoicesApi } from './ownerfx';
-import { driftFirst, isVoxelDefaultSeed, type DriftSettings } from '../../../modules/folof/drift';
+import { driftFirst, driftNeedsLovedPeers, isVoxelDefaultSeed, type DriftSettings } from '../../../modules/folof/drift';
 import { ingestUrl, parseFolof, parseVirtual, seedFor, virtualSet, type VirtualOpts } from './virtual';
 import type { StationFolof } from '../../../modules/folof/station';
 import { applyHide } from '../../../modules/broadcast/overlayPick';
@@ -511,10 +511,12 @@ export class BroadcastEngine {
     if (p?.folof && f) {
       const loved = (f.constructor as typeof StationFolof).loved();
       if (!this.pilotDrift) {
-        this.pilotDrift = { ...f.driftSettings, looks: f.driftSettings.looks.map((l) => ({ ...l })) };
-        f.ask({ drift: rideStart(this.pilotDrift, loved) }); this.pilotRideAt = 0;
-      } else if (isVoxelDefaultSeed(f.driftSettings.looks)) {
-        // Live recovery: early voxel-only seed still running — expand to equal-weight loved peers without cutting.
+        const looks = f.driftSettings.looks.map((l) => ({ ...l }));
+        // Never hand the early voxel/chrome seed back on take-over — treat as unset.
+        this.pilotDrift = { ...f.driftSettings, looks: isVoxelDefaultSeed(looks) ? [] : looks };
+        f.ask({ drift: rideStart({ ...f.driftSettings, looks }, loved) }); this.pilotRideAt = 0;
+      } else if (driftNeedsLovedPeers(f.driftSettings.looks, loved)) {
+        // Live recovery: voxel seed or leftover chrome-in-peers pool — rebalance without cutting.
         f.ask({ drift: rideStart({ ...f.driftSettings, on: true }, loved) });
       }
       const now = performance.now();

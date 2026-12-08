@@ -41,6 +41,18 @@ export function isVoxelDefaultSeed(looks: readonly { id: string }[]): boolean {
   return looks.every((l) => ids.has(l.id));
 }
 
+/** Leftover Change often / equal-peer pool from when chrome was still loved: chrome plus current loved peers, all weight 1. */
+export function isChromeLeftoverPeers(looks: readonly { id: string; weight: number }[], loved: readonly string[]): boolean {
+  if (!looks.some((l) => l.id === 'voxel-chrome')) return false;
+  const allow = new Set<string>([...loved, 'voxel-chrome']);
+  return looks.every((l) => allow.has(l.id) && l.weight === 1);
+}
+
+/** True when autopilot should replace the running set with equal-weight loved peers. */
+export function driftNeedsLovedPeers(looks: readonly { id: string; weight: number }[], loved: readonly string[] = []): boolean {
+  return isVoxelDefaultSeed(looks) || isChromeLeftoverPeers(looks, loved);
+}
+
 /** A change to the settings, from a shell line or the panel. A weight of 0 takes a look out. */
 export interface DriftPatch {
   on?: boolean;

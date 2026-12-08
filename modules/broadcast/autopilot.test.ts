@@ -37,7 +37,7 @@ describe('autopilot: what it plays and rides', () => {
     expect(rideStart(off, ['a', 'b'])).toEqual({ on: true, follow: true, replace: true, weights: { a: 1, b: 1 } });
     expect(rideStart({ ...off, looks: [{ id: 'x', weight: 2 }] }, ['a'])).toEqual({ on: true, follow: true });
     expect(rideStart({ ...off, on: true }, ['a'])).toEqual({ follow: true, replace: true, weights: { a: 1 } });
-    // early voxel-only seed (chrome overweight era) → equal-weight loved fallback, even if already on
+    // early voxel-only seed (chrome overweight era) → equal-weight loved fallback, chrome stripped
     const voxelSeed = {
       on: false,
       looks: [{ id: 'voxel-shell', weight: 3 }, { id: 'voxel-ecto-bloom', weight: 2 }, { id: 'voxel-chrome', weight: 2 }],
@@ -46,10 +46,21 @@ describe('autopilot: what it plays and rides', () => {
     };
     expect(rideStart(voxelSeed, ['prism-breathe', 'voxel-chrome', 'star-drift'])).toEqual({
       on: true, follow: true, replace: true,
-      weights: { 'prism-breathe': 1, 'voxel-chrome': 1, 'star-drift': 1 },
+      weights: { 'prism-breathe': 1, 'star-drift': 1 },
     });
     expect(rideStart({ ...voxelSeed, on: true }, ['prism-breathe', 'voxel-chrome'])).toEqual({
-      follow: true, replace: true, weights: { 'prism-breathe': 1, 'voxel-chrome': 1 },
+      follow: true, replace: true, weights: { 'prism-breathe': 1 },
+    });
+    // leftover equal-peer pool from when chrome was still loved → rebalance without chrome
+    const leftover = {
+      on: true,
+      looks: [{ id: 'prism-breathe', weight: 1 }, { id: 'voxel-chrome', weight: 1 }, { id: 'star-drift', weight: 1 }],
+      follow: true,
+      hold: 90,
+    };
+    expect(rideStart(leftover, ['prism-breathe', 'star-drift', 'foil-highs'])).toEqual({
+      follow: true, replace: true,
+      weights: { 'prism-breathe': 1, 'star-drift': 1, 'foil-highs': 1 },
     });
     expect(rideBack({ on: false, looks: [{ id: 'x', weight: 2 }], follow: false, hold: 60 })).toEqual({ on: false, follow: false, hold: 60, replace: true, weights: { x: 2 } });
   });

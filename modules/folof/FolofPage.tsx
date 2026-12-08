@@ -18,7 +18,7 @@ import { followMotionBus } from './events';
 import { imageFromFile, pageCanvases, startCamera, startScreen, videoFromFile, type MediaHandle } from './media';
 import { captionLines } from './caption';
 import { MELD_SECONDS, followControl, runLine, sendControl } from './remote';
-import { DEFAULT_DRIFT, Drift, applyDrift, runDrift, type DriftPatch, type DriftSettings } from './drift';
+import { DEFAULT_DRIFT, Drift, applyDrift, driftNeedsLovedPeers, runDrift, type DriftPatch, type DriftSettings } from './drift';
 import { onFolofEvent } from './events';
 import type { HostAsk } from './director';
 import { SIGNALS, type Curve, type SignalFrame, type SignalId, type SignalMap } from './signals';
@@ -63,7 +63,14 @@ function Off() {
 function Folof() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<FolofPlayer | null>(null);
-  const [presetId, setPresetId] = useState(() => localStorage.getItem('ozo.folof.preset') ?? DEFAULT_PRESET);
+  const [presetId, setPresetId] = useState(() => {
+    const saved = localStorage.getItem('ozo.folof.preset');
+    if (!saved || saved === 'voxel-chrome') {
+      if (saved === 'voxel-chrome') localStorage.setItem('ozo.folof.preset', DEFAULT_PRESET);
+      return DEFAULT_PRESET;
+    }
+    return presetById(saved) ? saved : DEFAULT_PRESET;
+  });
   const graph = useRef<Graph>(presetGraph(presetId) ?? presetGraph(DEFAULT_PRESET)!);
   const [rev, setRev] = useState(0);
   const bump = useCallback(() => setRev((r) => r + 1), []);
@@ -216,7 +223,18 @@ const DOCK_IDS = ['shaders-controls', 'shaders-signals', 'shaders-drift', 'shade
 
 const DRIFT_KEY = 'ozo.folof.drift';
 function loadDrift(): DriftSettings {
-  try { const s = JSON.parse(localStorage.getItem(DRIFT_KEY) ?? 'null') as Partial<DriftSettings> | null; return s ? applyDrift(DEFAULT_DRIFT, { ...s, weights: Object.fromEntries((s.looks ?? DEFAULT_DRIFT.looks).map((l) => [l.id, l.weight])), replace: true }) : DEFAULT_DRIFT; } catch { return DEFAULT_DRIFT; }
+  try {
+    const s = JSON.parse(localStorage.getItem(DRIFT_KEY) ?? 'null') as Partial<DriftSettings> | null;
+    if (!s) return DEFAULT_DRIFT;
+    const looks = s.looks ?? DEFAULT_DRIFT.looks;
+    const loved = PRESETS.filter((p) => p.loved && !p.experimental).map((p) => p.id);
+    // Old DEFAULT_DRIFT (voxel trio) and leftover chrome-in-peers pools stay sticky on disk — clear them.
+    if (driftNeedsLovedPeers(looks, loved)) {
+      localStorage.removeItem(DRIFT_KEY);
+      return DEFAULT_DRIFT;
+    }
+    return applyDrift(DEFAULT_DRIFT, { ...s, weights: Object.fromEntries(looks.map((l) => [l.id, l.weight])), replace: true });
+  } catch { return DEFAULT_DRIFT; }
 }
 function saveDrift(s: DriftSettings) { localStorage.setItem(DRIFT_KEY, JSON.stringify(s)); }
 const secs = (v: number) => (v >= 120 ? `${Math.round(v / 60)} min` : `${Math.round(v)} s`);

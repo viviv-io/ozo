@@ -13,7 +13,7 @@
 // Whose turn it is follows from the last touch and the settings alone (`steering`), so a restart starts the clock again.
 // This file is pure (pages and the server both read it); the server's one autopilot and its routes are in pilot.ts.
 
-import { isVoxelDefaultSeed } from '../folof/drift';
+import { driftNeedsLovedPeers } from '../folof/drift';
 
 export interface AutopilotSettings {
   /** The autopilot may take over at all. */
@@ -119,10 +119,12 @@ interface Drift { on: boolean; looks: { id: string; weight: number }[]; follow: 
 interface DriftAsk { on?: boolean; replace?: boolean; weights?: Record<string, number>; follow?: boolean; hold?: number }
 
 /** The autopilot takes folof's drift: on, following the music's sections, over the running set (or `fallback`, the
- *  loved looks at weight 1 each, when there is none / still the early voxel seed). Pure (tested). */
+ *  loved looks at weight 1 each, when there is none / still the early voxel seed / leftover chrome-in-peers pool).
+ *  Chrome voxel garden is never injected here — callers pass StationFolof.loved(), which omits it. Pure (tested). */
 export function rideStart(d: Drift, fallback: readonly string[]): DriftAsk {
-  const bare = isVoxelDefaultSeed(d.looks);
-  const equal = fallback.length ? { replace: true as const, weights: Object.fromEntries(fallback.map((id) => [id, 1])) } : {};
+  const peers = fallback.filter((id) => id !== 'voxel-chrome');
+  const bare = driftNeedsLovedPeers(d.looks, peers);
+  const equal = peers.length ? { replace: true as const, weights: Object.fromEntries(peers.map((id) => [id, 1])) } : {};
   if (d.on) return bare ? { follow: true, ...equal } : { follow: true };
   return { on: true, follow: true, ...(bare ? equal : {}) };
 }

@@ -3,7 +3,6 @@ import type { HostAsk } from './director';
 import type { Graph } from './graph';
 import type { FolofPlayer } from './player';
 import { directorFor, FOLOF_LOOK, presetById, presetGraph, PRESETS, stationLooks } from './presets';
-import { parseCommand } from '../broadcast/chat/commands';
 import { MELD_SECONDS, steerPlayer } from './remote';
 import { fadeStep, knownPreset, seeThrough, stationDrift } from './station';
 import { driftFirst, driftSpecFrom, driftSpecParams } from './drift';
@@ -121,15 +120,10 @@ describe('a stream\'s drift in one line', () => {
 });
 
 describe('the voxel garden on the stream', () => {
-  test('it is a loved look, so the autopilot falls back to it', () => {
-    expect(PRESETS.filter((p) => p.loved && !p.experimental).map((p) => p.id)).toContain('voxel-chrome');
-  });
-  test('viewers can pick it with !look, by name or id, as a folof look', () => {
-    const looks = stationLooks();
-    expect(looks).toContainEqual({ id: 'folof:voxel-chrome', name: 'Chrome voxel garden' });
-    expect(parseCommand('!look chrome voxel', looks)).toEqual({ kind: 'look', id: 'folof:voxel-chrome' });
-    expect(parseCommand('!look voxel-chrome', looks)).toEqual({ kind: 'look', id: 'folof:voxel-chrome' });
-    expect(knownPreset('folof:voxel-chrome'.slice(FOLOF_LOOK.length))).toBe(true);
+  test('chrome is not loved, so Change often / autopilot does not fall back to it', () => {
+    expect(PRESETS.filter((p) => p.loved && !p.experimental).map((p) => p.id)).not.toContain('voxel-chrome');
+    expect(stationLooks().map((l) => l.id)).not.toContain('folof:voxel-chrome');
+    expect(knownPreset('voxel-chrome')).toBe(true); // still pickable by hand
   });
   test('every folof stream look is a known preset and none needs a camera', () => {
     for (const l of stationLooks()) { const id = l.id.slice(FOLOF_LOOK.length); expect(knownPreset(id)).toBe(true); expect(presetById(id)?.experimental).toBeFalsy(); }

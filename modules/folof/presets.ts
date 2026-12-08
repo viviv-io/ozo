@@ -280,7 +280,9 @@ export const PRESETS: Preset[] = [
   },
   // ---- chrome voxels (voxel.ts): the first shader made under the shaders rule (Parcel shaders-vs-engines) ----
   {
-    id: 'voxel-chrome', name: 'Chrome voxel garden', strength: 0.7, loved: true,
+    // Not loved: early enthusiasm + Change often / autopilot equal-peer fallback kept latching on it.
+    // Still pickable by hand; just not in the loved rotation or !look station pool.
+    id: 'voxel-chrome', name: 'Chrome voxel garden', strength: 0.7,
     from: 'An isometric chrome voxel prototype the owner pasted (a description only; rebuilt from scratch)',
     line: 'Chrome blocks under a violet sky, drifting past: the columns pump with the spectrum, the grid pulses and spreads on the beat, vines grow with the level, notes open blooms.',
     graph: solo(n('voxel', 'field', {}, [{ param: 'vine', source: 'rms', amount: 0.3, smooth: 0.6, curve: 'ease' }, { param: 'glow', source: 'low', amount: 0.15, smooth: 0.2 }]), { vignette: 0.25, grain: 0.004 }),

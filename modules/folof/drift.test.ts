@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { DEFAULT_DRIFT, Drift, applyDrift, isVoxelDefaultSeed, parseDrift, pickLook, wanderAt } from './drift';
+import { DEFAULT_DRIFT, Drift, applyDrift, driftNeedsLovedPeers, isChromeLeftoverPeers, isVoxelDefaultSeed, parseDrift, pickLook, wanderAt } from './drift';
 import { parseCommand } from './commands';
 
 const seq = (xs: number[]) => { let i = 0; return () => xs[i++ % xs.length]!; };
@@ -36,6 +36,14 @@ describe('folof drift', () => {
     expect(isVoxelDefaultSeed([])).toBe(true);
     expect(isVoxelDefaultSeed([{ id: 'voxel-shell', weight: 3 }, { id: 'voxel-ecto-bloom', weight: 2 }, { id: 'voxel-chrome', weight: 2 }])).toBe(true);
     expect(isVoxelDefaultSeed([{ id: 'voxel-shell', weight: 1 }, { id: 'prism-drift', weight: 1 }])).toBe(false);
+  });
+  test('leftover chrome-in-peers pools need a loved rebalance', () => {
+    const loved = ['prism-breathe', 'star-drift'];
+    const leftover = [{ id: 'prism-breathe', weight: 1 }, { id: 'voxel-chrome', weight: 1 }, { id: 'star-drift', weight: 1 }];
+    expect(isChromeLeftoverPeers(leftover, loved)).toBe(true);
+    expect(driftNeedsLovedPeers(leftover, loved)).toBe(true);
+    expect(isChromeLeftoverPeers([{ id: 'prism-breathe', weight: 1 }, { id: 'star-drift', weight: 1 }], loved)).toBe(false);
+    expect(isChromeLeftoverPeers([{ id: 'voxel-chrome', weight: 2 }, { id: 'prism-breathe', weight: 1 }], loved)).toBe(false);
   });
   test('the wander stays in range, moves, and is zero at amount 0', () => {
     const base = { density: 0.34, height: 4, hue: 0.5 };
