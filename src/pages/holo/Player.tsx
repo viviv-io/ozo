@@ -3,9 +3,8 @@
 // player shows behind ozo as a preview; "Use as background" keeps it. H hides every control, and it stays hidden.
 import { useEffect, useReducer, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { EmptyState, IconButton, Keycap, NextIcon, PickList, PillButton, PreviousIcon, PrimaryButton, ScrollArea, SearchField, Select, Slider, StarIcon, TextButton, Toggle } from 'maia-ui';
+import { EmptyState, IconButton, Keycap, NextIcon, PickList, PillButton, PreviousIcon, PrimaryButton, ScrollArea, SearchField, Select, Slider, StarIcon, TextButton, Toggle, toast } from 'maia-ui';
 import { MORPH_MODES, creditLine, get, list, type Advance, type BlendMode, type Look } from 'holo-arsenal';
-import { toast } from '../../api';
 import { navigate, replaceRoute } from '../../router';
 import { arsenal, holoSource, plainText, prefs, previewHoloSource, savedSource, setHoloSource, sourceLabel, subscribeArsenal, subscribeSource } from '../../ui/arsenal';
 import { HoloCapture } from '../../../modules/capture/HoloCapture';

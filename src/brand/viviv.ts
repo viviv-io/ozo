@@ -4,12 +4,9 @@
 // violet, ecto), the same from both ends, on the #05050a field. ozo keeps its own mono mark (./index.ts).
 // The geometry matches viviv-site exactly; Holo's watermark (holo-arsenal assets/viviv-mark.svg) is the spectrum cut.
 
-export const VIVIV_FIELD = '#05050a';
-export const VIVIV_SPECTRUM = { ecto: '#7cf3ff', violet: '#a99bff', pink: '#ff8fd6', amber: '#ffd59a' } as const;
-/** The mirror sheen as [offset, colour] stops: ecto at both ends, pink at the centre. */
-export const VIVIV_SHEEN: readonly (readonly [number, string])[] = [
-  [0, VIVIV_SPECTRUM.ecto], [0.3, VIVIV_SPECTRUM.violet], [0.5, VIVIV_SPECTRUM.pink], [0.7, VIVIV_SPECTRUM.violet], [1, VIVIV_SPECTRUM.ecto],
-];
+// The spectrum itself (VIVIV_FIELD, VIVIV_SPECTRUM, VIVIV_SHEEN and the --viviv-* tokens) is maia-ui's, shared with
+// Starfield.
+import { VIVIV_FIELD, VIVIV_SHEEN, VIVIV_SPECTRUM } from 'maia-ui';
 
 // The wordmark, 80 x 28 units of letters (symmetric about x = 40), with the note dots above; viewBox trimmed to the ink.
 const WORD_VIEW = { x: -3, y: -1, w: 86, h: 32 };

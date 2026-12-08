@@ -4,9 +4,8 @@
 // compatibility, Space), memory, the queue, the feed of the owner's own music, the looks and their licences, the overlay
 // layout, chat, the running credits, setup and the event log. It can also watch a station on another machine.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, Checkbox, CodeBlock, Collapsible, ColorPicker, ConfirmDialog, CopyButton, EmptyState, GlassCard, IconButton, LinkButton, Meter, PillButton, PrimaryButton, ScopeFrame, Segmented, Select, Slider, StarIcon, Stepper, Table, TabPanel, Tabs, TextField, Toggle, type TableColumn } from 'maia-ui';
+import { Badge, Checkbox, CodeBlock, Collapsible, ColorPicker, ConfirmDialog, CopyButton, EmptyState, GlassCard, IconButton, LinkButton, Meter, PillButton, PrimaryButton, ScopeFrame, Segmented, Select, Slider, StarIcon, Stepper, Table, TabPanel, Tabs, TextField, Toggle, type TableColumn, PageFrame, timeAgo, duration } from 'maia-ui';
 import { get, post } from '../../api';
-import { Page } from '../../ui/bits';
 import type { ChatStatus } from '../../../modules/broadcast/chat/controller';
 import type { LookRow } from '../../../modules/broadcast/looks';
 import { CARDS, LOCKS, THEMES, type Corner, type LockId, type OverlayLayout, type OverlaySlot, type ScreenCard, type ScreenState, type ThemeId } from '../../../modules/broadcast/layout';
@@ -20,8 +19,6 @@ import AutopilotCard from './autopilot/AutopilotCard';
 import BlendPanel from './blend/BlendPanel';
 
 type Track = FeedView['tracks'][number];
-const ago = (t: number | null, now = Date.now()) => (t ? `${Math.max(0, Math.round((now - t) / 1000))} s ago` : '—');
-const dur = (s: number | null | undefined) => { if (s === null || s === undefined || !isFinite(s)) return '—'; const m = Math.floor(s / 60), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : m ? `${m} min ${Math.round(s % 60)} s` : `${Math.round(s)} s`; };
 const n1 = (x: number | null | undefined, unit = '') => (x === null || x === undefined || !isFinite(x) ? '—' : `${Math.round(x * 10) / 10}${unit}`);
 const STATE_TONE = { off: 'neutral', starting: 'info', live: 'live', reconnecting: 'warn', 'waiting-page': 'error' } as const;
 const DEST: { value: SinkKind; label: string }[] = [
@@ -88,11 +85,11 @@ export default function BroadcastDash() {
     try { await post(station === null ? '/api/broadcast/stop' : `/api/broadcast/remote/stop?i=${station}`, {}); } catch (e) { setBusy((e as Error).message); }
   };
   const live = Boolean(s?.want);
-  const uptime = s?.liveSince ? dur((s.now - s.liveSince) / 1000) : '—';
+  const uptime = s?.liveSince ? duration((s.now - s.liveSince) / 1000) : '—';
   const pub = sink === 'youtube' || sink === 'twitch' || sink === 'both';
 
   return (
-    <Page title="Broadcast" line={<>The station: Holo and your own music, captured in <a href="#/broadcast">#/broadcast</a> and sent through ffmpeg. Control it here; the output shows nothing to click.</>}
+    <PageFrame title="Broadcast" line={<>The station: Holo and your own music, captured in <a href="#/broadcast">#/broadcast</a> and sent through ffmpeg. Control it here; the output shows nothing to click.</>}
       actions={<><LinkButton href="#/command" variant="pill" size="sm">Command Center</LinkButton><LinkButton href="#/broadcast" variant="pill" size="sm">Open the output</LinkButton></>}>
       <GlassCard variant="panel" className="bd-section">
         <div className="bd-spread">
@@ -138,7 +135,7 @@ export default function BroadcastDash() {
         {tab === 'log' && <Log s={s} />}
         {station !== null && !['health', 'setup', 'log'].includes(tab) && <EmptyState compact>Open this on the station itself to change it; from here it is read-only.</EmptyState>}
       </TabPanel>
-    </Page>
+    </PageFrame>
   );
 }
 
@@ -166,7 +163,7 @@ function Health({ s, frameT, remote }: { s: StationStatus | null; frameT: number
           <Stat label="ffmpeg speed" value={pr ? `${n1(pr.speed)}×` : '—'} />
           <Stat label="Encoder" value={s.ffmpeg.path ? s.ffmpeg.encoder : 'no ffmpeg'} />
           <Stat label="Reconnects" value={String(s.reconnects)} />
-          <Stat label="Chunks" value={`${s.chunks} · ${ago(s.lastChunkAt, s.now)}`} />
+          <Stat label="Chunks" value={`${s.chunks} · ${timeAgo(s.lastChunkAt, s.now, { seconds: true })}`} />
           <Stat label="Recorder" value={p?.recorder ? p.recorder.mime.split(';')[0] : '—'} />
         </div>
         {s.destinations.length > 0 && <div className="bd-row">{s.destinations.map((d) => <Badge key={d.id} tone={d.state === 'ok' ? 'live' : d.state === 'failing' ? 'error' : 'neutral'} title={d.lastError ?? undefined} dot>{d.id}: {d.state}</Badge>)}</div>}
@@ -189,14 +186,14 @@ function Health({ s, frameT, remote }: { s: StationStatus | null; frameT: number
         <h2>Now</h2>
         <div className="bd-stats">
           <Stat label="Now playing" value={p?.now ? (p.now.kind === 'generate' ? 'Generate' : p.now.title) : '—'} />
-          <Stat label="Ends in" value={dur(p?.now?.endsIn)} />
+          <Stat label="Ends in" value={duration(p?.now?.endsIn)} />
           <Stat label="Up next" value={s.queue.upNext ?? '—'} />
           <Stat label="Songs on air" value={String(s.queue.onAir)} />
-          <Stat label="Fresh songs" value={`${s.queue.fresh} · ${dur(s.queue.freshMinutes * 60)}`} />
+          <Stat label="Fresh songs" value={`${s.queue.fresh} · ${duration(s.queue.freshMinutes * 60)}`} />
           <Stat label="Look" value={p?.look ? `${p.look.name} · ${p.look.licence}` : '—'} />
           <Stat label="Page memory" value={p?.heap ? `${Math.round(p.heap.usedMB)} MB` : '—'} />
           <Stat label="Server memory" value={`${Math.round(s.server.rssMB)} MB${s.server.ffmpegMB ? ` + ffmpeg ${Math.round(s.server.ffmpegMB)}` : ''}`} />
-          <Stat label="Next reload" value={p ? dur((p.reloadAt - Date.now()) / 1000) : '—'} />
+          <Stat label="Next reload" value={p ? duration((p.reloadAt - Date.now()) / 1000) : '—'} />
         </div>
         <p className="bd-note">Fresh songs haven't played inside the no-repeat window; once they run out, Generate fills.</p>
       </GlassCard>
@@ -228,7 +225,7 @@ function Feed() {
     { key: 'title', label: 'Track', truncate: true, render: (t) => <span title={t.source}>{t.title}</span> },
     { key: 'source', label: 'From', width: 80 },
     { key: 'rights', label: 'Rights', truncate: true, render: (t) => <span className="bd-row"><Badge tone={t.rights.status === 'ok' ? 'live' : t.rights.status === 'check' ? 'warn' : 'error'} title={t.rights.why}>{t.rights.status === 'check' ? 'check rights' : t.rights.status}</Badge><span className="dim" title={t.rights.why}>{t.rights.why}</span></span> },
-    { key: 'len', label: 'Length', width: 90, numeric: true, render: (t) => dur(t.seconds) },
+    { key: 'len', label: 'Length', width: 90, numeric: true, render: (t) => duration(t.seconds) },
     { key: 'loud', label: 'LUFS → gain', width: 120, numeric: true, render: (t) => (t.lufs === null ? <span className="dim">not measured</span> : `${n1(t.lufs)} → ${t.gainDb > 0 ? '+' : ''}${t.gainDb} dB`) },
     { key: 'bpm', label: 'BPM · key', width: 130, render: (t) => [t.bpm ? Math.round(t.bpm) : null, t.key].filter(Boolean).join(' · ') || '—' },
     { key: 'last', label: 'Played', width: 100, render: (t) => (t.lastPlayed ? new Date(t.lastPlayed).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—') },

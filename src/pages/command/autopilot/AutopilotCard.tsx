@@ -3,15 +3,14 @@
 // switch, "auto after N min", and what it may steer. Changing these settings is not a steering touch; turning it off
 // while it steers hands control back at once. `base` is the ozo server (the folof dashboard may point at another one).
 import { useCallback, useEffect, useState } from 'react';
-import { Badge, GlassCard, Stepper, Toggle } from 'maia-ui';
+import { Badge, GlassCard, Stepper, Toggle, clockTime } from 'maia-ui';
 import type { AutopilotSettings, Steering } from '../../../../modules/broadcast/autopilot';
 import './autopilot.css';
 
 interface View { settings: AutopilotSettings; steering: Steering; now: number }
-const hm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 /** The status line, from the server's view. Pure (tested). */
-export function pilotLine(v: Pick<View, 'settings' | 'steering' | 'now'>, at: (t: number) => string = hm): { tone: 'live' | 'info' | 'neutral'; badge: string; line: string } {
+export function pilotLine(v: Pick<View, 'settings' | 'steering' | 'now'>, at: (t: number) => string = clockTime): { tone: 'live' | 'info' | 'neutral'; badge: string; line: string } {
   const s = v.steering;
   if (s.who === 'autopilot') return { tone: 'live', badge: `Autopilot on, steering since ${at(s.since)}`, line: 'Any touch on a steering control hands it straight back to you.' };
   const last = s.lastFrom ? `Last touch: ${s.lastFrom}, ${at(s.since)}.` : '';

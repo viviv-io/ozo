@@ -4,8 +4,8 @@
 // and servers; typed scopes; actions with their own keys; a preview pane; Recent and pins; macros that chain picks.
 // Components only (shell.tsx's hot-update rule): the logic is in core.ts, the state in store.ts.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Badge, Kbd, PillButton, SearchDeck, type DeckAction, type DeckItem } from 'maia-ui';
-import { emit, get, on, post, toast } from '../../src/api';
+import { Badge, Kbd, PillButton, SearchDeck, type DeckAction, type DeckItem, toast } from 'maia-ui';
+import { emit, get, on, post } from '../../src/api';
 import { navigate } from '../../src/router';
 import { getPageCommands } from '../../src/ui/Palette';
 import { Glyph } from '../../src/ui/glyphs';

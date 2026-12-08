@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
-import { get, go, post, toast } from '../api';
-import { Empty, Page, TagChip, confirm, promptText, setLooks, useLoad } from '../ui/bits';
+import { get, go, post } from '../api';
+import { Empty, TagChip, setLooks } from '../ui/bits';
 import { contextProps } from '../ui/contextMenu';
-import { GLYPH_NAMES } from '../ui/glyphs';
-import { PillButton, SearchField, Tabs } from 'maia-ui';
+import { PillButton, SearchField, Tabs, toast, PageFrame, confirm, promptText, useLoad, LINE_GLYPH_NAMES } from 'maia-ui';
 
 interface TagRow { tag: string; raw: number; applied: number; sources: Record<string, number>; to: string | null; banned: boolean }
 interface Fam { id: string; label: string; color: string }
@@ -24,7 +23,7 @@ export default function Tags() {
     { items: [
       { id: 'filter', label: 'Show in Library', run: () => go(`/library?tag=${encodeURIComponent(t)}`) },
       { id: 'family', label: 'Set Family…', run: async () => { const f = await promptText({ title: `Family for ${t}`, input: { list: fams.map((x) => x.id), placeholder: fams.map((x) => x.id).join(', ') } }); if (f) run('/api/tags/look', { tag: t, look: { family: f } }, `${t} is ${f}`); } },
-      { id: 'glyph', label: 'Set Glyph…', run: async () => { const g = await promptText({ title: `Glyph for ${t}`, input: { list: GLYPH_NAMES, placeholder: 'moon, saw, noise…' } }); if (g) run('/api/tags/look', { tag: t, look: { glyph: g } }, `Glyph set`); } },
+      { id: 'glyph', label: 'Set Glyph…', run: async () => { const g = await promptText({ title: `Glyph for ${t}`, input: { list: [...LINE_GLYPH_NAMES], placeholder: 'moon, saw, noise…' } }); if (g) run('/api/tags/look', { tag: t, look: { glyph: g } }, `Glyph set`); } },
       { id: 'color', label: 'Set Colour…', run: async () => { const c = await promptText({ title: `Colour for ${t}`, input: { placeholder: '#8fb3ff' } }); if (c) run('/api/tags/look', { tag: t, look: { color: c } }, 'Colour set'); } },
       { id: 'parent', label: 'Set Parent…', run: async () => { const p = await promptText({ title: `Parent of ${t}`, input: { list: tags.map((x) => x.tag) } }); if (p) run('/api/tags/look', { tag: t, look: { parent: p } }, `${t} under ${p}`); } },
     ] },
@@ -35,7 +34,7 @@ export default function Tags() {
   ], t);
   const chip = (t: string) => <span key={t} {...menu(t)} style={{ opacity: score[t] == null ? 0.85 : 0.45 + score[t] * 0.55, filter: score[t] > 0.6 ? 'drop-shadow(0 0 6px var(--tag))' : undefined }}><TagChip tag={t} onClick={() => go(`/library?tag=${encodeURIComponent(t)}`)} /></span>;
   return (
-    <Page title="Tags and taste" line="Right-click a tag to filter, colour, glyph, merge or ban it. Every change goes into Staging/tags.json, is logged, and can be undone."
+    <PageFrame title="Tags and taste" line="Right-click a tag to filter, colour, glyph, merge or ban it. Every change goes into Staging/tags.json, is logged, and can be undone."
       actions={<><Tabs label="Tags view" value={tab} onChange={setTab} tabs={(['list', 'map', 'taste', 'fix'] as const).map((x) => ({ value: x, label: x === 'fix' ? 'Fixes' : x[0].toUpperCase() + x.slice(1) }))} />
         <PillButton onClick={() => run('/api/tags/undo', {}, 'Undone')}>Undo last</PillButton></>}>
       {error && <Empty>{error}</Empty>}
@@ -72,7 +71,7 @@ export default function Tags() {
         <div className="card"><h3>Too common to help</h3>{data.census.worst_offenders.map((w: { tag: string; scope: string; count: number; of: number }) => (
           <div key={w.tag + w.scope} className="row" style={{ marginBottom: 4 }}><TagChip tag={w.tag} /><span className="faint">{w.count} of {w.of} in {w.scope}</span></div>))}</div>
       </div>}
-    </Page>
+    </PageFrame>
   );
 }
 function familyGuess(tag: string, fams: Fam[], all: { id: string; words: string[] }[]) { return all.find((f) => f.words.includes(tag))?.id ?? (fams.length ? 'other' : 'other'); }

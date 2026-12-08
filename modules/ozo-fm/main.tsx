@@ -25,7 +25,8 @@ import { InstrumentPanel } from './InstrumentPanel';
 import { applyPools, loadPools } from './leadPoolsStore';
 import { AtmosControl, Drawer, KeepTile, KekekFloat, KekekUnder, PlayerBar, StationSelect, SteerPad, TonePad, VolumeControl, useKekekFloat } from './Player';
 import { CONTROLS_STYLES, KEKEK_DOCKS, loadPrefs, savePrefs, type ControlsStyle, type DrawerTab, type FmLayoutPrefs, type KekekDock } from './layout';
-import { GLYPH_STYLES, saveGlyphStyle, savedGlyphStyle, type GlyphStyle } from './glyphs';
+import { GLYPH_STYLES, saveGlyphStyle, savedGlyphStyle, type GlyphStyle } from 'maia-ui';
+import { GLYPH_KEY } from './glyphs';
 import { LivePage } from './LivePage';
 import { StationsHome } from './StationsHome';
 import { jamHost, nowKey } from '../kekek/nowKey';
@@ -128,7 +129,7 @@ function App() {
   const [tab, setTab] = useState<DrawerTab>('listen');
   const [prefs, setPrefsState] = useState<FmLayoutPrefs>(loadPrefs);
   const setPrefs = (p: FmLayoutPrefs) => { setPrefsState(p); savePrefs(p); };
-  const [glyphs, setGlyphs] = useState<GlyphStyle>(savedGlyphStyle);
+  const [glyphs, setGlyphs] = useState<GlyphStyle>(() => savedGlyphStyle(GLYPH_KEY));
   const [keysUnder, setKeysUnder] = useState(false);
   const [soundOpen, setSoundOpen] = useState(false);
   // Clean view (H, or the bar's Hide button): the bar, the drawer, kekek and the comfort corner go; a small pill with
@@ -435,7 +436,7 @@ function App() {
         <span className="fm-label">Layout</span>
         <Segmented<ControlsStyle> label="Controls" showLabel wide value={prefs.controls} options={CONTROLS_STYLES.map((s) => ({ value: s.id, label: s.name }))} onChange={(v) => setPrefs({ ...prefs, controls: v })} />
         <Segmented<KekekDock> label="kekek docks" showLabel wide value={prefs.kekek} options={KEKEK_DOCKS.map((s) => ({ value: s.id, label: s.name }))} onChange={(v) => setPrefs({ ...prefs, kekek: v })} />
-        <Segmented<GlyphStyle> label="Station glyphs" showLabel wide value={glyphs} options={GLYPH_STYLES.map((s) => ({ value: s.id, label: s.name }))} onChange={(v) => { setGlyphs(v); saveGlyphStyle(v); }} />
+        <Segmented<GlyphStyle> label="Station glyphs" showLabel wide value={glyphs} options={GLYPH_STYLES.map((s) => ({ value: s.id, label: s.name }))} onChange={(v) => { setGlyphs(v); saveGlyphStyle(GLYPH_KEY, v); }} />
       </section>
       <section className="fm-sec" aria-label="Comfort">
         <div className="fm-comfort"><span className="fm-label">Comfort</span><ComfortControls size="sm" /></div>

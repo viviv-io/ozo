@@ -4,9 +4,8 @@
 // floats over the page whenever anything is streaming or broadcasting. Nothing here changes anything; every number comes
 // from a place that already reads it, and a source that cannot be read says so.
 import { useEffect, useMemo, useState } from 'react';
-import { Badge, GlyphMark, IconButton, PillButton, ReorderList, type GlyphPart } from 'maia-ui';
+import { Badge, GlyphMark, IconButton, PillButton, ReorderList, type GlyphPart, PageFrame } from 'maia-ui';
 import { get } from '../../../api';
-import { Page } from '../../../ui/bits';
 import type { Overview as SitesOverview } from '../../../../modules/sites';
 import type { Overview as BatonOverview } from '../../../../modules/baton';
 import type { Counts } from '../../../../modules/voice-queue/model';
@@ -93,7 +92,7 @@ export default function Dashboard() {
   const left = (Object.keys(pops) as PopId[]).filter((id) => !ids.includes(id));
   return (
     <div className="cc-page">
-      <Page title="Dashboard" line={<>Your own cockpit: put the pops you want in one place, so you need not open every page. <a href="#/command">Back to the Command Center</a>.</>}
+      <PageFrame title="Dashboard" line={<>Your own cockpit: put the pops you want in one place, so you need not open every page. <a href="#/command">Back to the Command Center</a>.</>}
         actions={<PillButton size="sm" pressed={edit} onClick={() => setEdit(!edit)}>{edit ? 'Done' : 'Edit Cockpit'}</PillButton>}>
         <div className="db-wrap" data-edit={edit ? '' : undefined}>
           {ids.length === 0 ? <p className="faint">The cockpit is empty. Press Edit Cockpit and add a pop.</p> : (
@@ -109,7 +108,7 @@ export default function Dashboard() {
           )}
         </div>
         <LiveNow station={f.station ?? null} />
-      </Page>
+      </PageFrame>
     </div>
   );
 }

@@ -15,7 +15,6 @@ export const sendPin = async <T,>(path: string): Promise<T> => {
   if (!r.ok) throw new Error(j.error ?? `${r.status}`);
   return j as T;
 };
-export const whenText = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
 export type Which = 'site' | 'guest';
 export type Busy = '' | 'reveal' | 'reset' | 'push';

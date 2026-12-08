@@ -3,13 +3,11 @@
 /* ozo's theme mapping: maia-ui's type, control and spacing tokens raised one step for more room to breathe
    (6 Dec 2026: "more spacing and padding larger fonts"). Every maia-ui control and ozo's own cards read these. */
 :root {
-  /* viviv's ecto blue: the first stop of the viviv mark's spectrum (viviv site brand.json colors.spectrum[0]) */
-  --viviv-ecto: #7cf3ff;
   /* the fully collapsed Pops bubble's still glow (maia-ui DockDeck peek; design pass pop-chrome A) */
-  --dock-glow: #a99bff;
-  --dock-glow-2: #7cf3ff;
+  --dock-glow: var(--viviv-violet);
+  --dock-glow-2: var(--viviv-ecto);
   /* QR codes (maia-ui HoloQr, e.g. ShareLink's phone code): the viviv spectrum on the deep ground */
-  --qr-ground: #05050a; --qr-sheen-1: #7cf3ff; --qr-sheen-2: #a99bff; --qr-sheen-3: #ff8fd6; --qr-sheen-4: #ffd59a;
+  --qr-ground: var(--viviv-field); --qr-sheen-1: var(--viviv-ecto); --qr-sheen-2: var(--viviv-violet); --qr-sheen-3: var(--viviv-pink); --qr-sheen-4: var(--viviv-amber);
   --text-xs: 12px;
   --text-sm: 13px;
   --text-md: 14.5px;
@@ -71,16 +69,8 @@ body { font-size: var(--text-md); }
 .nowbar-seek { width: 160px; }
 .nowbar-seek .slider-row { padding: 0; }
 .nowbar-seek .slider-row input[type="range"] { margin: 0; }
-.page { max-width: 1180px; margin: 0 auto; }
-/* A page built around big things (Streams' previews) grows with the window, up to two 1100 px columns. */
-.page.page-wide { max-width: 2280px; }
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-5); margin-bottom: var(--space-6); }
-/* A phone: a page's head stacks (title and line, then its controls), so the title is never squeezed into a strip. */
-@media (max-width: 700px) { .page-head { flex-direction: column; align-items: stretch; gap: var(--space-3); } .page-head > * { min-width: 0; } }
 /* Touch: no keyboard-shortcut hints on the rail's chips (there are no keys to press). */
 @media (pointer: coarse) { .rail-chip kbd, .chip-btn kbd { display: none; } }
-.page-head h1 { margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
-.lede { margin: var(--space-2) 0 0; color: var(--ink-dim); max-width: 760px; line-height: 1.5; font-size: var(--text-lg); }
 .banner { max-width: 1180px; margin: 0 auto 18px; padding: 12px 16px; border-radius: 14px; background: var(--glass); border: 1px solid var(--hairline); color: var(--ink-dim); }
 .banner a { color: var(--ink); }
 
@@ -154,11 +144,7 @@ label.lab { display: flex; flex-direction: column; gap: var(--label-gap); font-s
 .wave-row { display: grid; grid-template-columns: 24px 220px minmax(0, 1fr); gap: 10px; align-items: center; padding: 3px 6px; border-radius: 8px; }
 .wave-row:hover { background: rgba(255,255,255,.035); }
 
-/* runs and logs */
-.runlog { border: 1px solid var(--hairline-soft); border-radius: 12px; background: rgba(0,0,0,.4); overflow: hidden; }
-.runlog-head { display: flex; align-items: center; gap: 4px; padding: 8px 10px; font-size: 12.5px; border-bottom: 1px solid var(--hairline-soft); }
-.runlog-head .link { margin-left: auto; }
-.runlog pre { margin: 0; padding: 10px; max-height: 320px; overflow: auto; font: 11.5px/1.45 var(--mono); color: var(--ink-dim); white-space: pre-wrap; word-break: break-word; }
+/* runs: the job log is maia-ui's JobLog (OutputLog) */
 .console { position: relative; background: var(--glass-strong); backdrop-filter: var(--blur-glass); border-left: 1px solid var(--hairline-soft); overflow: hidden; }
 .console-tab { position: fixed; right: 14px; bottom: 14px; z-index: 5; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--hairline); background: var(--glass-strong); color: var(--ink-dim); font: inherit; font-size: 12px; cursor: pointer; }
 .console.open .console-tab { position: absolute; top: 12px; right: 12px; bottom: auto; }

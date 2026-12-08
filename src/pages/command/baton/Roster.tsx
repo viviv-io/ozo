@@ -4,8 +4,8 @@
 // Experimental switch (the same one as the Command Center's). Glyph buttons are small to see and 36 px to hit.
 // The slot under the board is held for the Agent Feed. Controls are maia-ui's.
 import { useState, type ReactNode } from 'react';
-import { Badge, Collapsible, GlyphMark, HoloFoil, IconButton, ProgressRing, type GlyphPart } from 'maia-ui';
-import { age, ago, STATUS_TONE, type AgentRow, type Issue, type Machine, type Overview } from './api';
+import { Badge, Collapsible, GlyphMark, HoloFoil, IconButton, ProgressRing, type GlyphPart, timeAgo, shortAge } from 'maia-ui';
+import { STATUS_TONE, type AgentRow, type Issue, type Machine, type Overview } from './api';
 import { BANDS, bandCounts, bandOf, byHost, filterBand, fold, hostId, type Band } from './rosterLogic';
 import { useHoloFoil } from '../board/holoPref';
 
@@ -30,7 +30,7 @@ function Row({ r }: { r: AgentRow }) {
         <span className="ro-line faint">{r.line ?? 'claimed, no status line yet'} · {r.kind}{r.model ? ` (${r.model})` : ''}{r.subs.length ? ` · ${r.subs.length} sub-session${r.subs.length === 1 ? '' : 's'}` : ''}</span>
       </span>
       <Step r={r} />
-      <span className="ro-age faint" title={r.at}>{age(r.ageMin)}{r.source === 'heartbeat' ? ' · live' : ''}</span>
+      <span className="ro-age faint" title={r.at}>{shortAge(r.ageMin * 60_000)}{r.source === 'heartbeat' ? ' · live' : ''}</span>
     </li>
   );
 }
@@ -67,7 +67,7 @@ function NeedsYou({ waiting, foil, now }: { waiting: Issue[]; foil: boolean; now
       {waiting.length ? <Rows items={waiting} row={(i) => (
         <li key={i.number} className="ro-row ro-need">
           <span className="ro-main"><a className="bt-num mono" href={i.url} target="_blank" rel="noreferrer">#{i.number}</a> <b>{i.title}</b>{i.question && <span className="ro-line faint">{i.question}</span>}</span>
-          <span className="ro-age faint">{ago(i.lastComment?.at ?? i.lastActivity, now)}</span>
+          <span className="ro-age faint">{timeAgo(i.lastComment?.at ?? i.lastActivity, now)}</span>
         </li>
       )} /> : <p className="faint si-small">Nothing in baton is waiting on you.</p>}
     </Card>

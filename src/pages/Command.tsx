@@ -2,12 +2,11 @@
 // Every command can be copied; a Run button appears only where the runner may run it (a tools.json tool, never an
 // owner's, never one touching a Live set; a confirm for anything that makes files). Runs stream like the Tools page.
 import { useEffect, useState, type ReactNode } from 'react';
-import { emit, get, post, toast, type Job } from '../api';
-import { Empty, Page, RunLog, confirm } from '../ui/bits';
+import { emit, follow, get, post, stopJob, type Job } from '../api';
+import { Empty } from '../ui/bits';
 import { TierBadge, TierSelect, shows, useTier } from '../ui/tier';
 import './command.css';
-import { Collapsible, PillButton, PrimaryButton, ShareLink } from 'maia-ui';
-import { openHref, phoneUrl, useTailnet } from '../ui/tailnet';
+import { Collapsible, PillButton, PrimaryButton, ShareLink, toast, PageFrame, confirm, openHref, phoneUrl, useTailnet, JobLog } from 'maia-ui';
 import { TransportChip } from '../../modules/transport/TransportChip';
 
 type Change = 'read' | 'files' | 'live' | 'server';
@@ -39,7 +38,7 @@ function makeRun() {
 }
 
 function Cmd({ cmd, url, run, onRun }: { cmd: string; url?: string; run?: 'confirm' | 'direct' | null; onRun?: () => void }) {
-  const host = useTailnet();
+  const host = useTailnet({ enabled: __OZO_DEV__ });
   const phone = phoneUrl(url, host);
   return (
     <div className="cc-cmd">
@@ -80,7 +79,7 @@ function NeedCard({ n, runIt, job }: { n: Need; runIt: RunFn; job: Job | null })
         ))}
       </ul>}
       {(list.length > 6 || (n.more ?? 0) > 0) && <button type="button" className="link" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${list.length}${n.more ? ` (and ${n.more} older)` : ''}`}</button>}
-      {job && <RunLog job={job} />}
+      <JobLog job={job} follow={follow} onStop={stopJob} />
     </div>
   );
 }
@@ -96,14 +95,14 @@ function ItemCard({ i, runIt, job, labels }: { i: Item; runIt: RunFn; job: Job |
       <Cmd cmd={i.cmd} url={i.url} run={i.run} onRun={() => runIt(i.id, i.title, i.run!, i.cmd, undefined, i.changes)} />
       {i.needs && <p className="cc-needs"><b>Needs you:</b> {i.needs}</p>}
       <small className="faint">{i.verified ? `Checked ${i.verified}.` : 'Not verified yet.'}{i.tool && !i.run && i.why ? ` ozo doesn't run it: ${i.why}.` : ''}</small>
-      {job && <RunLog job={job} />}
+      <JobLog job={job} follow={follow} onStop={stopJob} />
     </div>
   );
 }
 
 /** This page on the phone: its tailnet link with Copy and a QR code to scan. */
 function PhoneLink() {
-  const host = useTailnet();
+  const host = useTailnet({ enabled: __OZO_DEV__ });
   const url = phoneUrl(typeof location !== 'undefined' ? location.href : undefined, host) ?? (host && typeof location !== 'undefined' && location.hostname === host ? location.href : null);
   return url ? <section className="card cc-phone" aria-label="Open on your phone"><small className="faint">On your phone (tailnet only)</small><ShareLink url={url} label="Command Center" /></section> : null;
 }
@@ -143,7 +142,7 @@ export default function Command({ cards, board }: { cards?: ReactNode; board?: R
 
   return (
     <div className="cc-page">
-    <Page title="Command Center" line={<>Every command you run here, by what you're doing, and what needs you now. Each works from any folder: copy it into Terminal, or press Run where ozo may run it.{sheet?.python ? <> Python is <span className="mono">{sheet.python}</span>.</> : null}</>}
+    <PageFrame title="Command Center" line={<>Every command you run here, by what you're doing, and what needs you now. Each works from any folder: copy it into Terminal, or press Run where ozo may run it.{sheet?.python ? <> Python is <span className="mono">{sheet.python}</span>.</> : null}</>}
       actions={<><TransportChip /><input className="inp cc-search" type="search" placeholder="Search commands" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search commands" autoFocus /><TierSelect /></>}>
       {err && <Empty>{err}</Empty>}
       {board}
@@ -162,7 +161,7 @@ export default function Command({ cards, board }: { cards?: ReactNode; board?: R
       ))}
       {sheet && !sheet.missing && !groups.length && <Empty>No command matches “{q}”.</Empty>}
       {sheet && !sheet.missing && <p className="faint" style={{ fontSize: 12, marginTop: 18 }}>From <span className="mono">{sheet.file}</span>; the same list as a page to read is beside it (command-center.md).</p>}
-    </Page>
+    </PageFrame>
     </div>
   );
 }

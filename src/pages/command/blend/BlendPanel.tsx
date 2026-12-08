@@ -2,14 +2,13 @@
 // weights, how long a genre may hold, how restless and how smooth the drift is, and how much chat may lean it.
 // Every change applies to the running pages within a second (they read /api/broadcast/blend): no restart.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Badge, Checkbox, GlassCard, Meter, PillButton, Segmented, Slider, Toggle } from 'maia-ui';
-import { get, post, toast } from '../../../api';
+import { Badge, Checkbox, GlassCard, Meter, PillButton, Segmented, Slider, Toggle, toast, percent } from 'maia-ui';
+import { get, post } from '../../../api';
 import { GENRES_ON_AIR } from '../../../../modules/broadcast/chat/owner';
 import { activeWeights, barsText, genreName, morphScale, type BlendEngine, type BlendSettings, type BlendView } from '../../../../modules/broadcast/blend';
 import { FM_FAMILIES, fmGenre } from '../../../../modules/broadcast/fmGenres';
 import './blend.css';
 
-const pct = (x: number) => `${Math.round(x * 100)}%`;
 const GENRES = GENRES_ON_AIR;
 const ENGINES: { value: BlendEngine; label: string }[] = [{ value: 'fm', label: `fm genres (${FM_FAMILIES.reduce((a, f) => a + f.ids.length, 0)})` }, { value: 'generate', label: `Generate (${GENRES_ON_AIR.length})` }];
 type Patch = Partial<Omit<BlendSettings, 'weights' | 'fmWeights'>> & { weights?: Record<string, number>; fmWeights?: Record<string, number> };
@@ -46,8 +45,8 @@ export default function BlendPanel() {
     return (
       <div key={id} className={`bl-row${on ? '' : ' bl-out'}`}>
         <Checkbox label={name} checked={on} onChange={(c) => setW([id], c ? 0.5 : 0)} />
-        <Slider label={`${name} weight`} hideLabel value={on ? w : 0} min={0.05} max={1} step={0.05} display={on ? pct(w) : 'out'} defaultValue={0.5} disabled={!on} onChange={(x) => setW([id], x)} />
-        <span className="bl-share">{on ? pct(share) : ''}{chat > 0 ? <span className="bl-chat" title={`${chat.toFixed(1)} fading chat votes`}> +chat</span> : null}</span>
+        <Slider label={`${name} weight`} hideLabel value={on ? w : 0} min={0.05} max={1} step={0.05} display={on ? percent(w) : 'out'} defaultValue={0.5} disabled={!on} onChange={(x) => setW([id], x)} />
+        <span className="bl-share">{on ? percent(share) : ''}{chat > 0 ? <span className="bl-chat" title={`${chat.toFixed(1)} fading chat votes`}> +chat</span> : null}</span>
       </div>
     );
   };
@@ -93,7 +92,7 @@ export default function BlendPanel() {
         <Slider label="Hold at most" value={s.maxBars} min={4} max={256} step={4} display={barsText(s.maxBars)} defaultValue={128} onChange={(x) => change({ maxBars: x, ...(x < s.minBars ? { minBars: x } : {}) })} />
         <Slider label="Drift" value={s.drift} min={0} max={1} step={0.05} display={s.drift < 0.34 ? 'steady' : s.drift < 0.67 ? 'moving' : 'restless'} defaultValue={0.5} onChange={(x) => change({ drift: x })} />
         <Slider label="Path" value={s.smooth} min={0} max={1} step={0.05} display={s.smooth < 0.34 ? 'jumps around' : s.smooth < 0.67 ? 'mixed' : 'neighbours'} defaultValue={0.5} onChange={(x) => change({ smooth: x })} />
-        <Slider label="Chat pull" value={s.chatPull} min={0} max={1} step={0.05} display={s.chatPull === 0 ? 'ignored' : `up to ${pct(s.chatPull)}`} defaultValue={0.4} onChange={(x) => change({ chatPull: x })} />
+        <Slider label="Chat pull" value={s.chatPull} min={0} max={1} step={0.05} display={s.chatPull === 0 ? 'ignored' : `up to ${percent(s.chatPull)}`} defaultValue={0.4} onChange={(x) => change({ chatPull: x })} />
         <Slider label="Density" value={s.density} min={0} max={1} step={0.05} display={s.density < 0.4 ? 'sparse' : s.density > 0.6 ? 'busy' : 'the genre’s own'} defaultValue={0.5} onChange={(x) => change({ density: x })} />
         <Slider label="Density drift" value={s.densityDrift} min={0} max={1} step={0.05} display={s.densityDrift === 0 ? 'held' : s.densityDrift < 0.5 ? 'wanders a little' : 'wanders a lot'} defaultValue={0.3} onChange={(x) => change({ densityDrift: x })} />
         <Slider label="Morph" value={s.morph} min={0} max={1} step={0.05} display={`melds ×${morphScale(s.morph).toFixed(2)} ${s.morph < 0.4 ? '(long)' : s.morph > 0.6 ? '(quick)' : '(their own)'}`} defaultValue={0.5} onChange={(x) => change({ morph: x })} />

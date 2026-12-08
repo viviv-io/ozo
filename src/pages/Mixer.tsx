@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { BusCapture } from '../../modules/capture/BusCapture';
 import { audioUrl, get } from '../api';
 import { useRoute } from '../router';
-import { Empty, Page, useLoad } from '../ui/bits';
-import { PillButton, PrimaryButton, Select, Slider, TabPanel, Tabs } from 'maia-ui';
+import { Empty } from '../ui/bits';
+import { PillButton, PrimaryButton, Select, Slider, TabPanel, Tabs, PageFrame, useLoad } from 'maia-ui';
 import { busRouted, routing } from '../../modules/bus';
 import { ConsoleView, RoutingView } from './mixer/BusViews';
 
@@ -17,14 +17,14 @@ export default function Mixer() {
   const { qs } = useRoute();
   const [view, setView] = useState<View>((qs.get('view') as View) ?? 'stems');
   return (
-    <Page title="Mixer" line="Stems of a song played together, and ozo’s bus: every source’s channel, group and aux buses, sends, sidechains and output devices.">
+    <PageFrame title="Mixer" line="Stems of a song played together, and ozo’s bus: every source’s channel, group and aux buses, sends, sidechains and output devices.">
       <Tabs<View> label="Mixer view" id="mixer-view" value={view} onChange={setView}
         tabs={[{ value: 'stems', label: 'Stems' }, { value: 'console', label: 'Console' }, { value: 'routing', label: 'Routing' }]} />
       <TabPanel id="mixer-view" value="stems">{view === 'stems' && <Stems />}</TabPanel>
       <TabPanel id="mixer-view" value="console">{view === 'console' && <ConsoleView />}</TabPanel>
       <TabPanel id="mixer-view" value="routing">{view === 'routing' && <RoutingView />}</TabPanel>
       <BusCapture />
-    </Page>
+    </PageFrame>
   );
 }
 
@@ -77,7 +77,7 @@ function Stems() {
   const flip = (set: Set<string>, p: string) => { const n = new Set(set); n.has(p) ? n.delete(p) : n.add(p); return n; };
   return (
     <>
-      <p className="lede">Faders, mute and solo don’t change any file; use Song flow’s Mix to render a new mix.</p>
+      <p className="page-frame-line">Faders, mute and solo don’t change any file; use Song flow’s Mix to render a new mix.</p>
       <div className="row">{songs.length > 0 && <Select label="Song" layout="bare" value={song?.name ?? ''} onChange={setName} options={songs.map((s) => ({ value: s.name, label: s.name }))} />}
         <PrimaryButton disabled={!chs.length} onClick={toggle}>{playing ? 'Stop' : 'Play'}</PrimaryButton></div>
       {!songs.length && <Empty>No song has stems yet. Build one in Song flow.</Empty>}

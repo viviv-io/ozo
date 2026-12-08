@@ -3,13 +3,12 @@
 // 24 hours, 7 or 30 days. Aggregates only. When the token lacks a permission, says exactly which one to add and offers
 // demo data. Charts and controls are maia-ui's (StatTile, TimeSeries, RankedBars, ShareBar, Segmented).
 import { useEffect, useState } from 'react';
-import { Badge, EmptyState, GlassCard, PillButton, RankedBars, Segmented, ShareBar, StatTile, TimeSeries, compactNumber, formatBytes } from 'maia-ui';
+import { Badge, EmptyState, GlassCard, PillButton, RankedBars, Segmented, ShareBar, StatTile, TimeSeries, compactNumber, formatBytes, percent } from 'maia-ui';
 import { bucketLabel, countryName, loadAnalytics, when, type AnalyticsView, type Range, type SiteStats, type ZoneStats } from './api';
 
 const RANGE_OPTIONS = [{ value: '24h', label: '24 hours' }, { value: '7d', label: '7 days' }, { value: '30d', label: '30 days' }] as const;
 const RANGE_WORDS: Record<Range, string> = { '24h': 'the last 24 hours', '7d': 'the last 7 days', '30d': 'the last 30 days' };
 const DATA_TONE = { live: 'live', partial: 'warn', missing: 'error' } as const;
-const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
 const VITAL_STATUS = { good: 'good', 'needs improvement': 'warning', poor: 'critical' } as const;
 
 function Needs({ a, onDemo }: { a: AnalyticsView; onDemo: () => void }) {
@@ -34,7 +33,7 @@ function SiteCard({ s, range }: { s: SiteStats; range: Range }) {
   const v = s.vitals;
   const vital = (label: string, x: NonNullable<SiteStats['vitals']>['lcp'], unit: 'ms' | '') => (
     <StatTile label={label} value={x.p75 === null ? '—' : unit === 'ms' ? (x.p75 >= 1000 ? `${(x.p75 / 1000).toFixed(1)} s` : `${x.p75} ms`) : x.p75.toFixed(2)}
-      status={x.rating ? VITAL_STATUS[x.rating] : undefined} note={x.rating ? `p75 · ${x.rating} · ${pct(x.good)} good` : 'no samples'} />
+      status={x.rating ? VITAL_STATUS[x.rating] : undefined} note={x.rating ? `p75 · ${x.rating} · ${percent(x.good)} good` : 'no samples'} />
   );
   return (
     <GlassCard variant="panel" className="si-site cf-an-site">
@@ -83,7 +82,7 @@ function ZoneCard({ z, range }: { z: ZoneStats; range: Range }) {
           <div className="cf-an-tiles">
             <StatTile label="Requests" value={z.requests} trend={series.length > 1 ? series.map((p) => p.value) : undefined} note={RANGE_WORDS[range]} />
             <StatTile label="Bandwidth" value={formatBytes(z.bytes)} note={`${formatBytes(z.cachedBytes)} from cache`} />
-            <StatTile label="Served from cache" value={pct(z.cachedShare)} note={`${compactNumber(z.cachedRequests)} requests`} />
+            <StatTile label="Served from cache" value={percent(z.cachedShare)} note={`${compactNumber(z.cachedRequests)} requests`} />
             <StatTile label="Page views" value={z.pageViews} note="as the edge counts them" />
             <StatTile label="Threats" value={z.threats} note="requests Cloudflare judged as threats" />
           </div>
