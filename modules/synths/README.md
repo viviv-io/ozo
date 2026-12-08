@@ -14,8 +14,8 @@ ozo's own synth engines, one folder per kind of synthesis, on a small shared cor
   `hostIn`. See `vocoder/README.md`. Demo: `vocoder/demo.html`.
 - `texture/`: **sasas**, noise and texture beds (wind, rain, vinyl, room tone, tape hiss, sub drone, hum) with pitched
   noise on the keys. See `texture/README.md`. Demo: `texture/demo.html`.
-- `nature/`: the **nature bed** (name pending), outdoor beds that never loop: water, birds, insects, fire, wind and
-  thunder, synthesised, on an XY pad with scenes, a seed and event keys. Its page is `#/nature`. See `nature/README.md`.
+- `nature/`: **murum**, the nature bed, outdoor beds that never loop: water, birds, insects, fire, wind and
+  thunder, synthesised, on an XY pad with scenes, a seed and event keys. Its page is `#/murum`. See `nature/README.md`.
 - `sub37/`: **wubuw**, a fat two-oscillator analog-style mono synth: morphing oscillators with hard sync, a locked sub,
   noise and feedback into a 2x-oversampled zero-delay-feedback ladder (6 to 24 dB), two looping envelopes, two LFOs, a
   mod matrix, mono or duo with glide. See `sub37/README.md`. Demo: `sub37/demo.html`.

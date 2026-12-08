@@ -54,7 +54,7 @@ function clock(): Timers & { advance(ms: number): void } {
 describe('registry', () => {
   it('lists every engine with unique ids, public names and phrases', () => {
     expect(INSTRUMENTS.map((i) => i.id)).toEqual(['three-osc', 'wavetable', 'vox', 'pipip', 'fm', 'additive', 'drums', 'physical', 'sampler', 'vocoder', 'texture', 'sub37', 'granular', 'catcher', 'macro-osc', 'resonator', 'nature']);
-    expect(INSTRUMENTS.map((i) => i.name)).toEqual(['wawaw', 'tabat', 'vovov', 'pipip', 'ziriz', 'humuh', 'tumut', 'gonog', 'lupul', 'robor', 'sasas', 'wubuw', 'dusud', 'nemen', 'polop', 'rinir', 'nature']);
+    expect(INSTRUMENTS.map((i) => i.name)).toEqual(['wawaw', 'tabat', 'vovov', 'pipip', 'ziriz', 'humuh', 'tumut', 'gonog', 'lupul', 'robor', 'sasas', 'wubuw', 'dusud', 'nemen', 'polop', 'rinir', 'murum']);
     expect(registryProblems(INSTRUMENTS, {})).toEqual([]);
   });
 

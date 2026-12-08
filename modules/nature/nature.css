@@ -1,9 +1,8 @@
-/* The nature bed page (look C, Scene cards, with B's layer strips). Dark only; ozo's tokens for ink, glass and hairlines. */
+/* murum's page, the nature bed (look C, Scene cards, with B's layer strips). Dark only; ozo's tokens for ink, glass and hairlines. */
 .nb { display: flex; flex-direction: column; gap: 16px; padding-bottom: 32px; container-type: inline-size; }
 .nb .card + .card { margin-top: 0; }
 .nb-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
 .nb-h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
-.nb-pending { font-size: 11px; font-weight: 500; color: var(--ink-faint); border: 1px dashed var(--hairline); border-radius: 999px; padding: 2px 8px; }
 .nb-dim { color: var(--ink-faint); font-size: 12px; }
 .nb-about { max-width: 640px; line-height: 1.5; font-size: 13px; color: var(--ink-dim); }
 .nb-top-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }

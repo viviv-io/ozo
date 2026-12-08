@@ -12352,19 +12352,17 @@
     },
     {
       "schema": "ozo.plugin/1",
-      "id": "ozo.engine.nature",
-      "name": "nature",
-      "title": "nature · Nature beds (name pending)",
+      "id": "ozo.engine.murum",
+      "name": "murum",
+      "title": "murum · Nature beds",
       "kind": "engine",
       "format": "ozo-native",
       "version": "0.1.0",
       "summary": "Generative outdoor scenes: bubble resonators, FM bird calls, cricket pulse trains, formant frogs, fire, wind and thunder, all synthesised.",
-      "family": "Nature beds (name pending)",
+      "family": "Nature beds",
       "tags": [
         "nature",
         "beds",
-        "name",
-        "pending",
         "generative",
         "outdoor",
         "scenes",
@@ -12689,7 +12687,7 @@
         "No version of its own: the catalog uses ozo's package version.",
         "No Playground ports declared in code: listed as notes in and audio out."
       ],
-      "hash": "sha256-320e879f17976ace41d9abd202904f4e24cfa86c29c262f386fa3cb162d169b2"
+      "hash": "sha256-2cf32c5f96cf6f94b3ef5d14fd8fe2f623ed359b5ea9720ab83a91e216a0f4a1"
     },
     {
       "schema": "ozo.plugin/1",

@@ -1,8 +1,8 @@
-// The nature bed's page (#/nature), look C "Scene cards" from the ozo-nature-bed design pass (picked 7 Dec 2026), with
+// murum's page (#/murum), the nature bed, look C "Scene cards" from the ozo-nature-bed design pass (picked 7 Dec 2026), with
 // B's vertical layer strips, which the owner also liked. Scenes as big cards first; under them the XY pad (X time of
 // day, Y closeness) with the weather in four steps and Warmth, the seed, and the event pads for playing; then the
 // six layer strips. Controls are maia-ui's only. Under Reduce Motion the sparks on the pad hold still.
-// The engine is modules/synths/nature (name pending: murum, kirik or lulul).
+// The engine is modules/synths/nature (public name murum, picked 7 Dec 2026).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Collapsible, GlyphMark, HoldPad, LevelMeter, PadGrid, PillButton, Segmented, Slider, XYPad, useReducedMotion, type GlyphPart,
@@ -100,7 +100,7 @@ export default function NaturePage() {
   }, [engine, reduced]);
 
   // Capture takes the bed's output after its limiter, and the events played as notes.
-  const cap = useCapture({ tool: 'nature', sources: [engine], describe: () => ({ source: { id: engine.id, name: 'nature bed' }, preset: scene || undefined, changed: changedParams(engine, scene || undefined) }) });
+  const cap = useCapture({ tool: 'nature', sources: [engine], describe: () => ({ source: { id: engine.id, name: 'murum' }, preset: scene || undefined, changed: changedParams(engine, scene || undefined) }) });
   const fire = (kind: (typeof EVENT_KEYS)[number], vel = 0.85) => { engine.noteOn(kind.note, vel); cap.note(true, kind.note, vel); cap.note(false, kind.note, 0); setFired(kind.label); };
   useMidiChoice(useCallback((ev: MidiEvent) => {
     if (ev.kind !== 'on') return;
@@ -113,12 +113,12 @@ export default function NaturePage() {
   const marks = PRESETS.slice(0, 4).map((s) => ({ id: s.name, label: s.name, x: s.values['scene.time'] ?? 0, y: s.values['scene.near'] ?? 0, tier: scene === s.name ? ('parent' as const) : undefined }));
 
   return (
-    <EngineTheme engine="nature" label="nature bed">
+    <EngineTheme engine="murum" label="murum">
       <div className="nb" data-reduced={reduced || undefined}>
         <header className="nb-top">
           <div>
-            <h1 className="nb-h1"><LG k="nature" size={26} tint="#ffd59a" /> nature bed <span className="nb-pending" title="Name being picked: murum, kirik or lulul">name pending</span></h1>
-            <MidiChip scope="nature" scopeName="nature bed" />
+            <h1 className="nb-h1"><LG k="nature" size={26} tint="#ffd59a" /> murum <span className="nb-dim">nature bed</span></h1>
+            <MidiChip scope="nature" scopeName="murum" />
             <p className="nb-dim nb-about">Outdoor beds that never loop: water, birds, insects, fire, wind and thunder, all synthesised. Pick a scene, move the pad, change the seed for a new variation.</p>
           </div>
           <div className="nb-top-right">

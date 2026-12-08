@@ -1,4 +1,4 @@
-// The nature bed engine (code name nature; public name pending), behind the shared SynthEngine interface, so a page
+// The nature bed engine (public name murum, code name nature), behind the shared SynthEngine interface, so a page
 // or the instrument registry can drive it like the other synths. Like sasas it sits beside PolyEngine: one
 // AudioWorklet runs the whole scene (NatureCore in dsp.ts), and it reuses the core's Master (volume, limiter, analyser).
 // The scene runs free once started (`run(true)`); keys fire events (a bird call, a log pop, thunder), velocity is
@@ -13,7 +13,7 @@ export interface NatureLevel { rms: number; peak: number; running: boolean; voic
 
 export class NatureEngine implements SynthEngine {
   readonly id = 'nature';
-  readonly name = 'nature bed';
+  readonly name = 'murum';
   readonly params: readonly ParamSpec[] = PARAMS;
   readonly presets: readonly Preset[] = PRESETS;
   private ctx: AudioContext | null = null;
@@ -60,7 +60,7 @@ export class NatureEngine implements SynthEngine {
         for (const m of this.queue) node.port.postMessage(m);
         this.queue = [];
         this.resolveReady();
-      }, (err: unknown) => console.error('nature bed: could not start', err));
+      }, (err: unknown) => console.error('murum: could not start', err));
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
     return this.ctx;

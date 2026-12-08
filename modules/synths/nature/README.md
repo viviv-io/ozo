@@ -1,10 +1,10 @@
-# The nature bed engine (code name nature; name pending)
+# murum, the nature bed engine (code name nature)
 
 Outdoor beds that never loop: water, birds, insects, fire, wind and thunder, all synthesised in an AudioWorklet. Its
-page is `#/nature` (`modules/nature/NaturePage.tsx`), look C "Scene cards" from the `ozo-nature-bed` design pass with
-look B's layer strips. In Instruments it has a small bar (start the bed, its level, a link to the page). The public
-name is still being picked: murum, kirik or lulul. Until then it shows as "nature bed" and the glyph is listed as
-name pending.
+page is `#/murum` (`modules/nature/NaturePage.tsx`), look C "Scene cards" from the `ozo-nature-bed` design pass with
+look B's layer strips. In Instruments it has a small bar (start the bed, its level, a link to the page). Its public
+name is **murum**, a murmur like a brook (picked 7 Dec 2026, recorded in the viviv name catalogue); the code
+name stays `nature`, as sasas's is `texture`.
 
 ## The sound
 
