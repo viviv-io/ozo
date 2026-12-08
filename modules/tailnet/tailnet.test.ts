@@ -1,8 +1,6 @@
 // Tailnet access: owner-only routes answer this Mac, or its owner through tailscale serve; nobody else.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { setTailnetSelf } from 'maia-ui/tailnet';
-import { routes as records } from '../records/routes';
-import { routesFor as scriptsFor } from '../scripts/routes';
 import { ownerHere, ownerWrite, routes } from './index';
 
 const HOST = 'box.tail0000.ts.net';
@@ -38,15 +36,6 @@ describe('routes', () => {
     const res = await routes(req('http://127.0.0.1:47137/api/tailnet'));
     expect(await res!.json()).toEqual({ host: HOST });
   });
-  test('records: the owner on the tailnet gets past the guard, another login does not', async () => {
-    const other = await records(req(`https://${HOST}:5847/api/records`, { 'tailscale-user-login': 'friend@example.com' }));
-    expect(other!.status).toBe(403);
-    const owner = await records(req(`https://${HOST}:5847/api/records`, { 'tailscale-user-login': OWNER }));
-    expect(owner!.status).not.toBe(403);
-  });
-  test('scripts runs: a cross-site page on the phone is refused', async () => {
-    const run = scriptsFor(true);
-    const res = await run(req(`https://${HOST}:5847/api/scripts/run`, { 'tailscale-user-login': OWNER, origin: 'https://evil.example', 'content-type': 'application/json' }, 'POST'));
-    expect(res!.status).toBe(403);
-  });
+  // The records and scripts guard checks moved with those routes to viviv-io/starfield (server/modules).
+
 });

@@ -4,9 +4,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ENROLL_SERVICE, ENVS, GUEST_SERVICE, OWNER_KEY_SERVICE, PROJECTS, SERVICE, TOTP_SERVICE, enroll, guest, ownerKey, totp, newPin, push, readPin, reset, savePin, type Exec } from './index';
-import { makeRoutes } from './routes';
 import { parseHash, derive, safeEqual } from '../ozo-fm/gate/gate';
-import type { Ctx } from '../../server/http';
 
 /** A fake Keychain and wrangler: records every argv and stdin, so the tests can see the PIN never rides in argv. */
 function fake(opts: { failProject?: string } = {}) {
@@ -115,62 +113,9 @@ test('guest: the code to its own Keychain item, GUEST_PIN_HASH and GUEST_EXPIRES
   expect(guest('1234', 0, run, path)).rejects.toThrow();
 }, 20_000);
 
-// ---------- the routes ----------
-const api = {
-  overview: async () => ({ hasPin: true, length: 4, service: SERVICE, projects: PROJECTS, state: { at: null, action: null, pushes: [] }, guest: { has: false, expires: null } }),
-  readPin: async (_run?: unknown, service?: string) => (service === GUEST_SERVICE ? '1357' : '2468'),
-  reset: async () => ({ at: 'now', action: 'reset' as const, pushes: [] }),
-  push: async () => ({ at: 'now', action: 'push' as const, pushes: [] }),
-};
-const guestCalls: { code: string; hours: number }[] = [];
-const fullApi = {
-  ...api,
-  guest: async (code: string, hours: number) => { guestCalls.push({ code, hours }); if (!/^\d{4}$/.test(code)) throw new Error('a guest code is four digits'); return { at: 'now', action: 'guest' as const, pushes: [], guestExpires: '2026-12-08T00:00:00.000Z' }; },
-  endGuest: async () => ({ at: 'now', action: 'guest' as const, pushes: [], guestExpires: '2026-12-07T00:00:00.000Z' }),
-};
-const routes = makeRoutes(fullApi, async () => ({ 'ozo-site': [{ environment: 'production', created: '2999-01-01T00:00:00Z', stage: 'deploy', status: 'success' }] }));
-const ctx = (path: string, o: { method?: string; host?: string; ip?: string; headers?: Record<string, string> } = {}): Ctx => {
-  const url = new URL(`http://${o.host ?? '127.0.0.1:47137'}${path}`);
-  const req = new Request(url, { method: o.method ?? 'GET', headers: o.headers });
-  return { req, url, p: url.pathname, q: url.searchParams, m: req.method, ip: 'ip' in o ? o.ip : '127.0.0.1' };
-};
-const POST = { method: 'POST', headers: { 'X-Site-Pin': '1' } };
 
-test('routes: the overview never holds the PIN; Reveal does', async () => {
-  const o = await routes(ctx('/api/site-pin'));
-  expect(o!.status).toBe(200);
-  expect(await o!.text()).not.toContain('2468');
-  const r = await routes(ctx('/api/site-pin/reveal', POST));
-  expect(await r!.json()).toEqual({ pin: '2468' });
-  expect(r!.headers.get('Cache-Control')).toBe('no-store');
-  expect((await routes(ctx('/api/site-pin/reset', POST)))!.status).toBe(200);
-  expect(await routes(ctx('/api/other'))).toBeNull();
-});
 
-test('routes refuse anything not from this Mac: peer address, Host, Origin', async () => {
-  for (const c of [
-    ctx('/api/site-pin/reveal', { ...POST, ip: '192.168.1.20' }),
-    ctx('/api/site-pin/reveal', { ...POST, ip: '10.0.0.2' }),
-    ctx('/api/site-pin/reveal', { ...POST, ip: undefined as unknown as string }),
-    ctx('/api/site-pin/reveal', { ...POST, host: 'evil.example' }),
-    ctx('/api/site-pin/reveal', { ...POST, host: '192.168.1.5:47137' }),
-    ctx('/api/site-pin/reveal', { method: 'POST', headers: { 'X-Site-Pin': '1', Origin: 'https://evil.example' } }),
-    ctx('/api/site-pin', { ip: '203.0.113.4' }),
-  ]) {
-    const r = await routes(c);
-    expect(r!.status).toBe(403);
-    expect(await r!.text()).not.toContain('2468');
-  }
-  expect((await routes(ctx('/api/site-pin/reveal', { ...POST, ip: '::1' })))!.status).toBe(200);
-  expect((await routes(ctx('/api/site-pin/reveal', { ...POST, ip: '::ffff:127.0.0.1' })))!.status).toBe(200);
-});
 
-test('routes: Reveal and Reset only by POST with the X-Site-Pin header (no cross-site form or GET can fire them)', async () => {
-  expect((await routes(ctx('/api/site-pin/reveal')))!.status).toBe(405);
-  expect((await routes(ctx('/api/site-pin/reset', { method: 'POST' })))!.status).toBe(403);
-  expect((await routes(ctx('/api/site-pin/reset', { method: 'POST', headers: { 'Content-Type': 'text/plain' } })))!.status).toBe(403);
-  expect((await routes(ctx('/api/site-pin', POST)))!.status).toBe(405);
-});
 
 test('owner sign-in secrets: made here, Keychain via stdin, pushed via stdin, never in argv; the owner key is reused', async () => {
   const f = fake();
@@ -229,13 +174,6 @@ test('join: a new site gets the shared secrets unchanged, and the open guest cod
   expect(secrets.has('GUEST_PIN_HASH:ozo-studio/preview')).toBe(false);
 });
 
-test('routes: Reveal Guest returns the guest code from its own Keychain item, only through the same guard', async () => {
-  const r = await routes(ctx('/api/site-pin/reveal-guest', POST));
-  expect(await r!.json()).toEqual({ pin: '1357' });
-  expect((await routes(ctx('/api/site-pin/reveal-guest')))!.status).toBe(405);
-  expect((await routes(ctx('/api/site-pin/reveal-guest', { ...POST, ip: '10.0.0.2' })))!.status).toBe(403);
-  expect((await routes(ctx('/api/site-pin/reveal-guest', { method: 'POST' })))!.status).toBe(403);
-});
 
 test('overview: a guest code counts only while its window is open, and the overview never holds a code', async () => {
   const { overview } = await import('./index');
@@ -252,51 +190,9 @@ test('overview: a guest code counts only while its window is open, and the overv
   expect((await overview(run, path)).guest).toEqual({ has: false, expires: null });
 });
 
-const post = (path: string, body: unknown, o: { ip?: string; headers?: Record<string, string>; host?: string } = {}) => {
-  const url = new URL(`http://${o.host ?? '127.0.0.1:47137'}${path}`);
-  const req = new Request(url, { method: 'POST', headers: { 'X-Site-Pin': '1', ...(o.headers ?? {}) }, body: typeof body === 'string' ? body : JSON.stringify(body) });
-  return { req, url, p: url.pathname, q: url.searchParams, m: 'POST', ip: 'ip' in o ? o.ip : '127.0.0.1' } as Ctx;
-};
 
-test('routes: Set Guest Code takes the code in the body only, behind the same guard, and never echoes it', async () => {
-  guestCalls.length = 0;
-  const r = await routes(post('/api/site-pin/guest', { code: '4242', hours: 4 }));
-  expect(r!.status).toBe(200);
-  expect(await r!.text()).not.toContain('4242');
-  expect(guestCalls).toEqual([{ code: '4242', hours: 4 }]);
-  // not from a URL: a query string carries nothing
-  guestCalls.length = 0;
-  const q = await routes(post('/api/site-pin/guest?code=4242&hours=4', {}));
-  expect(q!.status).toBe(500);
-  expect(guestCalls[0]!.code).toBe('');
-  // the guard
-  expect((await routes(post('/api/site-pin/guest', { code: '4242', hours: 4 }, { ip: '10.0.0.2' })))!.status).toBe(403);
-  expect((await routes(post('/api/site-pin/guest', { code: '4242', hours: 4 }, { host: 'evil.example' })))!.status).toBe(403);
-  expect((await routes(post('/api/site-pin/guest', { code: '4242', hours: 4 }, { headers: { 'X-Site-Pin': '' } })))!.status).toBe(403);
-  expect((await routes(ctx('/api/site-pin/guest')))!.status).toBe(405);
-  // junk and too large
-  expect((await routes(post('/api/site-pin/guest', 'not json')))!.status).toBe(400);
-  expect((await routes(post('/api/site-pin/guest', 'x'.repeat(500))))!.status).toBe(413);
-  // a bad code's error never contains the code
-  const bad = await routes(post('/api/site-pin/guest', { code: '12', hours: 4 }));
-  expect(bad!.status).toBe(500);
-  expect(await bad!.text()).not.toContain('"12"');
-});
 
-test('routes: End Now goes through the same guard', async () => {
-  expect((await routes(post('/api/site-pin/guest-end', {})))!.status).toBe(200);
-  expect((await routes(post('/api/site-pin/guest-end', {}, { ip: '10.0.0.2' })))!.status).toBe(403);
-  expect((await routes(post('/api/site-pin/guest-end', {}, { headers: { 'X-Site-Pin': '' } })))!.status).toBe(403);
-});
 
-test('routes: status reads deployments, is GET only, and is loopback only', async () => {
-  const r = await routes(ctx('/api/site-pin/status'));
-  expect(r!.status).toBe(200);
-  const j = await r!.json() as { sites: { project: string; env: string }[] };
-  expect(j.sites).toHaveLength(PROJECTS.length * 2);
-  expect((await routes(post('/api/site-pin/status', {})))!.status).toBe(405);
-  expect((await routes(ctx('/api/site-pin/status', { ip: '10.0.0.2' })))!.status).toBe(403);
-});
 
 test('endGuest: GUEST_EXPIRES moves to a minute ago on every project, the Keychain code goes, and no code is in argv or the state', async () => {
   const { endGuest } = await import('./index');
@@ -313,20 +209,3 @@ test('endGuest: GUEST_EXPIRES moves to a minute ago on every project, the Keycha
   expect(readFileSync(path, 'utf8')).not.toContain('5150');
 });
 
-test('routes: instant status asks each site for its fingerprint, records the time to live once, and names a failed write', async () => {
-  const { guest: realGuest } = await import('./index');
-  void realGuest;
-  const ins = { fp: 'abc123', at: '2026-12-07T12:00:00.000Z', liveAt: {} as Record<string, string> };
-  const base = { hasPin: true, length: 4, service: 's', projects: PROJECTS, guest: { has: true, expires: null } };
-  const mk = (state: object) => makeRoutes({ ...fullApi, overview: async () => ({ ...base, state }) as never },
-    async () => null,
-    async (want) => PROJECTS.flatMap((project) => ['production', 'preview'].map((env) => ({ project, env, host: 'h', seen: project === 'ozo-fm' ? want : null, ok: project === 'ozo-fm', ...(project === 'ozo-fm' ? {} : { note: 'asked; not showing the new code yet' }) }))),
-    (keys) => { for (const k of keys) ins.liveAt[k] = '2026-12-07T12:00:04.000Z'; return { at: null, action: null, pushes: [], instant: ins } as never; });
-  const r = await mk({ at: ins.at, action: 'guest', pushes: [], instant: ins })(ctx('/api/site-pin/status'));
-  const j = await r!.json() as { mode: string; sites: { project: string; env: string; state: string; seconds?: number }[] };
-  expect(j.mode).toBe('instant');
-  expect(j.sites.find((s) => s.project === 'ozo-fm' && s.env === 'production')).toMatchObject({ state: 'live', seconds: 4 });
-  expect(j.sites.find((s) => s.project === 'ozo-site')!.state).toBe('waiting');
-  const f = await (await mk({ at: ins.at, action: 'guest', pushes: [{ project: 'all', env: 'all', ok: false, at: ins.at, secret: 'GATE_DB', note: 'no such database ozo-gate' }] })(ctx('/api/site-pin/status')))!.json() as { sites: { state: string; note: string }[] };
-  expect(f.sites.every((s) => s.state === 'failed' && s.note.includes('no such database'))).toBe(true);
-});

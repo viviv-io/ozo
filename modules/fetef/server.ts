@@ -8,18 +8,20 @@
 // first ask and kept warm: a copy older than two minutes still answers at once while one rebuild runs behind it. No
 // timers, no watchers: CPU stays quiet until someone searches. Text shaped like a key never enters the index.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, extname, join } from 'node:path';
 import { fail, json, type Ctx } from '../../server/http';
 import { SANDBOX, parseCsv } from '../library';
 import { sounds } from '../library/sounds';
 import { capturesDir } from '../settings';
 import { ownerHere } from '../tailnet';
-import { DESIGN_PASS } from '../promo/index';
 import { DOCS_ORIGIN } from '../docs-public/index';
-import { loadCfg, ping } from '../health/index';
+import { loadCfg, ping } from '../services';
 import { clean, fingerprint, scrub, type Entry } from './core';
 import { readDesigns } from './designs';
 
+/** The design-pass folder (the same default starfield's promo uses; OZO_DESIGN_PASS moves it). */
+export const DESIGN_PASS = process.env.OZO_DESIGN_PASS ?? join(homedir(), 'singularity/viviv/personal/design-pass');
 /** Where the fm page and the design-pass inbox live (both loopback; the screen swaps in the tailnet name for phones). */
 export const FM_ORIGIN = process.env.OZO_FM_ORIGIN ?? 'http://127.0.0.1:5848';
 export const PASS_INBOX = process.env.OZO_PASS_INBOX ?? 'http://127.0.0.1:4377';

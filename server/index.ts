@@ -59,28 +59,15 @@ if (broadcast) MODULES.push((await import('../modules/streams/routes')).steer, b
 // Feature timeline (#/command/timeline): dev server only, loopback only, read only; a public server never imports it.
 const timeline: typeof import('../modules/timeline/routes') | null = DEV ? await import('../modules/timeline/routes') : null;
 if (timeline) MODULES.push(timeline.routes);
-// Records (#/command/records): dev server only, loopback only, read only; secrets show only as their Keychain service.
-const records: typeof import('../modules/records/routes') | null = DEV ? await import('../modules/records/routes') : null;
-if (records) MODULES.push(records.routes);
-// Scripts (#/command/scripts): dev server only, loopback only; runs only exact read-only commands from the registry.
-const scripts: typeof import('../modules/scripts/routes') | null = DEV ? await import('../modules/scripts/routes') : null;
-if (scripts) MODULES.push(scripts.routes);
 // Docs counts (the Command center's docs card): dev server only, loopback only, read only; asks the docs app on this Mac.
 const docsPublic: typeof import('../modules/docs-public/routes') | null = DEV ? await import('../modules/docs-public/routes') : null;
 if (docsPublic) MODULES.push(docsPublic.routes);
 // Build sizes (dev only): the Command center's Build sizes card.
 const sizes: typeof import('../modules/sizes/routes') | null = DEV ? await import('../modules/sizes/routes') : null;
 if (sizes) MODULES.push(sizes.routes);
-// Health (#/command/health and the VS Code health view): dev server only, loopback only, read only; ports, states and counts.
-const healthAll: typeof import('../modules/health/routes') | null = DEV ? await import('../modules/health/routes') : null;
-if (healthAll) MODULES.push(healthAll.routes);
 // Performance HUD machine readings (CPU, load, memory, GPU, running streams): dev server only, loopback only, GET only.
 const hudRoutes: typeof import('../modules/hud/server') | null = DEV ? await import('../modules/hud/server') : null;
 if (hudRoutes) MODULES.push(hudRoutes.routes);
-// Site PIN (#/command, the Site PIN card): dev server only, loopback only; reads and resets the private sites' PIN in
-// the Keychain. A public server never imports it.
-const sitePin: typeof import('../modules/site-pin/routes') | null = DEV ? await import('../modules/site-pin/routes') : null;
-if (sitePin) MODULES.push(sitePin.routes);
 // Capture (#/instruments and every engine demo): stages look-back captures into Staging; dev server only, loopback only.
 const captureRoutes: typeof import('../modules/capture/server') | null = DEV ? await import('../modules/capture/server') : null;
 if (captureRoutes) MODULES.push(captureRoutes.routes);
@@ -90,58 +77,17 @@ MODULES.push((await import('../modules/library-builder/server')).routes);
 if (DEV) MODULES.push((await import('../modules/ozo-fm/server')).routes);
 // Tailnet name (phone links on the Command center): dev server only; read at runtime, see modules/tailnet.
 if (DEV) MODULES.push((await import('../modules/tailnet')).routes);
+// The Command center's own routes (sites, Cloudflare, baton, previews, the voice queue, records, scripts, the web rail,
+// health, the Approve inbox, promo, station source, the Card Board, the Site PIN card, the home) are starfield's server
+// now (viviv-io/starfield server/, on ozo's server kit). It hands everything else on to this server.
 // Streams (#/command/streams): the virtual stream manager's page; dev server and station only, this Mac only unless
 // station.json opts the tailnet in. A public server never imports it.
 const streamsRoutes: typeof import('../modules/streams/routes') | null = DEV || STATION ? await import('../modules/streams/routes') : null;
 if (streamsRoutes) MODULES.push(streamsRoutes.routes);
-// Promo (#/command/promo, the marketing section) and hypership's quick links: dev server only. Reads answer
-// this Mac and its owner on the tailnet; running the promo command and opening Finder are this Mac only.
-const promoRoutes: typeof import('../modules/promo/routes') | null = DEV ? await import('../modules/promo/routes') : null;
-if (promoRoutes) MODULES.push(promoRoutes.routes);
-// Sites (#/command/sites): what's live on each site, the deploy history and the pipeline, from the deploy agent's
-// records. Dev server only, GET only, read only, this Mac or its owner on the tailnet. A public server never imports it.
-const sitesRoutes: typeof import('../modules/sites/routes') | null = DEV ? await import('../modules/sites/routes') : null;
-if (sitesRoutes) MODULES.push(sitesRoutes.routes);
-// Cloudflare (#/command/cloudflare): Pages projects, deployments, domains, DNS (read only), Web Analytics and R2 through
-// the owner's narrow API token from the Keychain (server side only). Dev server only. Reads: this Mac or its owner on the
-// tailnet; the four confirmed changes: the page on this Mac only. A public server never imports it.
-const cloudflareRoutes: typeof import('../modules/cloudflare/routes') | null = DEV ? await import('../modules/cloudflare/routes') : null;
-if (cloudflareRoutes) MODULES.push(cloudflareRoutes.routes);
-// baton (#/command/baton): the agents' job queue (viviv-io/baton issues, hand-offs, briefs) through the owner's own gh
-// login, cached 60 s. Dev server only. Reads: this Mac or its owner on the tailnet; re-label and comment: the page on
-// this Mac only, behind a confirm. A public server never imports it.
-const batonRoutes: typeof import('../modules/baton/routes') | null = DEV ? await import('../modules/baton/routes') : null;
-if (batonRoutes) MODULES.push(batonRoutes.routes);
-// Station source (#/command/station-source): which ozo checkout the station Mac's standby runs, and moving it (over ssh,
-// tools/station-source.sh). Dev server only. Reads: this Mac or its owner on the tailnet; prepare, switch, back and
-// restart: the page on this Mac only, behind a confirm. A public server never imports it.
-const stationSourceRoutes: typeof import('../modules/station-source/routes') | null = DEV ? await import('../modules/station-source/routes') : null;
-if (stationSourceRoutes) MODULES.push(stationSourceRoutes.routes);
-// Approve inbox (top of the Command center): what needs the owner's yes, with a button each. Dev server only. Reads: this Mac
-// or its owner on the tailnet; agents post asks from this Mac; decide and merge need the page's own click and a nonce.
-const inboxRoutes: typeof import('../modules/inbox/routes') | null = DEV ? await import('../modules/inbox/routes') : null;
-if (inboxRoutes) MODULES.push(inboxRoutes.routes);
-const stationRoutes: typeof import('../modules/station/routes') | null = DEV ? await import('../modules/station/routes') : null;
-if (stationRoutes) MODULES.push(stationRoutes.routes);
 // fetef (#/command/fetef and the overlay): its server index (sounds, captures, fm, loves, passes, servers) and docs search;
 // dev server only, read only, this Mac or its owner on the tailnet. A public server never imports it.
 const fetefRoutes: typeof import('../modules/fetef/server') | null = DEV ? await import('../modules/fetef/server') : null;
 if (fetefRoutes) MODULES.push(fetefRoutes.routes);
-// Web stuff rail (the Command center's card): the docked tabs shared with starfield's floating browser
-// (~/.config/ozo/web-rail.json). Dev server only, this Mac or its owner on the tailnet. A public server never imports it.
-const webRailRoutes: typeof import('../modules/web-rail/routes') | null = DEV ? await import('../modules/web-rail/routes') : null;
-if (webRailRoutes) MODULES.push(webRailRoutes.routes);
-// Previews (the Browser place's Preview Bench): each site's preview server, with Start and Stop from previews.json. Dev server only.
-const previewRoutes: typeof import('../modules/previews/routes') | null = DEV ? await import('../modules/previews/routes') : null;
-if (previewRoutes) MODULES.push(previewRoutes.routes);
-// Start voice queue (the Command center's top card): what's left in the voice queue (counts only), and a press that opens
-// a Claude Code session with /voice-queue. Dev server only. Reads: this Mac or its owner on the tailnet; the start: the
-// page on this Mac only (loopback, Host and Origin, X-Starfield-Confirm). A public server never imports it.
-const voiceQueueRoutes: typeof import('../modules/voice-queue/routes') | null = DEV ? await import('../modules/voice-queue/routes') : null;
-if (voiceQueueRoutes) MODULES.push(voiceQueueRoutes.routes);
-// The Command Center's Card Board reads (last voice queue fingerprint, design passes waiting). Dev server only, read only.
-const commandBoardRoutes: typeof import('../modules/command-board/routes') | null = DEV ? await import('../modules/command-board/routes') : null;
-if (commandBoardRoutes) MODULES.push(commandBoardRoutes.routes);
 
 function overview() {
   const staging = readCatalog('staging'), pool = readCatalog('pool');

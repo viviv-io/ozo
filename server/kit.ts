@@ -16,6 +16,8 @@ export { ownerHere, ownerWrite, routes as tailnetRoutes } from '../modules/tailn
 // The project folder, ozo's own folder and its settings.
 export { SANDBOX } from '../modules/library';
 export { settings, APP } from '../modules/settings';
+// The project's health list and the one-service ping.
+export { DEFAULT_FILE as HEALTH_FILE, PING_MS, loadCfg, ping, type DiskCfg, type HealthCfg, type LoginCfg, type RepoCfg, type ServiceCfg, type ServiceState } from '../modules/services';
 // Small readers: CSV (two shapes), and whether a local port answers.
 export { readCsv, listening } from '../modules/command/index';
 export { parseCsv } from '../modules/timeline/index';
