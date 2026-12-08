@@ -1,4 +1,4 @@
-// starfield classic: the shaders. A GLSL port of the native shell's `gravity` shader (apps/command-station/
+// starfield classic: the shaders. A GLSL port of the native shell's `gravity` shader (viviv-io/starfield app/
 // CommandStation/Shaders.metal, 6 Dec 2026). COMMON is shared with the sky's event shader (../starGl.ts).
 // Space: p is centred, the view's shorter side is 1, y down. One fullscreen triangle, one draw a frame.
 

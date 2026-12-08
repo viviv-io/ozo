@@ -1,4 +1,4 @@
-// starfield sky: the gravity sim, ported from the native shell's GravitySim (apps/command-station/CommandStation/Look.swift).
+// starfield sky: the gravity sim, ported from the native shell's GravitySim (viviv-io/starfield app/CommandStation/Look.swift).
 // A few iris bodies orbit, drag makes them spiral in, they meld with a flare, quasars come and go, and after a merge a
 // new pair forms, so the cycle never ends. Space: the view's shorter side is 1, centre at 0. Pure (random is injected).
 

@@ -10,7 +10,7 @@ sim, spiral in and meld with a flare, bend the starlight, pull stars in on spira
 rings that are brightest where two bodies meet; quasars (a bright core with two thin jets); and comets with acid-trip
 haze tails. Spectrum #7cf3ff #a99bff #ff8fd6 #ffd59a on #05050a. Dark only.
 
-Where it came from: a GLSL port of the native shell's `gravity` shader (`apps/command-station/CommandStation/
+Where it came from: a GLSL port of the native shell's `gravity` shader (`viviv-io/starfield app/CommandStation/
 Shaders.metal`) and its `GravitySim` (`Look.swift`), the same look as the Mac, iPhone and iPad apps' Gravity preset.
 
 ## Use

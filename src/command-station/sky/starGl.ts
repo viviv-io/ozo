@@ -1,5 +1,5 @@
 // starfield sky: the starfield over iris, in WebGL2. A GLSL port of the native shell's `gravity` shader
-// (apps/command-station/CommandStation/Shaders.metal): parallax stars with a slow twinkle, an occasional slow shooting
+// (viviv-io/starfield app/CommandStation/Shaders.metal): parallax stars with a slow twinkle, an occasional slow shooting
 // star, iris bodies (positions from gravity.ts) that bend the starlight, pull stars in and throw them out, ripple
 // rings that are brightest where two bodies meet, quasars, comets with acid-trip haze tails, the meld's flare, and
 // the attention events (a slowing comet, a flaring star, a wormhole that spits out a quasar). Drawn on black and

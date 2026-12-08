@@ -1,4 +1,4 @@
-// starfield sky: the native bridge. The Mac, iPhone and iPad shell (apps/command-station) hosts sky.html (the sky
+// starfield sky: the native bridge. The Mac, iPhone and iPad shell (viviv-io/starfield, app/) hosts sky.html (the sky
 // behind) and sky-events.html (the events above) in WKWebViews. Messages go out through
 // window.webkit.messageHandlers.starfieldSky; native calls back in through window.starfieldSky.event / setLook.
 import type { SkyEvent } from './events';
