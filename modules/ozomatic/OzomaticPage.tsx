@@ -1,7 +1,7 @@
 // Ozomatic (#/ozomatic): mix Holo looks, folof presets and Unsplash stills with motion hosts and image effects.
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { list as arsenalList } from 'holo-arsenal';
-import { EmptyState, GlassCard, Note, PillButton, SearchField, SectionHeading, Select, Slider, Toggle, useComfort } from 'maia-ui';
+import { EmptyState, Note, PillButton, SearchField, Select, Slider, Toggle, useComfort } from 'maia-ui';
 import { audioUrl } from '../../src/api';
 import { bus } from '../audio';
 import { FolofLayer } from '../folof/FolofLayer';
@@ -9,9 +9,10 @@ import { PRESETS } from '../folof/presets';
 import { blendModeFor, drawStill } from './compose';
 import { EFFECT_KINDS, EFFECT_LINES, MIRROR_AXES, type EffectKind } from './effects';
 import { defaultStacks, pickFolof, pickLooks } from './inventory';
+import { LookLayer } from './LookLayer';
 import { MOTOR_KINDS } from './motors';
 import {
-  activeLayers, addLayer, BLENDS, emptyStack, layer, layerOpacity, layerTransform, removeLayer, reorderLayer, setCut, setLayerEffect, setLayerMotor, type Blend, type Stack,
+  activeLayers, addLayer, BLENDS, emptyStack, layer, layerOpacity, layerTransform, removeLayer, reorderLayer, setCut, setLayerEffect, setLayerMotor, type Blend, type Layer, type Stack,
 } from './stack';
 import { creditParts, CURATED_QUERIES, type PhotoCredit } from './unsplash';
 import './ozomatic.css';
@@ -21,7 +22,8 @@ const DEMO_AMEN = 'Staging/Sounds/stg-0002 amen 170.wav';
 
 const BLEND_OPTS = BLENDS.map((b) => ({ value: b, label: b }));
 const EFFECT_OPTS = EFFECT_KINDS.map((e) => ({ value: e, label: e }));
-const MOTOR_OPTS = [{ value: '', label: 'No motor' }, ...MOTOR_KINDS.map((k) => ({ value: `${k}-host`, label: `${k} host` }))];
+const MOTOR_OPTS = [{ value: '', label: '—' }, ...MOTOR_KINDS.map((k) => ({ value: `${k}-host`, label: k }))];
+const MIME = 'application/x-ozo-matic-layer';
 
 export default function OzomaticPage() {
   const { state: comfort } = useComfort();
@@ -30,21 +32,30 @@ export default function OzomaticPage() {
   const folof = useMemo(() => pickFolof(PRESETS.map((p) => ({ id: p.id, name: p.name }))), []);
   const starters = useMemo(() => defaultStacks(looks, folof), [looks, folof]);
   const [stack, setStack] = useState<Stack>(() => starters[0] ?? emptyStack());
+  const [sel, setSel] = useState<string | null>(null);
   const [query, setQuery] = useState<string>(CURATED_QUERIES[0]);
   const [photos, setPhotos] = useState<PhotoCredit[]>([]);
-  const [searchNote, setSearchNote] = useState('Search Unsplash (needs UNSPLASH_ACCESS_KEY on the server).');
+  const [searchNote, setSearchNote] = useState('Unsplash is optional — looks and folof work without a key.');
   const [busy, setBusy] = useState(false);
   const [demoPlaying, setDemoPlaying] = useState(() => bus.playing);
   const [demoNote, setDemoNote] = useState('');
+  const [dragId, setDragId] = useState<string | null>(null);
 
   useEffect(() => bus.subscribe(() => setDemoPlaying(bus.playing)), []);
+  useEffect(() => {
+    if (sel && !stack.layers.some((l) => l.id === sel)) setSel(stack.layers[0]?.id ?? null);
+    else if (!sel && stack.layers[0]) setSel(stack.layers[0].id);
+  }, [stack, sel]);
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const images = useRef(new Map<string, HTMLImageElement>());
   const t0 = useRef(performance.now());
 
   const live = activeLayers(stack);
-  const baseFolof = live.find((l) => l.kind === 'folof');
-  const baseLook = live.find((l) => l.kind === 'look');
+  const selected = stack.layers.find((l) => l.id === sel) ?? null;
+  // Stage hosts one look + one folof at a time: prefer the selected strip when it is that kind and on.
+  const baseLook = (selected?.kind === 'look' && selected.on ? selected : null) ?? live.find((l) => l.kind === 'look') ?? null;
+  const baseFolof = (selected?.kind === 'folof' && selected.on ? selected : null) ?? live.find((l) => l.kind === 'folof') ?? null;
   const credits = live.filter((l) => l.credit).map((l) => l.credit!);
 
   useEffect(() => {
@@ -94,7 +105,7 @@ export default function OzomaticPage() {
       if (!data.ok) {
         setPhotos([]);
         setSearchNote(data.needKey
-          ? 'Set UNSPLASH_ACCESS_KEY (or OZO_UNSPLASH_ACCESS_KEY) in the environment. See modules/ozomatic/README.md.'
+          ? 'No Unsplash key — drop a local image onto the mixer, or stick to looks / folof.'
           : (data.error ?? 'Search failed.'));
         return;
       }
@@ -109,16 +120,20 @@ export default function OzomaticPage() {
 
   function addPhoto(p: PhotoCredit) {
     void fetch('/api/ozomatic/unsplash/use', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(p) }).catch(() => undefined);
-    setStack((s) => addLayer(s, layer({
+    const next = layer({
       kind: 'image', ref: p.id, label: p.alt || p.photographer, url: p.url, credit: p,
       blend: 'screen', opacity: 0.75, effect: { kind: 'mirror', amount: 2 }, motorId: 'scroll-host',
-    })));
+    });
+    setStack((s) => addLayer(s, next));
+    setSel(next.id);
   }
 
   function onDrop(file: File) {
     if (!file.type.startsWith('image/')) return;
     const url = URL.createObjectURL(file);
-    setStack((s) => addLayer(s, layer({ kind: 'image', ref: file.name, label: file.name, url, blend: 'stack', effect: { kind: 'tile', amount: 3 }, motorId: 'spin-host' })));
+    const next = layer({ kind: 'image', ref: file.name, label: file.name, url, blend: 'stack', effect: { kind: 'tile', amount: 3 }, motorId: 'spin-host' });
+    setStack((s) => addLayer(s, next));
+    setSel(next.id);
   }
 
   function onSearchKey(e: KeyboardEvent<HTMLFormElement>) {
@@ -137,186 +152,245 @@ export default function OzomaticPage() {
     if (f) onDrop(f);
   }
 
+  function patchLayer(id: string, patch: Partial<Layer>) {
+    setStack((s) => ({ ...s, layers: s.layers.map((x) => x.id === id ? { ...x, ...patch } : x) }));
+  }
+
+  function onStripDragStart(e: DragEvent, id: string) {
+    setDragId(id);
+    e.dataTransfer.setData(MIME, id);
+    e.dataTransfer.effectAllowed = 'move';
+  }
+  function onStripDrop(e: DragEvent, onto: string) {
+    e.preventDefault();
+    const from = e.dataTransfer.getData(MIME) || dragId;
+    setDragId(null);
+    if (!from || from === onto) return;
+    setStack((s) => {
+      const i = s.layers.findIndex((l) => l.id === from);
+      const j = s.layers.findIndex((l) => l.id === onto);
+      if (i < 0 || j < 0) return s;
+      const layers = s.layers.slice();
+      const [row] = layers.splice(i, 1);
+      layers.splice(j, 0, row!);
+      return { ...s, layers };
+    });
+  }
+
   return (
     <div className="ozo-matic">
-      <header>
-        <h1>Ozomatic</h1>
-        <p className="ozo-matic-line">Layer Holo looks and folof presets with stills, motion hosts, and mirror / kaleido / tile folds. Unsplash always shows the photographer.</p>
+      <header className="ozo-matic-top">
+        <div>
+          <h1>Ozomatic</h1>
+          <p className="ozo-matic-line">Look mixer — stack Holo looks, folof, and stills. Strips show what sits on the stage.</p>
+        </div>
+        <div className="ozo-matic-top-actions">
+          {starters.map((s) => (
+            <PillButton key={s.id} size="sm" pressed={stack.id === s.id} onClick={() => setStack({ ...s, layers: s.layers.map((l) => ({ ...l })), motors: s.motors.map((m) => ({ ...m })) })}>{s.name}</PillButton>
+          ))}
+          <PillButton size="sm" onClick={() => setStack(emptyStack())}>Empty</PillButton>
+        </div>
       </header>
 
-      <div className="ozo-matic-row">
-        {starters.map((s) => (
-          <PillButton key={s.id} onClick={() => setStack({ ...s, layers: s.layers.map((l) => ({ ...l })), motors: s.motors.map((m) => ({ ...m })) })}>{s.name}</PillButton>
-        ))}
-        <PillButton onClick={() => setStack(emptyStack())}>Empty stack</PillButton>
+      <div className="ozo-matic-demo">
+        <PillButton size="sm" onClick={() => { bus.startBeat(140); setDemoNote('Test beat 140 — drives look / folof reactivity.'); }}>Demo beat 140</PillButton>
+        <PillButton size="sm" onClick={() => {
+          void bus.play(audioUrl(DEMO_AMEN), 'amen 170').then(
+            () => setDemoNote('Amen break · Staging/Sounds/stg-0002 · 170 BPM'),
+            (err) => setDemoNote(err instanceof Error ? err.message : 'Could not play amen'),
+          );
+        }}>Demo amen</PillButton>
+        <PillButton size="sm" onClick={() => { bus.pause(); setDemoNote(''); }}>{demoPlaying ? 'Stop demo' : 'Stop'}</PillButton>
+        <span className="ozo-matic-note">{demoNote || (demoPlaying ? `Playing · ${bus.title || 'audio'}` : 'Start a demo to push the look.')}</span>
       </div>
 
-      <div className="ozo-matic-row ozo-matic-demo">
-        <PillButton
-          onClick={() => {
-            bus.startBeat(140);
-            setDemoNote('Test beat 140 — kick, hats, saw stab (lab generator).');
-          }}
-        >
-          Demo beat 140
-        </PillButton>
-        <PillButton
-          onClick={() => {
-            void bus.play(audioUrl(DEMO_AMEN), 'amen 170').then(
-              () => setDemoNote('Amen break · Staging/Sounds/stg-0002 · 170 BPM'),
-              (err) => setDemoNote(err instanceof Error ? err.message : 'Could not play amen'),
-            );
-          }}
-        >
-          Demo amen
-        </PillButton>
-        <PillButton
-          onClick={() => {
-            bus.pause();
-            setDemoNote('');
-          }}
-        >
-          {demoPlaying ? 'Stop demo' : 'Stop'}
-        </PillButton>
-        <span className="ozo-matic-note">{demoNote || (demoPlaying ? `Playing · ${bus.title || 'audio'}` : 'Demo audio drives folof / Holo when those layers are on.')}</span>
-      </div>
-
-      <div className="ozo-matic-grid">
-        <div className="ozo-matic-panel">
-          <div className="ozo-matic-stage-wrap" aria-label="Ozomatic stage">
-            {baseFolof && <FolofLayer className="ozo-matic-folof" preset={baseFolof.ref} strength={0.65} label={baseFolof.label} />}
-            <canvas ref={canvasRef} aria-label="Ozomatic still layers" />
-            <div className="ozo-matic-credit">
-              {credits.length === 0 && (
-                <span>{baseLook ? `Look · ${baseLook.label}` : baseFolof ? `folof · ${baseFolof.label}` : 'Add a look, folof preset, or Unsplash still.'}</span>
-              )}
-              {credits.map((c) => {
-                const p = creditParts(c);
-                return (
-                  <span key={c.id}>
-                    Photo by <a href={p.nameHref} target="_blank" rel="noreferrer">{p.name}</a>
-                    {' '}on <a href={p.unsplashHref} target="_blank" rel="noreferrer">Unsplash</a>
-                  </span>
-                );
-              })}
-            </div>
-          </div>
+      <div className="ozo-matic-desk">
+        <div className="ozo-matic-stage-wrap" aria-label="Ozomatic stage">
           {baseLook && (
-            <Note>
-              Base Holo look on this stack: <strong>{baseLook.label}</strong> (<code>{baseLook.ref}</code>). fold-churn, fold-nebula and fold-ribbon appear when the linked arsenal includes them.
-            </Note>
+            <LookLayer
+              lookId={baseLook.ref}
+              opacity={baseLook.opacity}
+              reduceMotion={reduceMotion}
+              label={baseLook.label}
+            />
           )}
-          {comfort.reduceMotion && <Note>Reduce Motion is on — motion hosts hold still.</Note>}
+          {baseFolof && (
+            <FolofLayer
+              always
+              className="ozo-matic-folof"
+              preset={baseFolof.ref}
+              strength={0.65 * baseFolof.opacity}
+              label={baseFolof.label}
+            />
+          )}
+          <canvas ref={canvasRef} aria-label="Ozomatic still layers" />
+          <div className="ozo-matic-credit">
+            {credits.length === 0 && (
+              <span>
+                {baseLook ? `Look · ${baseLook.label}` : baseFolof ? `folof · ${baseFolof.label}` : live.some((l) => l.kind === 'image') ? 'Still layers' : 'Add a look, folof, or still on the right.'}
+              </span>
+            )}
+            {credits.map((c) => {
+              const p = creditParts(c);
+              return (
+                <span key={c.id}>
+                  Photo by <a href={p.nameHref} target="_blank" rel="noreferrer">{p.name}</a>
+                  {' '}on <a href={p.unsplashHref} target="_blank" rel="noreferrer">Unsplash</a>
+                </span>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="ozo-matic-panel">
-          <GlassCard>
-            <SectionHeading title="Unsplash" meta="photographer credit on every still" />
+        <aside className="ozo-matic-library" aria-label="Add layers">
+          <div className="ozo-matic-lib-block">
+            <h3>Drop onto mixer</h3>
+            <p className="ozo-matic-note">Looks and folof attach as strips. Pick one to add.</p>
+            <Select
+              label="Holo look"
+              value=""
+              options={[{ value: '', label: 'Pick a look…' }, ...looks.map((l) => ({ value: l.id, label: l.name }))]}
+              onChange={(id) => {
+                if (!id) return;
+                const hit = looks.find((l) => l.id === id);
+                if (!hit) return;
+                const next = layer({ kind: 'look', ref: hit.id, label: hit.name, blend: 'stack' });
+                setStack((s) => addLayer(s, next));
+                setSel(next.id);
+              }}
+            />
+            <Select
+              label="folof preset"
+              value=""
+              options={[{ value: '', label: 'Pick folof…' }, ...folof.map((l) => ({ value: l.id, label: l.name }))]}
+              onChange={(id) => {
+                if (!id) return;
+                const hit = folof.find((l) => l.id === id);
+                if (!hit) return;
+                const next = layer({ kind: 'folof', ref: hit.id, label: hit.name, blend: 'mix', opacity: 0.7, motorId: 'orbit-host' });
+                setStack((s) => addLayer(s, next));
+                setSel(next.id);
+              }}
+            />
+          </div>
+          <div className="ozo-matic-lib-block">
+            <h3>Stills</h3>
             <form className="ozo-matic-row" onSubmit={onSearchSubmit} onKeyDown={onSearchKey}>
-              <SearchField label="Search photos" value={query} onChange={setQuery} placeholder="neon lights night" />
-              <PillButton type="submit" disabled={busy}>{busy ? 'Searching…' : 'Search'}</PillButton>
+              <SearchField label="Unsplash" value={query} onChange={setQuery} placeholder="neon lights night" />
+              <PillButton type="submit" size="sm" disabled={busy}>{busy ? '…' : 'Search'}</PillButton>
             </form>
             <div className="ozo-matic-row">
-              {CURATED_QUERIES.slice(0, 4).map((q) => (
-                <PillButton key={q} onClick={() => { setQuery(q); void search(q); }}>{q}</PillButton>
+              {CURATED_QUERIES.slice(0, 3).map((q) => (
+                <PillButton key={q} size="sm" onClick={() => { setQuery(q); void search(q); }}>{q}</PillButton>
               ))}
             </div>
             <p className="ozo-matic-note">{searchNote}</p>
-            {photos.length === 0
-              ? <EmptyState title="No stills yet">Search Unsplash or drop a local image onto the layer list.</EmptyState>
-              : (
-                <div className="ozo-matic-photos">
-                  {photos.map((p) => (
-                    <button key={p.id} type="button" onClick={() => addPhoto(p)} title={creditParts(p).line}>
-                      <img src={p.thumb} alt={p.alt || p.photographer} loading="lazy" />
-                      <span>{p.photographer}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-          </GlassCard>
-
-          <GlassCard>
-            <SectionHeading title="Add a look or folof" />
-            <div className="ozo-matic-row">
-              <Select
-                label="Holo look"
-                value=""
-                options={[{ value: '', label: 'Pick a look…' }, ...looks.map((l) => ({ value: l.id, label: l.name }))]}
-                onChange={(id) => {
-                  if (!id) return;
-                  const hit = looks.find((l) => l.id === id);
-                  if (hit) setStack((s) => addLayer(s, layer({ kind: 'look', ref: hit.id, label: hit.name, blend: 'stack' })));
-                }}
-              />
-              <Select
-                label="folof preset"
-                value=""
-                options={[{ value: '', label: 'Pick folof…' }, ...folof.map((l) => ({ value: l.id, label: l.name }))]}
-                onChange={(id) => {
-                  if (!id) return;
-                  const hit = folof.find((l) => l.id === id);
-                  if (hit) setStack((s) => addLayer(s, layer({ kind: 'folof', ref: hit.id, label: hit.name, blend: 'mix', opacity: 0.7, motorId: 'orbit-host' })));
-                }}
-              />
-            </div>
-          </GlassCard>
-        </div>
-      </div>
-
-      <div onDragOver={onDragOver} onDrop={onFileDrop}>
-        <GlassCard>
-          <SectionHeading title="Layers" meta="blend, cut, effects, motion hosts — drop a local image" />
-          <div className="ozo-matic-layers">
-            {stack.layers.length === 0 && <EmptyState title="Empty stack">Add a look, folof preset, or Unsplash still.</EmptyState>}
-            {stack.layers.map((l) => (
-              <div className="ozo-matic-layer" key={l.id}>
-                <header>
-                  <strong>{l.label}</strong>
-                  <span className="ozo-matic-note">{l.kind} · {l.ref}</span>
-                  <Toggle label="On" checked={l.on} onChange={(on) => setStack((s) => ({ ...s, layers: s.layers.map((x) => x.id === l.id ? { ...x, on } : x) }))} />
-                </header>
-                <div className="ozo-matic-row">
-                  <Select label="Blend" value={l.blend} options={BLEND_OPTS} onChange={(blend) => setStack((s) => ({ ...s, layers: s.layers.map((x) => x.id === l.id ? { ...x, blend: blend as Blend } : x) }))} />
-                  <Select
-                    label="Effect"
-                    value={l.effect.kind}
-                    options={EFFECT_OPTS}
-                    onChange={(kind) => setStack((s) => setLayerEffect(s, l.id, kind as EffectKind, kind === 'mirror' ? 2 : kind === 'tile' ? 4 : 6))}
-                  />
-                  <Select label="Motor" value={l.motorId ?? ''} options={MOTOR_OPTS} onChange={(id) => setStack((s) => setLayerMotor(s, l.id, id || null))} />
-                  <Slider label="Opacity" value={l.opacity} min={0} max={1} step={0.01} onChange={(opacity) => setStack((s) => ({ ...s, layers: s.layers.map((x) => x.id === l.id ? { ...x, opacity } : x) }))} />
-                  {(l.effect.kind === 'kaleido' || l.effect.kind === 'tile') && (
-                    <Slider
-                      label={l.effect.kind === 'tile' ? 'Repeats' : 'Wedges'}
-                      value={l.effect.amount}
-                      min={l.effect.kind === 'tile' ? 1 : 2}
-                      max={l.effect.kind === 'tile' ? 12 : 16}
-                      step={1}
-                      onChange={(amount) => setStack((s) => setLayerEffect(s, l.id, l.effect.kind, amount))}
-                    />
-                  )}
-                  {l.effect.kind === 'mirror' && (
-                    <Select
-                      label="Axis"
-                      value={String(l.effect.amount) as '0' | '1' | '2'}
-                      options={MIRROR_AXES.map((a, i) => ({ value: String(i) as '0' | '1' | '2', label: a }))}
-                      onChange={(v) => setStack((s) => setLayerEffect(s, l.id, 'mirror', Number(v)))}
-                    />
-                  )}
-                </div>
-                <p className="ozo-matic-note">{EFFECT_LINES[l.effect.kind]}{l.credit ? ` · ${creditParts(l.credit).line}` : ''}</p>
-                <div className="ozo-matic-row">
-                  <PillButton onClick={() => setStack((s) => setCut(s, stack.cutId === l.id ? null : l.id))}>Cut solo</PillButton>
-                  <PillButton onClick={() => setStack((s) => reorderLayer(s, l.id, -1))}>Up</PillButton>
-                  <PillButton onClick={() => setStack((s) => reorderLayer(s, l.id, 1))}>Down</PillButton>
-                  <PillButton danger onClick={() => setStack((s) => removeLayer(s, l.id))}>Remove</PillButton>
-                </div>
+            {photos.length > 0 && (
+              <div className="ozo-matic-photos">
+                {photos.map((p) => (
+                  <button key={p.id} type="button" onClick={() => addPhoto(p)} title={creditParts(p).line}>
+                    <img src={p.thumb} alt={p.alt || p.photographer} loading="lazy" />
+                    <span>{p.photographer}</span>
+                  </button>
+                ))}
               </div>
-            ))}
+            )}
           </div>
-        </GlassCard>
+        </aside>
       </div>
+
+      {comfort.reduceMotion && <Note>Reduce Motion is on — motion hosts hold still.</Note>}
+
+      <section className="ozo-matic-mixer" aria-label="Layer mixer" onDragOver={onDragOver} onDrop={onFileDrop}>
+        <div className="ozo-matic-mixer-head">
+          <h2>Mixer</h2>
+          <span className="ozo-matic-note">{stack.layers.length} strip{stack.layers.length === 1 ? '' : 's'} · drag to reorder · select a strip to put it on stage · drop a local image here</span>
+        </div>
+        <div className="ozo-matic-strips" role="list">
+          {stack.layers.length === 0 && (
+            <EmptyState title="Empty mixer">Add a look or folof from the right tray, or drop an image here.</EmptyState>
+          )}
+          {stack.layers.map((l) => (
+            <div
+              key={l.id}
+              role="listitem"
+              className="ozo-matic-strip"
+              data-kind={l.kind}
+              data-off={l.on ? undefined : ''}
+              data-sel={sel === l.id ? '' : undefined}
+              data-stage={baseLook?.id === l.id || baseFolof?.id === l.id ? '' : undefined}
+              draggable
+              onDragStart={(e) => onStripDragStart(e, l.id)}
+              onDragOver={onDragOver}
+              onDrop={(e) => onStripDrop(e, l.id)}
+              onClick={() => setSel(l.id)}
+            >
+              <span className="ozo-matic-strip-kind">{l.kind}{baseLook?.id === l.id || baseFolof?.id === l.id ? ' · stage' : ''}</span>
+              <strong className="ozo-matic-strip-name" title={l.ref}>{l.label}</strong>
+              <Toggle label="On" checked={l.on} onChange={(on) => patchLayer(l.id, { on })} />
+              <Slider
+                label="Level"
+                hideLabel
+                orientation="vertical"
+                value={l.opacity}
+                min={0}
+                max={1}
+                step={0.01}
+                onChange={(opacity) => patchLayer(l.id, { opacity })}
+              />
+              <div className="ozo-matic-inserts" aria-label={`${l.label} inserts`}>
+                <span className="ozo-matic-chip" title={EFFECT_LINES[l.effect.kind]}>{l.effect.kind}</span>
+                <span className="ozo-matic-chip">{l.motorId ? l.motorId.replace(/-host$/, '') : 'no motor'}</span>
+                <span className="ozo-matic-chip">{l.blend}</span>
+              </div>
+              <div className="ozo-matic-strip-ops" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                <PillButton size="sm" pressed={stack.cutId === l.id} onClick={() => setStack((s) => setCut(s, stack.cutId === l.id ? null : l.id))}>Cut</PillButton>
+                <PillButton size="sm" onClick={() => setStack((s) => reorderLayer(s, l.id, -1))}>↑</PillButton>
+                <PillButton size="sm" onClick={() => setStack((s) => reorderLayer(s, l.id, 1))}>↓</PillButton>
+                <PillButton size="sm" danger onClick={() => setStack((s) => removeLayer(s, l.id))}>×</PillButton>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {selected && (
+          <div className="ozo-matic-inspector" data-kind={selected.kind}>
+            <header>
+              <strong>{selected.label}</strong>
+              <span className="ozo-matic-note">{selected.kind} · {selected.ref}</span>
+            </header>
+            <div className="ozo-matic-row">
+              <Select label="Blend" value={selected.blend} options={BLEND_OPTS} onChange={(blend) => patchLayer(selected.id, { blend: blend as Blend })} />
+              <Select
+                label="Effect"
+                value={selected.effect.kind}
+                options={EFFECT_OPTS}
+                onChange={(kind) => setStack((s) => setLayerEffect(s, selected.id, kind as EffectKind, kind === 'mirror' ? 2 : kind === 'tile' ? 4 : 6))}
+              />
+              <Select label="Motor" value={selected.motorId ?? ''} options={MOTOR_OPTS} onChange={(id) => setStack((s) => setLayerMotor(s, selected.id, id || null))} />
+              {(selected.effect.kind === 'kaleido' || selected.effect.kind === 'tile') && (
+                <Slider
+                  label={selected.effect.kind === 'tile' ? 'Repeats' : 'Wedges'}
+                  value={selected.effect.amount}
+                  min={selected.effect.kind === 'tile' ? 1 : 2}
+                  max={selected.effect.kind === 'tile' ? 12 : 16}
+                  step={1}
+                  onChange={(amount) => setStack((s) => setLayerEffect(s, selected.id, selected.effect.kind, amount))}
+                />
+              )}
+              {selected.effect.kind === 'mirror' && (
+                <Select
+                  label="Axis"
+                  value={String(selected.effect.amount) as '0' | '1' | '2'}
+                  options={MIRROR_AXES.map((a, i) => ({ value: String(i) as '0' | '1' | '2', label: a }))}
+                  onChange={(v) => setStack((s) => setLayerEffect(s, selected.id, 'mirror', Number(v)))}
+                />
+              )}
+            </div>
+            <p className="ozo-matic-note">{EFFECT_LINES[selected.effect.kind]}{selected.credit ? ` · ${creditParts(selected.credit).line}` : ''}</p>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

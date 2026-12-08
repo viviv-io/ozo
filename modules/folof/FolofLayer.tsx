@@ -8,14 +8,22 @@ import { followMotionBus } from './events';
 import { FolofPlayer } from './player';
 import { DEFAULT_PRESET, directorFor, presetById, presetGraph } from './presets';
 
-export interface FolofLayerProps { preset?: string; strength?: number; className?: string; label?: string }
+export interface FolofLayerProps {
+  preset?: string;
+  strength?: number;
+  className?: string;
+  label?: string;
+  /** Ozomatic and other mix pages that must show folof even when Experimental is off. */
+  always?: boolean;
+}
 
-export function FolofLayer({ preset = DEFAULT_PRESET, strength, className, label = 'folof look' }: FolofLayerProps) {
+export function FolofLayer({ preset = DEFAULT_PRESET, strength, className, label = 'folof look', always = false }: FolofLayerProps) {
   const { on } = useExperimental();
+  const armed = always || on;
   const ref = useRef<HTMLCanvasElement>(null);
   const player = useRef<FolofPlayer | null>(null);
   useEffect(() => {
-    if (!on || !ref.current) return;
+    if (!armed || !ref.current) return;
     let gone = false, offMotion: (() => void) | null = null;
     try {
       const p = new FolofPlayer(ref.current, { graph: presetGraph(preset) ?? presetGraph(DEFAULT_PRESET)!, strength: strength ?? presetById(preset)?.strength ?? 0.6, director: directorFor(preset) });
@@ -28,8 +36,8 @@ export function FolofLayer({ preset = DEFAULT_PRESET, strength, className, label
       void followMotionBus().then((off) => { if (gone) off(); else offMotion = off; });
     } catch { /* no WebGL2: nothing drawn */ }
     return () => { gone = true; offMotion?.(); player.current?.dispose(); player.current = null; };
-  }, [on, preset]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [armed, preset]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (player.current && strength !== undefined) player.current.strength = strength; }, [strength]);
-  if (!on) return null;
+  if (!armed) return null;
   return <canvas ref={ref} className={className} aria-label={label} data-feed="folof-layer" />;
 }

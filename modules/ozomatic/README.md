@@ -6,8 +6,9 @@ Ozomatic is ozo's look mixer: stack Holo looks, folof presets and still images, 
 
 1. From this worktree: `bun run dev` (or your usual ozo start on a free port — never 5847 / 47137 if the live stream owns them).
 2. Open the UI and go to **Ozomatic** (`#/ozomatic`), or pick it from Make in the rail.
-3. Experimental: turn on the Experimental switch if you want a live folof base layer under the stack.
-4. **Demo audio** on the page: **Demo beat 140** (generated kick/hats/saw) or **Demo amen** (`Staging/Sounds/stg-0002 amen 170.wav` from the project). Stop with **Stop demo**. Folof / Holo layers react when those are in the stack.
+3. The stage draws the active **Holo look** (WebGL) and **folof** layer without needing Experimental. Stills draw on the canvas on top.
+4. The **Mixer** band under the stage is one strip per layer (look / folof / image): on/off, level, effect + motor chips, drag to reorder. Select a strip to edit blend / effect / motor.
+5. **Demo audio** on the page: **Demo beat 140** or **Demo amen**. Folof / Holo react when those layers are on. Unsplash is optional — looks work with no API key.
 
 ## What it mixes
 
