@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { age, refusal, splitWaiting } from './api';
+import { age, refusal, splitWaiting, waitingText } from './api';
 
 const NOW = Date.parse('2026-12-07T21:00:00Z');
 test('age: just now, minutes, hours, days, and nothing for a bad time', () => {
@@ -29,4 +29,9 @@ test('a build whose commit is no longer on main is stale: it never leads, and sa
   const stale = { ...base, at: '2026-12-07T22:00:00Z', onMain: false, id: 'stale' }, fresh = { ...base, at: '2026-12-07T21:00:00Z', onMain: true, id: 'fresh' };
   expect(splitWaiting([stale, fresh]).latest!.id).toBe('fresh');
   expect(splitWaiting([stale, fresh]).older.map((a) => a.id)).toEqual(['stale']);
+});
+
+test('Approve says it is waiting for the pipeline, not that it failed', () => {
+  expect(waitingText({ site: 'ozo-site', target: 'preview', commit: 'abc1234', startedAt: null, step: 'build', steps: [], waiting: null })).toBe('Waiting for the pipeline (building ozo preview)…');
+  expect(waitingText(null)).toBeNull();
 });

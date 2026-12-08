@@ -2,9 +2,9 @@
 // hash prefix, size change and smoke result; only its second press (the confirm button) sends the press to the server,
 // which runs exactly `deploy approve <site> <commit> --dist <hash12>` for that row (modules/sites/approve.ts).
 // A superseded build or one whose smoke test did not pass shows why and cannot be pressed. Never voice, never a link.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Badge, ChangeConfirm, LinkButton, PrimaryButton } from 'maia-ui';
-import { approveBuild, refusal, stateTone, TITLES, type Awaiting } from './api';
+import { approveBuild, loadStatus, refusal, stateTone, TITLES, waitingText, type Awaiting } from './api';
 
 /** "216 KB gz (+1 KB)" from the pipeline's summary line ("ozo-site 4d6b7f6 · 216 KB gz (+1 KB) · built in 16 s"). */
 export const sizeChange = (summary: string) => summary.split(' · ').slice(1).find((p) => /\bKB|MB\b/.test(p)) ?? 'not measured';
@@ -13,7 +13,16 @@ export const hostOf = (address: string | null, id: string) => address?.replace(/
 export default function Approve({ site, host, address, a, onDone }: { site: string; host: string; address: string | null; a: Awaiting; onDone?: () => void }) {
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<{ dry: boolean; message: string } | null>(null);
+  const [wait, setWait] = useState<string | null>(null);
   const why = refusal(a);
+  // The deploy tool waits its turn for the pipeline (up to 5 min); while it does, say what the pipeline is doing.
+  useEffect(() => {
+    if (!busy) { setWait(null); return; }
+    let live = true;
+    const look = () => loadStatus().then((s) => { if (live) setWait(waitingText(s.running)); }).catch(() => {});
+    const t = setInterval(look, 3000); look();
+    return () => { live = false; clearInterval(t); };
+  }, [busy]);
   const press = async () => {
     setBusy(true); setErr(null);
     try {
@@ -44,7 +53,7 @@ export default function Approve({ site, host, address, a, onDone }: { site: stri
           { label: 'Size change', to: sizeChange(a.summary) },
           { label: 'Smoke result', to: <Badge tone={stateTone(a.smoke)} dot>{a.smoke || 'not run'}</Badge> },
         ]}
-        confirmLabel={`Yes, go live on ${host}`} busy={busy} busyLabel="Going live…" error={err}
+        confirmLabel={`Yes, go live on ${host}`} busy={busy} busyLabel={wait ?? 'Going live…'} error={err}
         onConfirm={press} onCancel={() => setOpen(false)}
       />
     </span>

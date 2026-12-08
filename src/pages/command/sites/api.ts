@@ -29,6 +29,8 @@ export const askNonce = () => get<{ nonce: string }>('/api/sites/nonce').then((r
 export async function approveBuild(site: string, a: Awaiting): Promise<{ ok: boolean; dryRun: boolean; message: string; url: string | null }> {
   return post('/api/sites/approve', { site, commit: a.commit, dist: a.dist, nonce: await askNonce() });
 }
+/** What Approve says while the deploy tool waits its turn: null when the pipeline is idle (it is just going live). */
+export const waitingText = (run: Run | null | undefined) => (run ? `Waiting for the pipeline (building ${TITLES[run.site] ?? run.site} ${run.target || 'preview'})…` : null);
 /** Why a waiting build cannot go live, or null when it can. */
 export const refusal = (a: Awaiting) => (a.onMain === false ? "This build's commit is no longer on main. Use the latest row." : a.superseded ? 'A newer preview is waiting: approve that one.' : a.smoke !== 'pass' ? `Its smoke test did not pass (${a.smoke || 'not run'}).` : null);
 
