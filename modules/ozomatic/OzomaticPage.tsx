@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { list as arsenalList } from 'holo-arsenal';
 import { EmptyState, GlassCard, Note, PillButton, SearchField, SectionHeading, Select, Slider, Toggle, useComfort } from 'maia-ui';
+import { audioUrl } from '../../src/api';
+import { bus } from '../audio';
 import { FolofLayer } from '../folof/FolofLayer';
 import { PRESETS } from '../folof/presets';
 import { blendModeFor, drawStill } from './compose';
@@ -13,6 +15,9 @@ import {
 } from './stack';
 import { creditParts, CURATED_QUERIES, type PhotoCredit } from './unsplash';
 import './ozomatic.css';
+
+/** Staging amen break — demo track for the Ozomatic page (starfield project). */
+const DEMO_AMEN = 'Staging/Sounds/stg-0002 amen 170.wav';
 
 const BLEND_OPTS = BLENDS.map((b) => ({ value: b, label: b }));
 const EFFECT_OPTS = EFFECT_KINDS.map((e) => ({ value: e, label: e }));
@@ -29,6 +34,10 @@ export default function OzomaticPage() {
   const [photos, setPhotos] = useState<PhotoCredit[]>([]);
   const [searchNote, setSearchNote] = useState('Search Unsplash (needs UNSPLASH_ACCESS_KEY on the server).');
   const [busy, setBusy] = useState(false);
+  const [demoPlaying, setDemoPlaying] = useState(() => bus.playing);
+  const [demoNote, setDemoNote] = useState('');
+
+  useEffect(() => bus.subscribe(() => setDemoPlaying(bus.playing)), []);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const images = useRef(new Map<string, HTMLImageElement>());
   const t0 = useRef(performance.now());
@@ -140,6 +149,36 @@ export default function OzomaticPage() {
           <PillButton key={s.id} onClick={() => setStack({ ...s, layers: s.layers.map((l) => ({ ...l })), motors: s.motors.map((m) => ({ ...m })) })}>{s.name}</PillButton>
         ))}
         <PillButton onClick={() => setStack(emptyStack())}>Empty stack</PillButton>
+      </div>
+
+      <div className="ozo-matic-row ozo-matic-demo">
+        <PillButton
+          onClick={() => {
+            bus.startBeat(140);
+            setDemoNote('Test beat 140 — kick, hats, saw stab (lab generator).');
+          }}
+        >
+          Demo beat 140
+        </PillButton>
+        <PillButton
+          onClick={() => {
+            void bus.play(audioUrl(DEMO_AMEN), 'amen 170').then(
+              () => setDemoNote('Amen break · Staging/Sounds/stg-0002 · 170 BPM'),
+              (err) => setDemoNote(err instanceof Error ? err.message : 'Could not play amen'),
+            );
+          }}
+        >
+          Demo amen
+        </PillButton>
+        <PillButton
+          onClick={() => {
+            bus.pause();
+            setDemoNote('');
+          }}
+        >
+          {demoPlaying ? 'Stop demo' : 'Stop'}
+        </PillButton>
+        <span className="ozo-matic-note">{demoNote || (demoPlaying ? `Playing · ${bus.title || 'audio'}` : 'Demo audio drives folof / Holo when those layers are on.')}</span>
       </div>
 
       <div className="ozo-matic-grid">

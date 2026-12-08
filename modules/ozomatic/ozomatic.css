@@ -21,6 +21,13 @@
   max-width: 42rem;
   margin: 0.25rem 0 0;
 }
+.ozo-matic-demo {
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0.35rem 0 0.15rem;
+  border-top: 1px solid color-mix(in oklab, var(--ozo-matic-line) 55%, transparent);
+}
+.ozo-matic-demo .ozo-matic-note { margin: 0; }
 .ozo-matic-stage-wrap {
   position: relative;
   border-radius: 12px;
