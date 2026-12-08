@@ -11,7 +11,8 @@ export interface Job {
 const jobs = new Map<number, Job>();
 const procs = new Map<number, ReturnType<typeof Bun.spawn>>();
 const listeners = new Map<number, Set<(line: string | null) => void>>();
-let next = 1;
+// Run ids count from OZO_JOB_BASE (default 1), so a second server using the kit (starfield's) never hands out an id ozo's has.
+let next = Math.max(1, Number(process.env.OZO_JOB_BASE) || 1);
 
 function push(job: Job, line: string) {
   job.lines.push(line);

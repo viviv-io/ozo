@@ -38,6 +38,7 @@
     "./modules/timeline/types": "./modules/timeline/types.ts",
     "./modules/voice-queue/model": "./modules/voice-queue/model.ts",
     "./modules/web-rail/model": "./modules/web-rail/model.ts",
+    "./server/kit": "./server/kit.ts",
     "./src/app.css": "./src/app.css",
     "./src/pages/Command": "./src/pages/Command.tsx",
     "./src/pages/command.css": "./src/pages/command.css",
