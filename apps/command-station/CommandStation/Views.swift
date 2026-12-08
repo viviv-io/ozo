@@ -40,6 +40,9 @@ struct RootView: View {
         .onChange(of: looks.performance) { pages.applyLook(solid) }
         .onChange(of: solid) { pages.applyLook(solid) }
         .sheet(isPresented: $lookPanel) { LookPanel() }
+        #if os(iOS)
+        .sheet(isPresented: $station.showPin) { PinSheet() }   // the Site PIN widget's tap
+        #endif
         // The splash (SplashView.swift): over the app while it opens and when you come back to it, so it is never black.
         .overlay { SplashOverlay(model: splash) }
         .onAppear { splash.appReady() }
