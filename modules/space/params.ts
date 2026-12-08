@@ -67,6 +67,8 @@ export const PROFILES: Readonly<Record<string, SpaceValues>> = {
   granular: { 'space.width': 1.5, 'space.spread': 0.6, 'space.spreadMode': 1, 'space.room': 0.3, 'space.echo': 0.15, 'space.path': 1, 'space.4d': 0.8 },
   'macro-osc': { 'space.width': 1.35, 'space.chorus': 0.2, 'space.room': 0.2, 'space.4d': 0.65 },
   resonator: { 'space.width': 1.35, 'space.er': 0.25, 'space.room': 0.3, 'space.path': 3, 'space.4d': 0.7 },
+  // nature bed: an outdoor field, wide; it brings its own air, so a small room; slow, shallow 4D.
+  nature: { 'space.width': 1.5, 'space.spread': 0.4, 'space.room': 0.1, 'space.4d': 0.35, 'space.pathBars': 3 },
 };
 
 /** The full starting values for an engine (defaults plus its profile). Unknown engines get the defaults. */
