@@ -324,6 +324,25 @@ function badge(p: Painter): Box {
   } };
 }
 
+/** The "in active development" watermark: a quiet pill in the top corner the ident doesn't use, first in that corner's
+ *  stack (so it never overlaps the poll or steering line), in the theme's ink and face at the maker bug's resting
+ *  strength, so it never competes with the picture. */
+export const DEV_MARK = 'in active development';
+function devMark(p: Painter): Box {
+  const { g, s } = p, word = s.cap === 'prompt' ? `# ${DEV_MARK}` : DEV_MARK, size = 20, tw = measure(g, word, size, 600, size * 0.12);
+  const w = tw + 40, h = 38;
+  const ink = s.ink.replace('#', ''), lum = parseInt(ink.slice(0, 2), 16) * 0.299 + parseInt(ink.slice(2, 4), 16) * 0.587 + parseInt(ink.slice(4, 6), 16) * 0.114;
+  return { w, h, draw: (x, y) => {
+    g.save(); g.globalAlpha = BUG_DIM;
+    g.fillStyle = lum < 128 ? 'rgba(246,246,243,0.78)' : 'rgba(5,5,10,0.45)'; g.strokeStyle = withAlpha(s.ink, 0.35); g.lineWidth = 1.5;
+    g.beginPath(); g.roundRect(x, y, w, h, s.panel?.radius === 0 ? 0 : h / 2); g.fill(); g.stroke();
+    text(g, word, x + 20, y + 26, size, 600, s.ink, size * 0.12);
+    g.restore();
+  } };
+}
+/** The top corner the ident leaves free. */
+export const devMarkCorner = (ident: Corner): Corner => (ident === 'tl' ? 'tr' : 'tl');
+
 const pollHead = (v: PollView, prompt: boolean) => v.kind === 'owner' ? (prompt ? '$ poll --owner' : 'the owner asks') : prompt ? `$ poll --next-${v.kind}` : `chat picks the ${v.kind === 'vibe' ? 'vibe' : v.kind === 'theme' ? 'overlay' : `next ${v.kind}`}`;
 function poll(p: Painter, v: PollView): Box {
   const { g, s } = p, rows = v.options.length, done = v.state !== 'open' && v.winner, prompt = s.cap === 'prompt';
@@ -692,6 +711,7 @@ export function drawOverlay(g: G, st: OverlayState, layout: OverlayLayout, burst
     if (s.rail) rail(g, s, progress);
     const bottom = s.rail ? ON_RAIL : s.ticker ? H - MY - TICKER_H - 24 : H - MY;
     const per: Record<Corner, Box[]> = { tl: [], tr: [], bl: [], br: [] };
+    if (layout.devMark?.on !== false) per[devMarkCorner(s.corners.ident)].push(devMark(p));
     per[s.corners.ident].push(ident(p, st, viewersOn));
     if (o.toast) per[s.corners.ident].push(toast(p, o.toast));
     if (layout.badge.on && st.look?.original) per[s.corners.ident].push(badge(p));
