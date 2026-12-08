@@ -19,8 +19,12 @@ export { settings, APP } from '../modules/settings';
 // Small readers: CSV (two shapes), and whether a local port answers.
 export { readCsv, listening } from '../modules/command/index';
 export { parseCsv } from '../modules/timeline/index';
-// The site PIN's state file (read only).
+// The site PIN: its state file (read only), the whole core for the Site PIN card's routes (sitePin: the Keychain item,
+// pushes to the sites, guest codes), the instant gate's database name and the per-site probe.
 export { readState as readPinState, statePath as pinStatePath, type Push } from '../modules/site-pin/index';
+export * as sitePin from '../modules/site-pin/index';
+export { gateDb } from '../modules/site-pin/instant';
+export { hostsOf, probeAll, type Probed } from '../modules/site-pin/probe';
 // A secret from the login Keychain, by service name (never logged, never sent to a page).
 export { readSecret } from '../modules/broadcast/keychain';
 // The stream station's config and its access rule.

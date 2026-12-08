@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import * as kit from './kit';
 import * as jobs from '../modules/runner/jobs';
 
-const NAMES = ['APP', 'DEV', 'SANDBOX', 'allJobs', 'body', 'cachedCheckout', 'configFile', 'fail', 'jobRoutes', 'json', 'listening', 'loopback', 'ownerHere', 'ownerWrite', 'parseCsv', 'pinStatePath', 'readCsv', 'readPinState', 'readSecret', 'readStationConfig', 'refuseStream', 'running', 'settings', 'start', 'tailnetRoutes'];
+const NAMES = ['APP', 'DEV', 'SANDBOX', 'allJobs', 'body', 'cachedCheckout', 'configFile', 'fail', 'gateDb', 'hostsOf', 'jobRoutes', 'json', 'listening', 'loopback', 'ownerHere', 'ownerWrite', 'parseCsv', 'pinStatePath', 'probeAll', 'readCsv', 'readPinState', 'readSecret', 'readStationConfig', 'refuseStream', 'running', 'settings', 'sitePin', 'start', 'tailnetRoutes'];
 
 const ctx = (p: string, m = 'GET') => { const url = new URL(`http://127.0.0.1${p}`); return { req: new Request(url, { method: m }), url, p, q: url.searchParams, m }; };
 
