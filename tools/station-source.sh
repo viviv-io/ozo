@@ -4,7 +4,8 @@
 # so it needs nothing installed on the station Mac first; it also runs there by hand.
 #   station-source.sh status  TARGET                  where the login item runs, both builds, the streams (key=value lines)
 #   station-source.sh prepare TARGET ORIGIN [BRANCH]  clone or update ozo and its four linked packages beside TARGET at
-#                                                     origin/main (ozo at origin/BRANCH when given: a dev dry run),
+#                                                     origin/main (at origin/BRANCH when given, in ozo and each package
+#                                                     that has it: a dev dry run),
 #                                                     install, link, build dist/station. Nothing restarts.
 #                                                     ORIGIN is a git base (git@host:owner) or a folder of <repo>.bundle
 #                                                     files (sent from another Mac, for a station Mac with no git login).
@@ -69,9 +70,12 @@ prepare() {
       git -C $d fetch -q origin
     fi
     [[ -z $(git -C $d status --porcelain --untracked-files=no) ]] || fail "$d has local changes; nothing was changed"
-    if [[ $r == ozo && $branch != main ]]; then
-      if [[ -n $bundles ]]; then git -C $d fetch -q $bundles/$r.bundle +refs/remotes/origin/$branch:refs/remotes/origin/$branch; fi
+    # a dry run at another branch takes it in ozo, and in each package that has it (they move together: ozo's dev
+    # builds against maia-ui's dev); a package without that branch stays at main
+    if [[ $branch != main ]] && { [[ -n $bundles ]] && git -C $d fetch -q $bundles/$r.bundle +refs/remotes/origin/$branch:refs/remotes/origin/$branch 2>/dev/null; git -C $d rev-parse -q --verify origin/$branch >/dev/null; }; then
       git -C $d checkout -q -B $branch origin/$branch
+    elif [[ $r == ozo && $branch != main ]]; then
+      fail "ozo has no branch $branch"
     else
       git -C $d checkout -q -B main origin/main
     fi
