@@ -84,7 +84,7 @@ export function JamSection({ sender, running }: { sender: JamSender; running: nu
         </div>
         <div className="ck-jam-air" data-on={s.armed ? 'true' : 'false'}>
           <Toggle label={s.armed ? 'On air' : 'Off air'} description={running ? `Your notes play in the stream's mix through the kekek strip (${running} running).` : 'No stream is running: nothing to play on.'}
-            checked={s.armed} disabled={!running && !s.armed} onChange={(on) => s.arm(on)} />
+            checked={s.armed} onChange={(on) => s.arm(on)} />
           <PillButton size="sm" onClick={() => s.panic()} title="All notes off on the stream, now">Panic</PillButton>
         </div>
         <Toggle label="Keys overlay on the stream" description="The Control spotlight: the keys you play, the scale and the chord, on the stream's picture while you jam, gone 3 s after your last note. Never over Now playing or LIVE."

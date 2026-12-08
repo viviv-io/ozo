@@ -4,7 +4,7 @@ import { blendSummary, cockpitUrl, currentSection, filterGenres, genreCount, jum
 
 describe('sections', () => {
   test('ids the nav and the loupe jump to', () => {
-    expect(SECTIONS.map((s) => sectionElementId(s.id))).toEqual(['cockpit-stream', 'cockpit-pops', 'cockpit-autopilot', 'cockpit-genre-blend', 'cockpit-sound', 'cockpit-mixer', 'cockpit-eq', 'cockpit-automation', 'cockpit-murum', 'cockpit-stations', 'cockpit-viewer-commands', 'cockpit-add-stream']);
+    expect(SECTIONS.map((s) => sectionElementId(s.id))).toEqual(['cockpit-stream', 'cockpit-pops', 'cockpit-jam', 'cockpit-autopilot', 'cockpit-genre-blend', 'cockpit-sound', 'cockpit-mixer', 'cockpit-eq', 'cockpit-automation', 'cockpit-murum', 'cockpit-stations', 'cockpit-viewer-commands', 'cockpit-add-stream']);
   });
   test('the current section is the first in view, else the last passed', () => {
     const order = ['stream', 'sound', 'murum'];

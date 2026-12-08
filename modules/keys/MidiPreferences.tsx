@@ -8,6 +8,7 @@ import { midiHub } from './midiHub';
 import { type MidiChannel, type MidiInputRef, isPushPort } from './midiSettings';
 import { useMidiSnapshot } from './useMidiInput';
 import { autoOpenSetting } from '../gigig/openSetting';
+import { kekekOpenSetting } from '../kekek/openSetting';
 
 const CHANNELS = [{ value: 'omni', label: 'Omni (every channel)' }, ...Array.from({ length: 16 }, (_, i) => ({ value: String(i + 1), label: `Channel ${i + 1}` }))];
 const NOTE = { margin: 0, color: 'var(--ink-dim)', fontSize: 'var(--text-sm)' } as const;
@@ -27,6 +28,7 @@ export function MidiPreferences({ scope, scopeName }: { scope?: string; scopeNam
   const s = snap.settings;
   const now = useMidiTick(snap.state === 'on');
   const autoOpen = useSyncExternalStore(autoOpenSetting.subscribe, autoOpenSetting.get, autoOpenSetting.get);
+  const kekekOpen = useSyncExternalStore(kekekOpenSetting.subscribe, kekekOpenSetting.get, kekekOpenSetting.get);
   const inputs = snap.devices.filter((d) => !isPushPort(d.name));
   const push = snap.devices.some((d) => isPushPort(d.name));
   const chosen = s.inputs === 'all' ? [] : s.inputs;
@@ -46,6 +48,8 @@ export function MidiPreferences({ scope, scopeName }: { scope?: string; scopeNam
         checked={s.on} onChange={(on) => { if (on) void hub.enable(); else hub.disable(); }} />
       <Toggle label="Open chord watch when a controller connects" description="Plug in a MIDI keyboard and the gigig pop opens by itself, naming the chord you play and the key you're in. It never takes the page's keys."
         checked={autoOpen} onChange={(on) => autoOpenSetting.set(on)} />
+      <Toggle label="Open kekek when a controller connects" description="On the stream cockpit: plug in a MIDI keyboard and the kekek pop opens by itself, ready to jam on air (gigig stays shut there)."
+        checked={kekekOpen} onChange={(on) => kekekOpenSetting.set(on)} />
       {snap.state === 'unsupported' && <p style={NOTE}>This browser can't hear MIDI. Chrome, Edge, Brave or Firefox can.</p>}
       {snap.state === 'asking' && <p style={NOTE} role="status">Asking the browser for MIDI access… answer its prompt.</p>}
       {snap.state === 'denied' && <p style={NOTE} role="status">MIDI access was refused. Allow MIDI for this page in the browser's site settings, then reload.</p>}

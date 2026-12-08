@@ -11,6 +11,8 @@ import { murumSummary, soundSummary, cockpitUrl } from './cockpit';
 import { AutomationPanel, LikedMixes, MixerPanel, NotConnected, SoundPanel } from './SoundPanel';
 import { MurumPanel } from './MurumPanel';
 import { PopsLauncher } from './PopsLauncher';
+import { JamSection } from './JamPanel';
+import type { JamSender } from '../../../../modules/kekek/airTx';
 import { useEngineMeters, useLeadVoices, useSoundLikes, useStreamSound } from './useSound';
 import { ENGINES } from '../../../../modules/broadcast/sound';
 
@@ -27,10 +29,11 @@ export function PopOutButton() {
 }
 
 /** Beside the stream: Pops, Autopilot and the Genre blend (its genre grid folded). */
-export function LiveControls({ pops = true }: { pops?: boolean }) {
+export function LiveControls({ pops = true, jam, running = 0 }: { pops?: boolean; jam?: JamSender; running?: number }) {
   return (
     <>
       {pops && <CockpitSection id="pops" title="Pops" meta="punup, capture, folof look…" defaultOpen><PopsLauncher /></CockpitSection>}
+      {jam && <JamSection sender={jam} running={running} />}
       <AutopilotCard section />
       <BlendPanel section />
     </>

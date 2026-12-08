@@ -198,3 +198,8 @@
 .ck-eq-drawer-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-size: 12px; }
 .ck-eq-drawer-name { font-weight: 600; color: color-mix(in oklab, var(--engine), var(--ink) 45%); }
 .ck-grow { flex: 1; }
+
+/* Jam (kekek on air) */
+.ck-jam { display: grid; gap: 10px; }
+.ck-jam-air { display: flex; align-items: center; gap: 10px; border-radius: 12px; padding: 6px 10px; border: 1px solid transparent; }
+.ck-jam-air[data-on='true'] { border-color: #ff4d5e; box-shadow: 0 0 20px rgba(255,77,94,0.3); background: rgba(255,77,94,0.08); }

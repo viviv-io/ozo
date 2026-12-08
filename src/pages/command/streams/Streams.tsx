@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, CodeBlock, Collapsible, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Readout, ReadoutStrip, Select, ShareLink, Tabs, TextField, Toggle, Workbench, type Option } from 'maia-ui';
 import { LiveControls, MurumSection, PopOutButton, TuneSound } from './CockpitControls';
+import { useJam } from './JamPanel';
 import { CockpitNav, CockpitSection } from './Section';
 import { PicturePicker } from './PicturePicker';
 import { useStreamSound } from './useSound';
@@ -52,6 +53,7 @@ export default function Streams() {
 
   const running = d?.rows.filter((r) => r.status).length ?? 0;
   const snd = useStreamSound();
+  const jam = useJam(d?.rows);
   const live = d?.rows.filter((r) => r.status?.mode === 'live' && r.status.state === 'recording') ?? [];
   return (
     <Page wide title="Streams" line={d ? `${d.rows.length} stream${d.rows.length === 1 ? '' : 's'} · ${running} running${d.gpu !== null ? ` · GPU ${d.gpu}% (whole Mac)` : ''} · build ${d.build || '—'}${d.dirty ? ` + ${d.dirty} uncommitted` : ''}` : 'Loading…'}
@@ -70,7 +72,7 @@ export default function Streams() {
           </div>
         </section>
         <aside className="ck-side" aria-label="Live controls">
-          <LiveControls />
+          <LiveControls jam={jam} running={running} />
         </aside>
       </div>
       <TuneSound snd={snd} />

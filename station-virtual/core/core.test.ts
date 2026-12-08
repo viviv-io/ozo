@@ -87,6 +87,18 @@ describe('manager', () => {
     expect((await call('GET', '/streams', undefined, { origin: 'http://evil.example' })).status).toBe(403);
     expect((await call('POST', '/streams/a/start')).status).toBe(415);
   });
+  test('jam: notes only to the running page, in order; bad batches refused', async () => {
+    const { call, made } = setup();
+    expect((await call('POST', '/streams/a/jam', { seq: 1, sent: 1, armed: true, notes: [] })).status).toBe(409); // not running
+    await call('POST', '/streams/a/start', {});
+    expect((await call('POST', '/streams/a/jam', { seq: 1, sent: 1, armed: true, notes: [{ t: 1, n: 60, v: 90 }], device: 'KeyStep', sysex: [240, 1] })).status).toBe(200);
+    expect((await call('POST', '/streams/a/jam', { seq: 2, sent: 2, armed: true, notes: [{ t: 2, n: 60, v: 0 }] })).status).toBe(200);
+    const jams = made[0].sent.filter((x) => (x as { type: string }).type === 'jam') as { seq: number; notes: unknown[] }[];
+    expect(jams.map((j) => j.seq)).toEqual([1, 2]);
+    expect(JSON.stringify(jams)).not.toContain('KeyStep');
+    expect(JSON.stringify(jams)).not.toContain('sysex');
+    expect((await call('POST', '/streams/a/jam', { hello: 1 })).status).toBe(409);
+  });
   test('start, set, owner, stop', async () => {
     const { call, made, list } = setup();
     expect((await call('POST', '/streams/a/start', {})).status).toBe(200);

@@ -35,3 +35,9 @@
 
 /* Comfort: no glow under Reduce Motion, Calm visuals or Performance mode. */
 :root[data-motion="reduce"] .kk-a .sk-key[data-held], :root[data-calm="on"] .kk-a .sk-key[data-held], :root[data-performance="on"] .kk-a .sk-key[data-held] { box-shadow: inset 0 -4px 0 var(--field); }
+
+/* Jam on air: a calm panel off air, clearly lit on air (a red lamp and a glowing edge). */
+.kekek .kk-air { border: 1px solid var(--line, rgba(255,255,255,0.12)); border-radius: 12px; padding: 8px 10px; display: grid; gap: 6px; }
+.kekek .kk-air .kk-air-lamp { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.18); flex: none; }
+.kekek .kk-air[data-on='true'] { border-color: #ff4d5e; box-shadow: 0 0 0 1px #ff4d5e inset, 0 0 22px rgba(255,77,94,0.35); background: rgba(255,77,94,0.08); }
+.kekek .kk-air[data-on='true'] .kk-air-lamp { background: #ff4d5e; box-shadow: 0 0 10px #ff4d5e, 0 0 3px #fff inset; }

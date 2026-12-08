@@ -10,6 +10,8 @@ import { qwertyNote } from '../keys/qwerty';
 import { readHeld } from './chordRead';
 import { JAM_SOUNDS, jamAllOff, jamOff, jamOn, jamSettings, jamSound, jamVolume, type JamSound } from './jamSound';
 import { NOTE_NAMES, SCALE_IDS, SCALE_NAME, nowKey, type ScaleId } from './nowKey';
+import { jamRelay, type JamSender } from './airTx';
+import { JAM_CURVES, type JamCurve, type JamQuantize } from '../../station-virtual/core/jam';
 import './kekek.css';
 
 export type Look = 'a' | 'b' | 'c';
@@ -32,16 +34,20 @@ function useHeld() {
   const sync = () => setHeld(new Set([...by.current.entries()].filter(([, s]) => s.size).map(([n]) => n)));
   const down = useCallback((n: number, src: Src, vel = 0.8) => {
     const s = by.current.get(n) ?? new Set<Src>();
-    if (!s.size) jamOn(n, vel);
+    if (!s.size) { jamOn(n, vel); jamRelay.get()?.noteOn(n, vel); }
     s.add(src); by.current.set(n, s); sync();
   }, []);
   const up = useCallback((n: number, src: Src) => {
     const s = by.current.get(n);
     if (!s?.delete(src)) return;
-    if (!s.size) jamOff(n);
+    if (!s.size) { jamOff(n); jamRelay.get()?.noteOff(n); }
     sync();
   }, []);
-  const clear = useCallback(() => { by.current.clear(); jamAllOff(); sync(); }, []);
+  const clear = useCallback(() => {
+    const air = jamRelay.get();
+    for (const [n, s] of by.current) if (s.size) air?.noteOff(n);
+    by.current.clear(); jamAllOff(); sync();
+  }, []);
   return { held, down, up, clear };
 }
 
@@ -104,6 +110,7 @@ export function Body({ look: fixed, demoHeld }: { look?: Look; demoHeld?: readon
   return (
     <div className={`kekek kk-${look}`}>
       <div className="kk-row kk-midi"><MidiChip scope="kekek" scopeName="kekek" /></div>
+      {!demoHeld && <OnAir />}
       {keyLine}
       {look === 'a' && readout}
       <div className="kk-play">
@@ -137,6 +144,41 @@ export function Body({ look: fixed, demoHeld }: { look?: Look; demoHeld?: readon
           onChange={(on) => { setQwerty(on); save(QWERTY_KEY, on); if (!on) clear(); }} />
         <Segmented<Look> label="Look" value={look} options={LOOKS.map((l) => ({ value: l.value, label: l.label }))} onChange={(l) => { setLook(l); save(LOOK_KEY, l); }} wide />
       </details>
+    </div>
+  );
+}
+
+const QUANT: { value: string; label: string }[] = [{ value: '0', label: 'Off' }, { value: '16', label: '1/16' }, { value: '8', label: '1/8' }];
+const CURVE_LABEL: Record<JamCurve, string> = { soft: 'Soft', linear: 'Linear', hard: 'Hard' };
+
+/** Jam on air: only while the stream cockpit is open (it attaches the relay). Off by default each time; lit when on. */
+function OnAir() {
+  useSyncExternalStore(jamRelay.subscribe, jamRelay.version, jamRelay.version);
+  const air = jamRelay.get();
+  return air ? <OnAirControls air={air} /> : null;
+}
+function OnAirControls({ air }: { air: JamSender }) {
+  useSyncExternalStore(air.subscribe, air.version, air.version);
+  const n = air.reach.of;
+  return (
+    <div className="kk-air" data-on={air.armed ? 'true' : 'false'}>
+      <div className="kk-row">
+        <span className="kk-air-lamp" aria-hidden="true" />
+        <Toggle label={air.armed ? 'ON AIR' : 'On air'} description={air.armed ? `What you play goes into the stream's mix${n ? ` (${n} stream${n === 1 ? '' : 's'})` : ''}. It reaches you late through the stream: listen here.` : 'Play into the live stream, through its kekek strip.'}
+          checked={air.armed} onChange={(on) => air.arm(on)} />
+        <PillButton size="sm" onClick={() => air.panic()} title="All notes off on the stream, now">Panic</PillButton>
+      </div>
+      <div className="kk-row">
+        <Toggle label="Snap to key" description="Notes outside the station's key move to the nearest scale note." checked={air.opts.snap} onChange={(on) => air.setOpts({ snap: on })} />
+      </div>
+      <div className="kk-row">
+        <Segmented label="Quantize" showLabel value={String(air.opts.quantize)} options={QUANT} onChange={(v) => air.setOpts({ quantize: Number(v) as JamQuantize })} />
+        <Segmented<JamCurve> label="Velocity" showLabel value={air.opts.curve} options={JAM_CURVES.map((c) => ({ value: c, label: CURVE_LABEL[c] }))} onChange={(c) => air.setOpts({ curve: c })} />
+      </div>
+      <div className="kk-row">
+        <Select label="Stream sound" layout="bare" value={air.opts.sound ?? JAM_SOUNDS[0]} options={JAM_SOUNDS.map((s) => ({ value: s, label: `wawaw · ${s}` }))}
+          onChange={(s) => air.setOpts({ sound: s })} />
+      </div>
     </div>
   );
 }

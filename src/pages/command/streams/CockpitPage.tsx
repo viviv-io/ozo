@@ -15,8 +15,9 @@ import { stateTone, type Streams as Data } from './model';
 import { useSoundLikes, useStreamSound } from './useSound';
 import './streams.css';
 import { StreamsLoupe } from './loupe/StreamsLoupe';
+import { JamSection, useJam } from './JamPanel';
 
-const ONLY = ['stream', 'sound', 'mixer', 'eq', 'automation', 'murum', 'genre-blend'] as const;
+const ONLY = ['stream', 'jam', 'sound', 'mixer', 'eq', 'automation', 'murum', 'genre-blend'] as const;
 const BADGE: Record<string, 'live' | 'ours' | 'warn' | 'error' | 'neutral'> = { live: 'live', ok: 'ours', warn: 'warn', error: 'error', neutral: 'neutral' };
 
 export default function CockpitPage() {
@@ -27,6 +28,7 @@ export default function CockpitPage() {
   const snd = useStreamSound();
   const likes = useSoundLikes();
   const rows = d?.rows.filter((r) => r.status) ?? [];
+  const jam = useJam(d?.rows);
   return (
     <Page wide title="Stream cockpit" line={d ? `${rows.length} running` : 'Loading…'}
       actions={<PillButton onClick={() => { try { window.close(); } catch { /* a tab, not a window */ } }}>Close</PillButton>}>
@@ -45,6 +47,7 @@ export default function CockpitPage() {
           ))}
         </div>
       </CockpitSection>
+      <JamSection sender={jam} running={rows.length} />
       <TuneSound snd={snd} />
       <MurumSection snd={snd} />
       <BlendPanel section />
