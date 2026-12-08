@@ -1,6 +1,0 @@
-{ "services": [
-  { "id": "ozo-full", "name": "ozo server", "group": "ozo", "port": 47137, "path": "/api/health" },
-  { "id": "ozo-dev", "name": "ozo dev page", "group": "ozo", "port": 5847, "path": "/" },
-  { "id": "inbox", "name": "design queue", "group": "design", "port": 4377 },
-  { "id": "bridge", "name": "a tcp bridge", "group": "other", "port": 9000, "tcp": true, "optional": true }
-] }

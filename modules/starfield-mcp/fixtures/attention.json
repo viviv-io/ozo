@@ -1,5 +1,0 @@
-{ "count": 3, "bySource": { "waiting": 1, "pass": 1, "deploy": 1 }, "items": [
-  { "id": "deploy-ozo-site", "source": "deploy", "title": "ozo-site: deploy waiting for your yes", "detail": "production abc1234", "ageDays": 0.2, "weight": 4, "open": { "kind": "page", "port": 5847, "path": "/#/command/sites" } },
-  { "id": "waiting-2", "source": "waiting", "title": "Say yes to the studio build", "detail": "The share waits on it", "ageDays": 0.01, "weight": 4, "open": { "kind": "page", "port": 1112, "path": "/docs/parcels/waiting-on-you" } },
-  { "id": "pass-lopol-look", "source": "pass", "title": "lopol", "detail": "lopol: the look", "ageDays": 0.04, "weight": 2, "open": { "kind": "pass", "pass": "lopol-look" } }
-] }

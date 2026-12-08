@@ -1,5 +1,0 @@
-{ "v": 1, "updatedAt": "2026-12-06T18:46:31.115Z",
-  "running": { "site": "ozo-site", "target": "production", "commit": "abc1234", "startedAt": "2026-12-06T18:40:00.000Z", "step": "approve",
-    "steps": [ { "name": "build", "state": "pass", "at": "2026-12-06T18:40:01.000Z" }, { "name": "approve", "state": "waiting", "at": "2026-12-06T18:41:00.000Z", "note": "waiting for the owner's yes" } ] },
-  "live": { "ozo-fm": { "commit": "0198f27", "deploymentId": "8d3c667f", "url": "https://8d3c667f.ozo-fm.pages.dev", "at": "2026-12-06T18:46:05.687Z", "smoke": "pass" } },
-  "last": null }

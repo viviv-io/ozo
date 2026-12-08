@@ -8,6 +8,7 @@ import { MODE, NET, allows } from '../mode';
 import { PYTHON, SANDBOX, STAGING, inSandbox, rel } from '../library';
 import { TOOLS, publicTools, skills, type Args } from './tools';
 import { manifest } from './manifest';
+import { jobRoutes } from './jobRoutes';
 
 
 
@@ -33,28 +34,7 @@ export async function routes(c: Ctx): Promise<Response | null> {
     const argv = [PYTHON, ...t.argv.map((a) => a.replace(/\{(\w+)\}/g, (_, k) => String(args[k] ?? '')))];
     return json(jobs.start(`manifest:${t.name}`, t.name, argv, STAGING));
   }
-  if (p === '/api/jobs') return json(jobs.all());
-  const jm = /^\/api\/jobs\/(\d+)(\/(events|stop))?$/.exec(p);
-  if (jm) {
-    const id = Number(jm[1]), job = jobs.get(id);
-    if (!job) return fail('no such run', 404);
-    if (jm[3] === 'stop' && m === 'POST') return json({ ok: jobs.stop(id) });
-    if (jm[3] === 'events') {
-      const enc = new TextEncoder();
-      let off: (() => void) | null = null;
-      const stream = new ReadableStream({
-        start(c) {
-          const send = (o: unknown) => { try { c.enqueue(enc.encode(`data: ${JSON.stringify(o)}\n\n`)); } catch { /* closed */ } };
-          for (const l of job.lines) send({ line: l });
-          if (job.status !== 'running') { send({ end: job.status, code: job.code }); c.close(); return; }
-          off = jobs.listen(id, (l) => { if (l === null) { send({ end: job.status, code: job.code }); try { c.close(); } catch { /* */ } } else send({ line: l }); });
-        },
-        cancel() { off?.(); },
-      });
-      return new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' } });
-    }
-    return json(job);
-  }
+  const jr = await jobRoutes(c); if (jr) return jr;
 
   // local agent (Staging/local_agent.py) and its handoffs
   if (p === '/api/agent' && m === 'POST') {

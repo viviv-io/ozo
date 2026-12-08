@@ -1,5 +1,0 @@
-{ "dir": "~/records/deploys", "exists": true, "status": { "updatedAt": null, "running": null, "last": null, "live": {} },
-  "sites": [ { "id": "ozo-fm", "address": "https://ozo-fm.pages.dev",
-    "live": { "commit": "0198f27", "at": "2026-12-06T18:46:05.687Z", "url": "https://8d3c667f.ozo-fm.pages.dev", "approvedBy": "the owner", "distSha256": "ff", "smoke": { "result": "pass", "at": "2026-12-06T18:47:00.000Z", "note": "plays" } },
-    "repo": { "behind": 2 }, "gate": { "pin": "on", "owner": "on", "guestExpires": "2026-12-07", "guestExpired": false }, "health": { "state": "up", "code": 200, "at": "2026-12-06T19:00:00.000Z", "ms": 80 }, "deploys": 5 } ],
-  "history": {} }
