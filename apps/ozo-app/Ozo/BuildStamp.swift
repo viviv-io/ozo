@@ -11,6 +11,9 @@ enum BuildStamp {
     }
     static var branch: String { info("VivivBranch") }
     static var commit: String { info("VivivCommit") }
+    /** Where this app's code lives, so only commits touching it count as behind (and, for starfield, which repo). */
+    static let path = "apps/ozo-app"
+    static let repo: String? = nil
 
     struct Report: Decodable, Equatable {
         struct App: Decodable, Equatable { let commit: String; let behind: Int? }
@@ -29,15 +32,19 @@ enum BuildStamp {
         return s
     }
 
-    static func checkURL(base: URL?, commit: String) -> URL? {
+    static func checkURL(base: URL?, commit: String, path: String? = nil, repo: String? = nil) -> URL? {
         guard let base, var c = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return nil }
         c.path = "/api/checkout"; c.fragment = nil
-        c.queryItems = commit.isEmpty ? nil : [URLQueryItem(name: "commit", value: commit)]
+        var q: [URLQueryItem] = []
+        if !commit.isEmpty { q.append(URLQueryItem(name: "commit", value: commit)) }
+        if let path { q.append(URLQueryItem(name: "path", value: path)) }
+        if let repo { q.append(URLQueryItem(name: "repo", value: repo)) }
+        c.queryItems = q.isEmpty ? nil : q
         return c.url
     }
 
     static func fetch(base: URL?) async -> Report? {
-        guard let u = checkURL(base: base, commit: commit) else { return nil }
+        guard let u = checkURL(base: base, commit: commit, path: path, repo: repo) else { return nil }
         var r = URLRequest(url: u, timeoutInterval: 5); r.cachePolicy = .reloadIgnoringLocalCacheData
         guard let (d, resp) = try? await URLSession.shared.data(for: r), (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return try? JSONDecoder().decode(Report.self, from: d)

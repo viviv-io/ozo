@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { checkout, type Git } from './index';
+import { cachedCheckout, checkout, type Git } from './index';
 
 const fake = (m: Record<string, string | null>): Git => (a) => (a.join(' ') in m ? m[a.join(' ')] : null);
 
@@ -23,3 +23,13 @@ test('detached: no branch, no behind', () => {
   const c = checkout(null, fake({ 'branch --show-current': '', 'rev-parse --short=9 HEAD': 'a' }));
   expect(c.branch).toBeNull(); expect(c.behind).toBeNull();
 });
+
+test('path: only commits touching the app count', () => {
+  const c = checkout('abc1234', fake({
+    'branch --show-current': 'dev', 'rev-parse --short=9 HEAD': 'a', 'rev-parse --short=9 origin/dev': 'b', 'rev-list --count HEAD..origin/dev': '3',
+    'status --porcelain --untracked-files=no': '', 'cat-file -e abc1234^{commit}': '', 'rev-list --count abc1234..origin/dev -- apps/ozo-app': '0',
+  }), 'apps/ozo-app');
+  expect(c.behind).toBe(3); expect(c.app).toEqual({ commit: 'abc1234', behind: 0 });
+  expect(checkout('abc1234', fake({ 'branch --show-current': 'dev', 'rev-parse --short=9 origin/dev': 'b', 'cat-file -e abc1234^{commit}': '', 'rev-list --count abc1234..origin/dev': '5' }), '../etc').app!.behind).toBe(5);
+});
+test('a sibling that is not here answers null', () => { expect(cachedCheckout(null, null, 'nope')).toBeNull(); });

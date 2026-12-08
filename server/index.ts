@@ -168,7 +168,7 @@ function overview() {
 async function route(c: Ctx): Promise<Response> {
   if (c.p === '/api/health') return json({ ok: true, name: BRAND.name, project: SANDBOX || null, port: PORT, build: build() });
   if (c.p === '/api/brand') return json(BRAND);
-  if (DEV && c.p === '/api/checkout') return json(cachedCheckout(c.q.get('commit')));   // the apps' branch@commit stamp
+  if (DEV && c.p === '/api/checkout') { const v = cachedCheckout(c.q.get('commit'), c.q.get('path'), c.q.get('repo')); return v ? json(v) : fail('no such checkout here', 404); }   // the apps' branch@commit stamp
   if (c.p === '/api/plugin') return json({ name: plugin.name ?? null, links: links(), batch: Boolean(plugin.batch) && allows('paid') && NET, fileIndex: fileIndex.available() });
   if (c.p === '/api/mode') return json({ mode: MODE, ceiling: CEILING, net: NET, ai: AI, features: features.map((f) => ({ ...f, in: !leftOut().includes(f) })), leftOut: leftOut() });
   if (!SANDBOX && c.p !== '/api/settings' && !c.p.startsWith('/api/livelink')) return fail('no project yet: open Setup', 409);
