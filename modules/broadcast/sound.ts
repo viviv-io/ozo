@@ -30,7 +30,45 @@ export interface MurumSound {
   layers: Record<MurumLayer, number>;
 }
 
+/** Every synth engine that can sound on the stream, one mixer strip each (8 Dec 2026: "all the synth engines in a list
+ *  and mixer"). The fm buses: pipip chip, wubuw acid bass (Sub37), tumut drums and breaks, the pads and leads by
+ *  engine (humuh additive, wawaw three-osc, tabat wavetable, ziriz FM), sasas texture, vovov vocals, the atmosphere
+ *  return; then murum under the music, and the Generate engine's own voices. */
+export const ENGINES = [
+  { id: 'pipip', name: 'pipip', what: 'chip (NES pulses, triangle, noise)' },
+  { id: 'wubuw', name: 'wubuw', what: 'acid bass (Sub37 meld)' },
+  { id: 'tumut', name: 'tumut', what: 'drums' },
+  { id: 'breaks', name: 'tumut breaks', what: 'breakbeats' },
+  { id: 'humuh', name: 'humuh', what: 'additive pads and leads' },
+  { id: 'wawaw', name: 'wawaw', what: 'three-osc pads and leads' },
+  { id: 'tabat', name: 'tabat', what: 'wavetable pads and keys' },
+  { id: 'ziriz', name: 'ziriz', what: 'FM leads (tine, bell, pluck, brass)' },
+  { id: 'sasas', name: 'sasas', what: 'texture bed' },
+  { id: 'vovov', name: 'vovov', what: 'vocals (chops and vowels)' },
+  { id: 'atmosphere', name: 'atmosphere', what: 'cloud smear and long reverb return' },
+  { id: 'murum', name: 'murum', what: 'nature bed' },
+  { id: 'generate', name: 'Generate', what: "the Generate engine's own voices" },
+] as const;
+export type EngineId = (typeof ENGINES)[number]['id'];
+
+export interface EngineStrip {
+  on: boolean;
+  /** 0..2, 1 is as mixed. */
+  level: number;
+}
+
+/** vovov on the stream: whether the vocal parts may play, and how. */
+export interface VovovSound {
+  /** How often a phrase gets a vocal part, 0..1 (0.5 is the engine's own chance). */
+  amount: number;
+  /** A vovov style id (modules/vox data.gen.ts styles) to force, or null for the genre's. */
+  style: string | null;
+}
+
 export interface StreamSound {
+  /** The mixer: one strip per engine. An off strip makes no sound and starts no voices. */
+  engines: Record<EngineId, EngineStrip>;
+  vovov: VovovSound;
   /** Each fm layer (lead, arps, bass, pad, drums): whether it plays and how loud. */
   layers: Record<MixLayer, LayerSound>;
   /** A lead voice id to force (leadPick's), 'pipip' for the chip, null to let the genre pick. */
@@ -49,6 +87,8 @@ export const defaultMurum = (): MurumSound => ({
 
 /** Fewer instruments by default: the arps (the steady blip on nearly every station) are off and the lead sits lower. */
 export const defaultSound = (): StreamSound => ({
+  engines: Object.fromEntries(ENGINES.map((e) => [e.id, { on: true, level: 1 }])) as Record<EngineId, EngineStrip>,
+  vovov: { amount: 0.5, style: null },
   layers: {
     lead: { on: true, level: 0.8 },
     arps: { on: false, level: 0.6 },
@@ -87,7 +127,15 @@ export function readSound(raw: unknown): StreamSound {
     weather: num(m.weather, 0, 1, d.murum.weather), warmth: num(m.warmth, 0, 1, d.murum.warmth),
     layers: Object.fromEntries(MURUM_LAYERS.map((l) => [l, num(ml[l], 0, 1, d.murum.layers[l])])) as Record<MurumLayer, number>,
   };
+  const engines = { ...d.engines };
+  for (const { id } of ENGINES) {
+    const x = obj(obj(r.engines)[id]);
+    engines[id] = { on: bool(x.on, d.engines[id].on), level: num(x.level, 0, 2, d.engines[id].level) };
+  }
+  const v = obj(r.vovov);
   return {
+    engines,
+    vovov: { amount: num(v.amount, 0, 1, d.vovov.amount), style: typeof v.style === 'string' && v.style ? v.style : null },
     layers,
     lead: typeof r.lead === 'string' && r.lead ? r.lead : null,
     leadBlocked: Array.isArray(r.leadBlocked) ? [...new Set(r.leadBlocked.filter((x): x is string => typeof x === 'string' && !!x))] : [],
@@ -103,11 +151,42 @@ export function mergeSound(cur: StreamSound, patch: unknown): StreamSound {
   const pm = obj(p.murum);
   return readSound({
     ...cur, ...p,
+    engines: Object.fromEntries(ENGINES.map(({ id }) => [id, { ...cur.engines[id], ...obj(obj(p.engines)[id]) }])),
+    vovov: { ...cur.vovov, ...obj(p.vovov) },
     layers: Object.fromEntries(MIX_LAYERS.map((l) => [l, { ...cur.layers[l], ...obj(pl[l]) }])),
     generate: { ...cur.generate, ...obj(p.generate) },
     murum: { ...cur.murum, ...pm, layers: { ...cur.murum.layers, ...obj(pm.layers) } },
   });
 }
+
+/** "This sounds good" (8 Dec 2026: "when things are good I can hit a button so it learns from that ... in the future,
+ *  per station"): a snapshot of the mix with what was playing, kept in data/broadcast/sound-likes.json. For now the
+ *  likes are only kept and listed; later they seed a per-station mix (the context says which station and genre). */
+export interface SoundLike {
+  id: string;
+  /** ISO time. */
+  at: string;
+  sound: StreamSound;
+  context: { station: string | null; genre: string | null; engine: 'fm' | 'generate' | null; look: string | null; stream: string | null };
+  note: string;
+}
+
+/** A like read defensively from saved JSON (null when unusable). */
+export function readLike(raw: unknown): SoundLike | null {
+  const r = obj(raw);
+  if (typeof r.id !== 'string' || typeof r.at !== 'string') return null;
+  const c = obj(r.context);
+  const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
+  const engine = c.engine === 'fm' || c.engine === 'generate' ? c.engine : null;
+  return { id: r.id, at: r.at, sound: readSound(r.sound), context: { station: str(c.station), genre: str(c.genre), engine, look: str(c.look), stream: str(c.stream) }, note: typeof r.note === 'string' ? r.note : '' };
+}
+
+/** The likes for one station or genre, newest first (what a future per-station mix learns from). */
+export const likesFor = (likes: readonly SoundLike[], key: { station?: string; genre?: string }): SoundLike[] =>
+  likes.filter((l) => (key.station ? l.context.station === key.station : true) && (key.genre ? l.context.genre === key.genre : true)).sort((a, b) => b.at.localeCompare(a.at));
+
+/** An engine strip's gain (0 when off). murum's strip multiplies its own level. */
+export const engineGain = (s: StreamSound, id: EngineId): number => (s.engines[id].on ? s.engines[id].level : 0);
 
 /** The fm engine's per-layer mix for this sound: an off layer is 0. */
 export function fmMix(s: StreamSound): Record<MixLayer, number> {
