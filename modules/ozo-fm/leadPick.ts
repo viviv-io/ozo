@@ -32,6 +32,10 @@ export const LEAD_VOICES: Record<string, LeadVoice> = {
   'humuh-organ': { id: 'humuh-organ', engine: 'additive', preset: 'Drawbar Organ', volume: 0.3 },
 };
 
+/** The lead bus's gain in the fm engine, before its headroom (0.62 until 8 Dec 2026, the chip bus's; now about 2 dB
+ *  under it, so a swapped-in lead and its arps sit inside the mix rather than on top). */
+export const LEAD_BUS_GAIN = 0.5;
+
 export const ENGINE_LABEL: Record<LeadEngine, string> = { fm: 'ziriz (FM)', 'three-osc': 'wawaw (three-osc)', wavetable: 'tabat (wavetable)', additive: 'humuh (additive)' };
 const ENGINE_PRESETS: Record<LeadEngine, readonly { name: string }[]> = { fm: FM_PRESETS, 'three-osc': OSC3_PRESETS, wavetable: WT_PRESETS, additive: ADD_PRESETS };
 
@@ -123,12 +127,15 @@ export function pickLead(b: Blend, seed: number): LeadVoice | undefined {
   const tn = activeTune();
   // A voice forced for this station (the Instruments panel): that voice, or pipip, whatever the genre.
   if (tn?.lead) return tn.lead === 'pipip' ? undefined : voiceFor(tn.lead);
+  // pipip dropped (the stream cockpit's blocked voices): chip genres draw from their pool like the rest
+  const chipOk = verdictWeight(tn, 'pipip', 1) > 0;
   const chipW = b.weights.reduce((a, x) => a + (isChipGenre(x.genre.id) ? x.w : 0), 0);
-  if (chipW >= CHIP_KEEP) return undefined;
+  if (chipOk && chipW >= CHIP_KEEP) return undefined;
   const g = lead(b);
-  if (isChipGenre(g.id)) return undefined;
+  if (chipOk && isChipGenre(g.id)) return undefined;
   const w = poolFor(g).map(([id, n]) => [id, verdictWeight(tn, id, n)] as [string, number]).filter(([id, n]) => n > 0 && voiceFor(id));
-  if (!w.length) return undefined; // an emptied pool leaves the lead to pipip
+  // an emptied pool leaves the lead to pipip, or (pipip dropped too) to the first voice not dropped
+  if (!w.length) return chipOk ? undefined : Object.values(LEAD_VOICES).find((v) => verdictWeight(tn, v.id, 1) > 0);
   const total = w.reduce((a, [, n]) => a + n, 0);
   let r = hash01(seed, g.id) * total;
   for (const [id, n] of w) { if (r < n) return voiceFor(id); r -= n; }

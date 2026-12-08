@@ -11,6 +11,7 @@ import type { PadEngine } from './genres';
 import type { DrumHit, LeadPart } from './compose';
 import { voiceFor, type LeadEngine } from './leadPick';
 import { MACRO_IDS, levelVolume, macroValues, type StationTune } from './leadTune';
+import { LEAD_ENGINE_STRIP, PAD_ENGINE_STRIP, type FmEngine } from './gate';
 
 const DRUM_URL = new URL('../synths/drums/processor.js', import.meta.url);
 
@@ -61,18 +62,28 @@ const PAD_LOAD: Record<PadEngine, () => Promise<PadSynth>> = {
 
 /** The pad engines, one sounding at a time, cross-faded when the blend changes engine. */
 export class Pads {
-  private synths = new Map<PadEngine, { s: PadSynth; g: GainNode }>();
-  private loading = new Map<PadEngine, Promise<{ s: PadSynth; g: GainNode }>>();
+  private synths = new Map<PadEngine, { s: PadSynth; g: GainNode; strip: GainNode }>();
+  private loading = new Map<PadEngine, Promise<{ s: PadSynth; g: GainNode; strip: GainNode }>>();
   private held: { e: PadEngine; notes: number[] } | null = null;
+  /** The mixer strips (the stream cockpit), by engine: a gain after each engine's crossfade; 0 is off. */
+  private strips: Partial<Record<FmEngine, number>> = {};
   constructor(private ctx: AudioContext, private out: AudioNode) {}
 
-  private get(e: PadEngine): Promise<{ s: PadSynth; g: GainNode }> {
+  /** The strips now: each loaded engine glides to its gain over about 50 ms. */
+  setStrips(strips: Partial<Record<FmEngine, number>>): void {
+    this.strips = { ...strips };
+    for (const [e, v] of this.synths) v.strip.gain.setTargetAtTime(this.stripGain(e), this.ctx.currentTime, 0.015);
+  }
+  private stripGain(e: PadEngine): number { return Math.max(0, this.strips[PAD_ENGINE_STRIP[e]] ?? 1); }
+
+  private get(e: PadEngine): Promise<{ s: PadSynth; g: GainNode; strip: GainNode }> {
     let p = this.loading.get(e);
     if (!p) {
       p = PAD_LOAD[e]().then(async (s) => {
-        const g = this.ctx.createGain(); g.gain.value = 0; g.connect(this.out);
+        const strip = this.ctx.createGain(); strip.gain.value = this.stripGain(e); strip.connect(this.out);
+        const g = this.ctx.createGain(); g.gain.value = 0; g.connect(strip);
         s.hostIn(this.ctx, g); s.loadPreset(PAD_PRESET[e]); s.setVolume(0.36); s.start(); await s.ready; // 0.36: under 0 dBFS into its own master; the pad bus makes it up
-        const v = { s, g }; this.synths.set(e, v); return v;
+        const v = { s, g, strip }; this.synths.set(e, v); return v;
       });
       this.loading.set(e, p);
     }
@@ -143,7 +154,17 @@ export class Leads {
   private macro: Pick<StationTune, 'tone' | 'env' | 'level'> = { tone: 0, env: 0, level: 0 };
   private arps = 1;
   private base = new Map<string, Record<string, number>>();
+  /** The mixer strips (the stream cockpit): a gain per voice, set by its engine's strip; 0 is off. */
+  private strips: Partial<Record<FmEngine, number>> = {};
+  private stripNodes = new Map<string, GainNode>();
   constructor(private ctx: AudioContext, private out: AudioNode) {}
+
+  /** The strips now: each loaded voice glides to its engine's gain over about 50 ms. */
+  setStrips(strips: Partial<Record<FmEngine, number>>): void {
+    this.strips = { ...strips };
+    for (const [id, g] of this.stripNodes) g.gain.setTargetAtTime(this.stripGain(id), this.ctx.currentTime, 0.015);
+  }
+  private stripGain(id: string): number { const v = voiceFor(id); return v ? Math.max(0, this.strips[LEAD_ENGINE_STRIP[v.engine]] ?? 1) : 1; }
 
   /** The macros and the arps' level now, on every loaded voice and on the ones that load later. */
   tune(t: Pick<StationTune, 'tone' | 'env' | 'level'> & { arps?: number }): void {
@@ -164,7 +185,8 @@ export class Leads {
     let p = this.loading.get(id);
     if (!p) {
       p = LEAD_LOAD[v.engine]().then(async (s) => {
-        s.hostIn(this.ctx, this.out); s.loadPreset(v.preset); s.setVolume(v.volume); s.start(); await s.ready;
+        const strip = this.ctx.createGain(); strip.gain.value = this.stripGain(id); strip.connect(this.out); this.stripNodes.set(id, strip);
+        s.hostIn(this.ctx, strip); s.loadPreset(v.preset); s.setVolume(v.volume); s.start(); await s.ready;
         const g = s as unknown as { getParam(i: string): number };
         this.base.set(id, Object.fromEntries(MACRO_IDS[v.engine].flatMap((p) => { try { return [[p, g.getParam(p)] as const]; } catch { return []; } })));
         this.synths.set(id, s); this.applyMacros(id, s); return s;

@@ -55,6 +55,8 @@ export class Station {
   private sinks: Sink[] = [];
   private page: PageConn | null = null;
   private report: PageReport | null = null;
+  /** The stream page's last report (its look, levels), for the sound likes. */
+  get pageReport(): PageReport | null { return this.report; }
   private window: [number, number][] = [];
   private history: HistoryPoint[] = [];
   private attempt = 0;

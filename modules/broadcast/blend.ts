@@ -50,7 +50,8 @@ export const BLEND_DEFAULTS: BlendSettings = {
   engine: 'generate',
   weights: { halftime: 0.8, jungle: 0.6, 'future-garage': 0.6, 'deep-dubstep': 0.5, downtempo: 0.5, ambient: 0.3 },
   fmWeights: { 'dark-textural-halftime': 0.8, 'liquid-dnb': 0.6, jungle: 0.5, 'uk-garage-2-step': 0.5, 'future-garage': 0.6, 'deep-dubstep': 0.5, 'dub-techno': 0.5, 'trip-hop': 0.4, 'ambient-drone': 0.3, footwork: 0.3 },
-  minBars: 32, maxBars: 128, drift: 0.5, smooth: 0.5, chatPull: 0.4, chatHalfLifeMin: 5,
+  // livelier since 8 Dec 2026 (the owner: "the stream should move more"): 16-64 bars, more drift (was 32-128, 0.5)
+  minBars: 16, maxBars: 64, drift: 0.65, smooth: 0.5, chatPull: 0.4, chatHalfLifeMin: 5,
   density: 0.5, densityDrift: 0.3, morph: 0.5,
 };
 /** The weights of the engine playing. */
