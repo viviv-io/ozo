@@ -1,13 +1,12 @@
 import '../sharedFlag';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { ControlGrid, Experimental, ExperimentalBadge, GlassCard, LinkButton, Param, PillButton, PrimaryButton, Segmented, Select, Slider } from 'maia-ui';
+import { ControlGrid, Experimental, ExperimentalBadge, GlassCard, LinkButton, Param, PillButton, PrimaryButton, Segmented, Select, Slider, toast, PageFrame } from 'maia-ui';
 import { FolofLayer } from '../../modules/folof/FolofLayer';
 import { PRESETS as FOLOF_PRESETS } from '../../modules/folof/presets';
 import { get as look, list } from 'holo-arsenal';
 import { HOLO_KEYS, HOLO_PRESETS, DEFAULT_PARAMS, type HoloParams } from '../../modules/holo/params';
-import { get, post, toast } from '../api';
+import { get, post } from '../api';
 import { navigate, useRoute } from '../router';
-import { Page } from '../ui/bits';
 import { holo } from '../ui/HoloLayer';
 import { arsenal, holoSource, savedSource, setHoloSource, sourceLabel, subscribeSource } from '../ui/arsenal';
 import { Credits } from './holo/Credits';
@@ -92,7 +91,7 @@ export default function Holo() {
   const lookId = seg[0] === 'look' && seg[1] ? decodeURIComponent(seg[1]) : null;
   const tab: Tab = lookId ? 'player' : (TABS.find((t) => t.id === seg[0])?.id ?? 'library');
   return (
-    <Page title="Holo" line={`The living background and its library: ${list().length} visualisers, every one credited, all bundled with ozo. Pick favourites, play them as a playlist, or run any of them behind ozo.`}>
+    <PageFrame title="Holo" line={`The living background and its library: ${list().length} visualisers, every one credited, all bundled with ozo. Pick favourites, play them as a playlist, or run any of them behind ozo.`}>
       <div className="holo-page">
       <div className="holo-tabs"><Segmented label="Holo" value={tab} options={TABS.map((t) => ({ value: t.id, label: t.label }))} onChange={(t) => navigate(`/holo/${t}`)} /></div>
       {tab === 'library' && <Library qs={qs} onWatch={(id) => { navigate(`/holo/look/${encodeURIComponent(id)}`); toast(`Watching ${look(id)?.name ?? id}`); }} />}
@@ -100,6 +99,6 @@ export default function Holo() {
       {tab === 'background' && <Background />}
       {tab === 'credits' && <Credits />}
       </div>
-    </Page>
+    </PageFrame>
   );
 }

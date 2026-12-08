@@ -4,13 +4,12 @@
 // (an explicit off row, never invented numbers), the deployment timeline. Then the zone's traffic over 7 days and an
 // attention list. A missing permission names the scope to add. Controls and charts are maia-ui's.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Badge, BottomTabBar, Collapsible, GlyphMark, EmptyState, GlassCard, PillButton, RankedBars, ShareBar, StatTile, Table, TimeSeries, compactNumber, formatBytes, type GlyphPart, type TableColumn } from 'maia-ui';
+import { Badge, BottomTabBar, Collapsible, GlyphMark, EmptyState, GlassCard, PillButton, RankedBars, ShareBar, StatTile, Table, TimeSeries, compactNumber, formatBytes, type GlyphPart, type TableColumn, percent, shortAge } from 'maia-ui';
 import { bucketLabel, countryName, domainTone, loadHealth, stageTone, when, type Attention as Attn, type DeployBrief, type HealthView, type SiteHealth, type ZoneBrief } from './api';
 
 const LEVEL_TONE = { bad: 'error', warn: 'warn', info: 'info' } as const;
 const STATUS_TONE = { '2xx': 'good', '3xx': 'neutral', '4xx': 'warning', '5xx': 'critical' } as const;
-const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
-export const ageText = (h: number | null) => (h === null ? '—' : h < 1 ? 'under an hour' : h < 48 ? `${h} h` : `${Math.round(h / 24)} days`);
+export const ageText = (h: number | null) => (h === null ? '—' : h < 1 ? 'under an hour' : shortAge(h * 3600_000));
 const sha = (c: string | null, id: string) => (c ? c.slice(0, 7) : id);
 
 function Attention({ h, fold }: { h: HealthView; fold?: number }) {
@@ -119,7 +118,7 @@ function ZoneCard({ z }: { z: ZoneBrief }) {
         <>
           <div className="cf-an-tiles">
             <StatTile label="Requests" value={z.requests} trend={series.length > 1 ? series.map((p) => p.value) : undefined} note="last 7 days" />
-            <StatTile label="Served from cache" value={pct(z.cachedShare)} status={z.cachedShare === null ? undefined : z.cachedShare >= 0.5 ? 'good' : 'warning'} note={z.cachedShare === null ? 'no requests to compare' : `${Math.round((1 - z.cachedShare) * 100)}% went to the origin`} />
+            <StatTile label="Served from cache" value={percent(z.cachedShare)} status={z.cachedShare === null ? undefined : z.cachedShare >= 0.5 ? 'good' : 'warning'} note={z.cachedShare === null ? 'no requests to compare' : `${Math.round((1 - z.cachedShare) * 100)}% went to the origin`} />
             <StatTile label="Threats" value={z.threats} status={z.threats > 0 ? 'warning' : 'good'} note="judged by Cloudflare" />
             <StatTile label="Bandwidth" value={formatBytes(z.bytes)} note="edge to visitors" />
           </div>
@@ -150,7 +149,7 @@ function ZoneNarrow({ z }: { z: ZoneBrief }) {
     <>
       <div className="cf-an-tiles">
         <StatTile label="Requests" value={z.requests} trend={series.length > 1 ? series.map((p) => p.value) : undefined} note="7 days" />
-        <StatTile label="From Cache" value={pct(z.cachedShare)} status={z.cachedShare === null ? undefined : z.cachedShare >= 0.5 ? 'good' : 'warning'} note="served by the edge" />
+        <StatTile label="From Cache" value={percent(z.cachedShare)} status={z.cachedShare === null ? undefined : z.cachedShare >= 0.5 ? 'good' : 'warning'} note="served by the edge" />
         <StatTile label="Threats" value={z.threats} status={z.threats > 0 ? 'warning' : 'good'} note="by Cloudflare" />
         <StatTile label="Bandwidth" value={formatBytes(z.bytes)} note="to visitors" />
       </div>

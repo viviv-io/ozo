@@ -8,9 +8,8 @@
 // The page is wide (Page wide): one stream per row on a laptop, two side by side on a very wide window, and a card
 // never so wide that its preview is taller than the window.
 import { useCallback, useEffect, useState } from 'react';
-import { Badge, ChangeConfirm, CodeBlock, Collapsible, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Readout, ReadoutStrip, Segmented, Select, ShareLink, Tabs, TextField, Toggle, Workbench, type Option } from 'maia-ui';
-import { get, steer, STEER_HEADERS, toast } from '../../../api';
-import { Page } from '../../../ui/bits';
+import { Badge, CodeBlock, Collapsible, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Readout, ReadoutStrip, Select, ShareLink, Tabs, TextField, Toggle, Workbench, type Option, toast, PageFrame, ChangeConfirm, Segmented } from 'maia-ui';
+import { get, steer, STEER_HEADERS } from '../../../api';
 import { GENRES_ON_AIR } from '../../../../modules/broadcast/chat/owner';
 import { LOCKS, THEMES } from '../../../../modules/broadcast/layout';
 import { OVERLAY_PIECES, parseHide, toggleHide } from '../../../../modules/broadcast/overlayPick';
@@ -49,7 +48,7 @@ export default function Streams() {
 
   const running = d?.rows.filter((r) => r.status).length ?? 0;
   return (
-    <Page wide title="Streams" line={d ? `${d.rows.length} stream${d.rows.length === 1 ? '' : 's'} · ${running} running${d.gpu !== null ? ` · GPU ${d.gpu}% (whole Mac)` : ''} · build ${d.build || '—'}${d.dirty ? ` + ${d.dirty} uncommitted` : ''}` : 'Loading…'}
+    <PageFrame wide title="Streams" line={d ? `${d.rows.length} stream${d.rows.length === 1 ? '' : 's'} · ${running} running${d.gpu !== null ? ` · GPU ${d.gpu}% (whole Mac)` : ''} · build ${d.build || '—'}${d.dirty ? ` + ${d.dirty} uncommitted` : ''}` : 'Loading…'}
       actions={<><PillButton onClick={() => { location.hash = '#/command/broadcast'; }}>Broadcast</PillButton></>}>
       {d && !d.manager && <GlassCard variant="panel" className="st-banner"><p>The stream manager isn't running. It holds the browsers and encoders, so streams keep going when the dev server restarts.</p><PrimaryButton onClick={() => void act('/api/streams/manager')}>Start the manager</PrimaryButton></GlassCard>}
       {d?.ready && <GlassCard variant="panel" className="st-banner"><p>{d.ready}</p></GlassCard>}
@@ -67,7 +66,7 @@ export default function Streams() {
         {d?.manager && <AddStream act={act} />}
         <PhoneLink link={link} />
       </div>
-    </Page>
+    </PageFrame>
   );
 }
 

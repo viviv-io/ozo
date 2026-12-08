@@ -22,7 +22,7 @@ export const rootAudioUrl = (root: string, p: string) => `/api/audio?root=${enco
 export interface Job { id: number; tool: string; title: string; status: 'running' | 'done' | 'failed' | 'stopped'; started: number; ended?: number; last?: string; count?: number; lines?: string[] }
 
 /** Follows a run's output line by line until it ends. Returns a stop function. */
-export function follow(id: number, onLine: (l: string) => void, onEnd?: (status: string) => void): () => void {
+export function follow(id: number | string, onLine: (l: string) => void, onEnd?: (status: string) => void): () => void {
   const es = new EventSource(`/api/jobs/${id}/events`);
   let ended = false;
   es.onmessage = (e) => {
@@ -34,10 +34,12 @@ export function follow(id: number, onLine: (l: string) => void, onEnd?: (status:
   return () => es.close();
 }
 
+/** Stops a run (JobLog's Stop). */
+export const stopJob = (job: { id: number | string }) => { void fetch(`/api/jobs/${job.id}/stop`, { method: 'POST' }); };
+
 /** Small store of app-wide events: runs started, the console opening, a sound selected. */
-type Ev = { type: 'job'; job: Job } | { type: 'nav'; to: string } | { type: 'smear'; files: string[] } | { type: 'toast'; text: string; tone?: 'ok' | 'warn' | 'error' } | { type: 'palette'; q?: string };
+type Ev = { type: 'job'; job: Job } | { type: 'nav'; to: string } | { type: 'smear'; files: string[] } | { type: 'palette'; q?: string };
 const subs = new Set<(e: Ev) => void>();
 export const emit = (e: Ev) => subs.forEach((f) => f(e));
 export const on = (f: (e: Ev) => void) => { subs.add(f); return () => { subs.delete(f); }; };
-export const toast = (text: string, tone: 'ok' | 'warn' | 'error' = 'ok') => emit({ type: 'toast', text, tone });
 export const go = (to: string) => emit({ type: 'nav', to });

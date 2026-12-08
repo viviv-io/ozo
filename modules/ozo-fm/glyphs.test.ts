@@ -1,6 +1,7 @@
 // ozo fm's station glyphs: one per station in every style, drawn from data, in the viviv spectrum, A by default.
 import { describe, expect, it } from 'bun:test';
-import { DEFAULT_GLYPH_STYLE, GLYPH_DATA, GLYPH_STYLES, pixelParts, stationGlyph, stationTones } from './glyphs';
+import { DEFAULT_GLYPH_STYLE, GLYPH_STYLES, pixelParts } from 'maia-ui';
+import { GLYPH_DATA, stationGlyph, stationTones } from './glyphs';
 import { STATIONS } from './stations';
 
 const SPECTRUM = ['#7cf3ff', '#a99bff', '#ff8fd6', '#ffd59a'];

@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { OFFLINE_NOTE, useOnline } from '../ui/online';
 import '../flavour';
-import { emit, follow, get, post, toast } from '../api';
-import { Page, confirm, useLoad } from '../ui/bits';
-import { PillButton, PrimaryButton, Select } from 'maia-ui';
+import { emit, follow, get, post } from '../api';
+import { PillButton, PrimaryButton, Select, toast, PageFrame, confirm, useLoad } from 'maia-ui';
 
 interface Ev { kind: string; text: string; file?: string }
 const MARK: Record<string, string> = { step: '▸', tool: '⚙', out: '│', done: '✓', stop: '■', think: '…', handoff: '→', error: '✗' };
@@ -40,7 +39,7 @@ export default function Agent() {
     post('/api/handoff/send', { path: handoff.path, to, confirmed: true }).then(() => toast('Opened in Terminal')).catch((e) => toast(e.message, 'error'));
   };
   return (
-    <Page title="Local agent" line="Local models first (Ollama on this Mac). The agent runs the project’s tools from Staging/tools.json and stops with a handoff brief when it needs you or a bigger model.">
+    <PageFrame title="Local agent" line="Local models first (Ollama on this Mac). The agent runs the project’s tools from Staging/tools.json and stops with a handoff brief when it needs you or a bigger model.">
       <div className="cols">
         <div className="card stack">
           <h3>Ollama</h3>
@@ -72,6 +71,6 @@ export default function Agent() {
           </div>}
         </div>
       </div>
-    </Page>
+    </PageFrame>
   );
 }

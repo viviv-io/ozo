@@ -7,11 +7,9 @@
 // the address overrides it for one visit. Drift (folof #17) has its own panel: on/off, the looks and their weights,
 // the timing sliders, follow the music, and the voxel density. Sliders send once they settle, never per pixel.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, CommandLine, EmptyState, GlassCard, OutputLog, PillButton, Select, Slider, Stepper, TextField, TileGrid, Toggle, type Option } from 'maia-ui';
+import { Badge, CommandLine, EmptyState, GlassCard, OutputLog, PillButton, Select, Slider, Stepper, TextField, TileGrid, Toggle, type Option, toast, PageFrame } from 'maia-ui';
 import { DEFAULT_DRIFT } from '../../../../modules/folof/drift';
-import { toast } from '../../../api';
 import { useRoute } from '../../../router';
-import { Page } from '../../../ui/bits';
 import { cleanServer, DEFAULT_SERVER, DENSITY, densityLine, DRIFT_SLIDERS, driftFollow, driftNumber, driftOn, driftSet, driftWeight, formatLine, lastPreset, mergeLog, parseEvent, presetCards, probe, QUICK, sendLine, SERVER_KEY, serverBase, withWeight, type ControlLine, type DriftLook, type DriftNumber, type PresetCard, type Reach } from './model';
 import AutopilotCard from '../autopilot/AutopilotCard';
 import './folof.css';
@@ -83,7 +81,7 @@ export default function Folof() {
   const picked = lastPreset(log);
   const b = REACH_BADGE[reach];
   return (
-    <Page title="folof" line={<>Steer folof's shaders on the control channel{<> · server <code>{base || 'this page'}</code></>}. A line changes every picture that follows the channel; the stream overlay follows only with <code>&amp;control=1</code>.</>}
+    <PageFrame title="folof" line={<>Steer folof's shaders on the control channel{<> · server <code>{base || 'this page'}</code></>}. A line changes every picture that follows the channel; the stream overlay follows only with <code>&amp;control=1</code>.</>}
       actions={<><Badge tone={b.tone} dot>{b.text}</Badge>{listening !== null && live && <Badge tone="neutral">{listening} following</Badge>}<PillButton onClick={() => void check()}>Check again</PillButton></>}>
       {reach === 'missing' && (
         <GlassCard variant="panel" className="ff-banner">
@@ -147,7 +145,7 @@ export default function Folof() {
           <PillButton onClick={() => applyServer(DEFAULT_SERVER)} disabled={base === DEFAULT_SERVER}>Default</PillButton>
         </div>
       </GlassCard>
-    </Page>
+    </PageFrame>
   );
 }
 

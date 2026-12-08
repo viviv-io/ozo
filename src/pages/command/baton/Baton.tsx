@@ -4,11 +4,10 @@
 // search. Read only, except two changes behind maia-ui's ChangeConfirm: re-label (open ↔ waiting-on-owner, → done,
 // which closes; done → open, which reopens) and add a comment. Controls are maia-ui's.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Badge, ChangeConfirm, ProgressRing, EmptyState, FoldGroup, GlassCard, LinkButton, PillButton, SearchField, Select, TextArea, type ChangeRow } from 'maia-ui';
-import { Page } from '../../../ui/bits';
+import { Badge, ChangeConfirm, ProgressRing, EmptyState, FoldGroup, GlassCard, LinkButton, PillButton, SearchField, Select, TextArea, type ChangeRow, PageFrame, timeAgo, shortAge } from 'maia-ui';
 import { Roster } from './Roster';
 import {
-  age, ago, canMove, STATUS_TONE, comment, COMMENT_MAX, filterIssues, groupByState, HANDOFF_TONE, load, privacyProblem, relabel, STATE_LABEL, STATE_TITLE, STATE_TONE,
+  canMove, STATUS_TONE, comment, COMMENT_MAX, filterIssues, groupByState, HANDOFF_TONE, load, privacyProblem, relabel, STATE_LABEL, STATE_TITLE, STATE_TONE,
   type AgentRow, type AgentSub, type Handoff, type Issue, type Machine, type Overview, type State,
 } from './api';
 import '../../command.css';
@@ -65,7 +64,7 @@ function IssueCard({ i, ask, now }: { i: Issue; ask: (p: Pending) => void; now: 
       </div>
       <Chips i={i} />
       <div className="si-row bt-meta">
-        <span className="faint" title={i.lastActivity}>{ago(i.lastActivity, now)}</span>
+        <span className="faint" title={i.lastActivity}>{timeAgo(i.lastActivity, now)}</span>
         {i.comments ? <span className="faint">· {i.comments} comment{i.comments === 1 ? '' : 's'}</span> : null}
         {i.brief && <a className="bt-link" href={i.brief.url} target="_blank" rel="noreferrer">brief</a>}
       </div>
@@ -86,7 +85,7 @@ function Waiting({ v, ask, now }: { v: Overview; ask: (p: Pending) => void; now:
             <a className="bt-title" href={i.url} target="_blank" rel="noreferrer">{i.title}</a>
           </div>
           {i.question && <p className="bt-q">{i.question}</p>}
-          <div className="si-row bt-meta"><Chips i={i} /><span className="faint">asked {ago(i.lastComment?.at ?? i.lastActivity, now)}</span>{i.brief && <a className="bt-link" href={i.brief.url} target="_blank" rel="noreferrer">brief</a>}</div>
+          <div className="si-row bt-meta"><Chips i={i} /><span className="faint">asked {timeAgo(i.lastComment?.at ?? i.lastActivity, now)}</span>{i.brief && <a className="bt-link" href={i.brief.url} target="_blank" rel="noreferrer">brief</a>}</div>
           <Actions i={i} ask={ask} />
         </li>
       ))}</ul>
@@ -106,7 +105,7 @@ function SubRow({ s, n }: { s: AgentSub; n: number }) {
       <span className="bt-who"><span className="faint" aria-hidden="true">└ </span><b>{s.kind}</b> <span className="faint">({s.model})</span></span>
       <Step step={s.step} steps={s.steps} label={`#${n} sub-session ${s.kind} step`} />
       <span className="bt-line">{s.line}</span>
-      <span className="bt-age faint" title={s.at}>{age(s.ageMin)}{s.source === 'heartbeat' ? ' · live' : ''}</span>
+      <span className="bt-age faint" title={s.at}>{shortAge(s.ageMin * 60_000)}{s.source === 'heartbeat' ? ' · live' : ''}</span>
     </li>
   );
 }
@@ -130,7 +129,7 @@ function Agents({ rows }: { rows: AgentRow[] }) {
                 <span className="bt-who"><b>{r.kind}</b>{r.model ? <span className="faint"> ({r.model})</span> : null} <Badge tone="neutral">{r.host.replace(/^host:/, '')}</Badge></span>
                 <Step step={r.step} steps={r.steps} label={`#${r.number} step`} />
                 <span className="bt-line"><a className="bt-num mono" href={r.url} target="_blank" rel="noreferrer">#{r.number}</a> {r.line ?? <span className="faint">{r.title} (claimed, no status line yet)</span>}</span>
-                <span className="bt-age faint" title={r.at}>{age(r.ageMin)}{r.source === 'heartbeat' ? ' · live' : ''}</span>
+                <span className="bt-age faint" title={r.at}>{shortAge(r.ageMin * 60_000)}{r.source === 'heartbeat' ? ' · live' : ''}</span>
               </li>
               {r.subs.map((s) => <SubRow key={`${s.kind}-${s.model}`} s={s} n={r.number} />)}
             </ul>
@@ -147,12 +146,12 @@ function Machines({ ms, now }: { ms: Machine[]; now: number }) {
       <GlassCard key={m.host} variant="panel" className="bt-machine">
         <div className="si-site-head">
           <h3>{m.name[0]!.toUpperCase() + m.name.slice(1)}</h3>
-          {m.quietHours !== null ? <Badge tone="warn" dot>quiet for {m.quietHours} h</Badge> : m.lastMoved ? <Badge tone="live" dot>moved {ago(m.lastMoved, now)}</Badge> : <Badge tone="neutral">nothing yet</Badge>}
+          {m.quietHours !== null ? <Badge tone="warn" dot>quiet for {m.quietHours} h</Badge> : m.lastMoved ? <Badge tone="live" dot>moved {timeAgo(m.lastMoved, now)}</Badge> : <Badge tone="neutral">nothing yet</Badge>}
         </div>
         <dl className="si-facts">
           <div className="si-fact"><dt>Holding</dt><dd>{m.claimed.length ? m.claimed.map((c) => <a key={c.number} className="bt-link" href={c.url} target="_blank" rel="noreferrer">#{c.number} {c.title}</a>) : <span className="faint">nothing claimed</span>}</dd></div>
           <div className="si-fact"><dt>Open for it</dt><dd>{m.open}</dd></div>
-          <div className="si-fact"><dt>Last hand-off</dt><dd>{m.lastHandoff ? <span title={m.lastHandoff}>{ago(m.lastHandoff, now)}</span> : <span className="faint">none yet</span>}</dd></div>
+          <div className="si-fact"><dt>Last hand-off</dt><dd>{m.lastHandoff ? <span title={m.lastHandoff}>{timeAgo(m.lastHandoff, now)}</span> : <span className="faint">none yet</span>}</dd></div>
         </dl>
       </GlassCard>
     ))}</div>
@@ -164,7 +163,7 @@ function Handoffs({ hs, now }: { hs: Handoff[]; now: number }) {
   return (
     <ul className="si-hist">{hs.map((h) => (
       <li key={h.id} className="si-hrow">
-        <span className="si-time" title={h.at}>{ago(h.at, now)}</span>
+        <span className="si-time" title={h.at}>{timeAgo(h.at, now)}</span>
         <div className="si-hmain">
           <span className="si-row">
             {h.state ? <Badge tone={HANDOFF_TONE[h.state]} dot>{h.state}</Badge> : <Badge tone="neutral">no state</Badge>}
@@ -220,7 +219,7 @@ export default function Baton() {
   const opts = (xs: string[], all: string) => [{ value: '', label: all }, ...xs.map((x) => ({ value: x, label: x }))];
   return (
     <div className="cc-page">
-      <Page title={VIEW_TITLE[view]} line={<>The agents' job queue: what's waiting on you, who holds what, and where each job stopped. Read through this Mac's <span className="mono">gh</span> login, kept for a minute. <a href="#/command">Back to the Command Center</a>.</>}
+      <PageFrame title={VIEW_TITLE[view]} line={<>The agents' job queue: what's waiting on you, who holds what, and where each job stopped. Read through this Mac's <span className="mono">gh</span> login, kept for a minute. <a href="#/command">Back to the Command Center</a>.</>}
         actions={<>{v && <Badge tone={DATA_TONE[v.data]} dot title={v.why ?? undefined}>{v.data}</Badge>}{v && <LinkButton href={v.repoUrl} variant="pill" size="sm" external>GitHub</LinkButton>}<PillButton size="sm" onClick={() => void reload(true)}>Refresh</PillButton></>}>
         <div className="si-stack">
           {err && <EmptyState compact>{err}</EmptyState>}
@@ -252,11 +251,11 @@ export default function Baton() {
                 <div className="si-site-head"><h2>Hand-offs</h2><span className="faint si-small">newest first · files in handoffs/ and hand-off comments</span></div>
                 <Handoffs hs={v.handoffs} now={now} />
               </GlassCard>}
-              <p className="faint si-small">Read {ago(v.at)}; kept for 60 s. Changes run through this Mac's gh login after you confirm.</p>
+              <p className="faint si-small">Read {timeAgo(v.at)}; kept for 60 s. Changes run through this Mac's gh login after you confirm.</p>
             </>
           )}
         </div>
-      </Page>
+      </PageFrame>
       <ChangeConfirm open={!!pending} title={pending?.title ?? ''} summary={pending?.summary} changes={pending?.changes ?? []}
         confirmLabel={pending?.confirmLabel ?? 'Confirm'} busy={busy} busyLabel={pending?.busyLabel} error={cErr || undefined}
         onConfirm={() => void confirm()} onCancel={() => { if (!busy) setPending(null); }}>

@@ -8,7 +8,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ComfortControls, LinkButton, Segmented, comfortState, subscribeComfort } from 'maia-ui';
 import { list, originOf, Stage } from 'holo-arsenal';
 import { StationList } from './StationList';
-import { GLYPH_STYLES, saveGlyphStyle, savedGlyphStyle, type GlyphStyle } from './glyphs';
+import { GLYPH_STYLES, saveGlyphStyle, savedGlyphStyle, type GlyphStyle } from 'maia-ui';
+import { GLYPH_KEY } from './glyphs';
 import { STATIONS } from './stations';
 
 /** ozo's own looks (no third-party looks behind the home). */
@@ -41,8 +42,8 @@ function HoloBackdrop({ lite }: { lite: boolean }) {
 }
 
 export function StationsHome({ lite = false }: { lite?: boolean }) {
-  const [style, setStyle] = useState<GlyphStyle>(savedGlyphStyle);
-  const pick = (s: GlyphStyle) => { setStyle(s); saveGlyphStyle(s); };
+  const [style, setStyle] = useState<GlyphStyle>(() => savedGlyphStyle(GLYPH_KEY));
+  const pick = (s: GlyphStyle) => { setStyle(s); saveGlyphStyle(GLYPH_KEY, s); };
   const synced = STATIONS.filter((s) => s.kind === 'synced').length;
   return (
     <main className="fm fm-home">

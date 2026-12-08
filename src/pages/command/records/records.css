@@ -1,7 +1,4 @@
 /* Records (#/command/records) and its card on the Command center. Layout only; the controls are maia-ui's. */
-.rc-card { margin-bottom: 14px; }
-.rc-card-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.rc-card-line { margin: 2px 0 0; font-size: 13px; }
 .rc-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .rc-tools .search-field { flex: 1 1 280px; max-width: 520px; }
 .rc-count { font-size: 13px; }

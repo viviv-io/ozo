@@ -6,9 +6,9 @@ import { holoHooks } from './brand/holoPowers';
 import { POWERS } from './brand/powers';
 import { holoSignalNow } from './ui/holoSignal';
 import { bus } from '../modules/audio';
-import { emit, get, on, post, type Job } from './api';
+import { emit, follow, get, on, post, stopJob, type Job } from './api';
 import { HOME, ROUTES } from './routes';
-import { ConfirmHost, Empty, RunLog } from './ui/bits';
+import { Empty } from './ui/bits';
 import { ContextMenuHost } from './ui/MenuHost';
 import { UpdateChip } from './ui/update';
 import { LiveLinkChip } from '../modules/livelink/Chip';
@@ -18,12 +18,12 @@ import { useOnline } from './ui/online';
 import { HoloLayer, nudge, type HoloMode } from './ui/HoloLayer';
 import { Palette, setPageCommands } from './ui/Palette';
 import { HelperChips, Helpers } from './ui/Helpers';
-import { DockDeck } from 'maia-ui';
+import { DockDeck, ConfirmHost } from 'maia-ui';
 import { DOCK_KEY, POP_COLOURS } from '../modules/dock/ozo';
 import { POPS_LIBRARY } from '../modules/pops/PopsPanel';
 import { Glyph } from './ui/glyphs';
 import { navigate, useRoute } from './router';
-import { ComfortControls, EffectsProvider, PillButton, ScrollArea, Slider, type ToastItem, ToastStack, chordParts, createMoteEngine } from 'maia-ui';
+import { ComfortControls, EffectsProvider, PillButton, ScrollArea, Slider, JobLog, ToastHost, onToast, chordParts, createMoteEngine } from 'maia-ui';
 import { shortcuts } from '../modules/shortcuts';
 import { COMFORT_COMMANDS, useComfortHud } from './ui/comfort';
 import { RailEdge, RailNav } from './ui/RailNav';
@@ -56,7 +56,7 @@ function Console({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => vo
     <aside className={`console ${open ? 'open' : ''}`} aria-label="Runs">
       <button type="button" className="console-tab" onClick={() => setOpen(!open)}>Runs{running ? ` · ${running} running` : ''}</button>
       {open && <ScrollArea label="Runs" className="console-scroll" focusable={false}><div className="console-body">
-        {focus && <RunLog job={focus} onEnd={(s) => { nudge(s === 'done' ? 'done' : 'error'); load(); }} />}
+        <JobLog job={focus} follow={follow} onStop={stopJob} onEnd={(s) => { nudge(s === 'done' ? 'done' : 'error'); load(); }} />
         <ul className="runs">{jobs.slice(0, 30).map((j) => (
           <li key={j.id}><button type="button" className="link" onClick={() => setFocus(j)}><span className={`dot ${j.status}`} />{j.title}</button><small className="faint">{j.last}</small></li>
         ))}</ul>
@@ -66,16 +66,10 @@ function Console({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => vo
   );
 }
 
-const TOAST_TONE = { ok: 'neutral', warn: 'warn', error: 'error' } as const;
+/** Toasts draw in maia-ui's ToastHost; an error toast also plays the error nudge. */
 function Toasts() {
-  const [list, setList] = useState<ToastItem[]>([]);
-  useEffect(() => on((e) => {
-    if (e.type !== 'toast') return;
-    const id = Date.now() + Math.random();
-    setList((l) => [...l.slice(-3), { id, text: e.text, tone: TOAST_TONE[e.tone ?? 'ok'] }]);
-    if (e.tone === 'error') nudge('error');
-  }), []);
-  return <ToastStack toasts={list} duration={5000} onDismiss={(id) => setList((l) => l.filter((x) => x.id !== id))} />;
+  useEffect(() => onToast((t) => { if (t.tone === 'error') nudge('error'); }), []);
+  return <ToastHost duration={5000} />;
 }
 
 /** Which build this is, always in view; the full build also says when the machine is offline. */

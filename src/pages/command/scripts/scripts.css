@@ -1,7 +1,4 @@
 /* Scripts (#/command/scripts) and its card on the Command center. Layout only; the controls are maia-ui's. */
-.sc-card { margin-bottom: 14px; }
-.sc-card-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.sc-card-line { margin: 2px 0 0; font-size: 13px; }
 .sc-tools { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
 .sc-tools-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .sc-tools .search-field { flex: 1 1 280px; max-width: 520px; }

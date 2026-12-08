@@ -3,35 +3,15 @@
 // shown only as their Keychain service with a present or missing dot. Read-only; values that look like keys never
 // reach the page (the server withholds them and a warning row shows instead).
 import { useMemo, useState } from 'react';
-import { Badge, CodeBlock, CopyButton, EmptyState, GlassCard, LinkButton, PillButton, SearchField, Table, type TableColumn, type Tone } from 'maia-ui';
+import { Badge, CodeBlock, CopyButton, EmptyState, GlassCard, LinkButton, PillButton, SearchField, Table, type TableColumn, PageFrame, useLoad, StatusDot, matchesAllWords } from 'maia-ui';
 import { get } from '../../../api';
-import { Page, useLoad } from '../../../ui/bits';
 import type { Fact, RecordView, Records as RecordsData, SecretRef } from '../../../../modules/records/types';
 import './records.css';
 
-/** A status line's tone: done reads live, in progress info, anything waiting or missing warn. */
-export function statusTone(status: string): Tone {
-  const s = status.toLowerCase();
-  if (/\b(blocked|broken|failing|error)\b/.test(s)) return 'error';
-  if (/not added|waiting|missing|todo|to do|needs/.test(s)) return 'warn';
-  if (/in progress|being|pending|partly/.test(s)) return 'info';
-  if (/\b(done|live|working|complete|verified|set up)\b/.test(s)) return 'live';
-  return 'neutral';
-}
-
 /** Does a record match the search words (all of them, anywhere in its visible text)? */
-export function matches(r: RecordView, q: string): boolean {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return true;
-  const hay = [r.title, r.kind, r.status, r.notes, r.id,
-    ...r.facts.flatMap((f) => [f.label, f.value ?? '']), ...r.secrets.flatMap((s) => [s.what, s.service])].join(' ').toLowerCase();
-  return words.every((w) => hay.includes(w));
-}
+export const matches = (r: RecordView, q: string): boolean => matchesAllWords([r.title, r.kind, r.status, r.notes, r.id,
+  ...r.facts.flatMap((f) => [f.label, f.value]), ...r.secrets.flatMap((s) => [s.what, s.service])], q);
 
-function Dot({ s }: { s: SecretRef }) {
-  if (s.present === null) return <Badge tone="neutral" dot title="The Keychain could not be asked">not checked</Badge>;
-  return s.present ? <Badge tone="live" dot>present</Badge> : <Badge tone="warn" dot>missing</Badge>;
-}
 
 const factCols = (title: string): TableColumn<Fact>[] => [
   { key: 'label', label: 'Label', width: '32%', render: (f) => <span className="rc-label">{f.label}{f.dns && <span className="dim rc-dns"> DNS</span>}</span> },
@@ -45,7 +25,7 @@ const factCols = (title: string): TableColumn<Fact>[] => [
 const SECRET_COLS: TableColumn<SecretRef>[] = [
   { key: 'what', label: 'What' },
   { key: 'service', label: 'Where', render: (s) => <span>in Keychain: <code className="mono">{s.service}</code></span> },
-  { key: 'present', label: 'Keychain', width: 130, render: (s) => <Dot s={s} /> },
+  { key: 'present', label: 'Keychain', width: 130, render: (s) => <StatusDot state={s.present === null ? 'not checked' : s.present ? 'present' : 'missing'} title={s.present === null ? 'The Keychain could not be asked' : undefined} /> },
 ];
 
 function RecordCard({ r }: { r: RecordView }) {
@@ -59,7 +39,7 @@ function RecordCard({ r }: { r: RecordView }) {
             <h2 id={head}>{r.title}</h2>
             <p className="dim rc-meta"><span className="mono">{r.kind}</span> · updated {r.updated} · <span className="mono">{r.file}</span></p>
           </div>
-          {r.status && <Badge tone={statusTone(r.status)} dot>{r.status}</Badge>}
+          {r.status && <StatusDot state={r.status} />}
         </header>
         {r.warnings.map((w) => <p key={w} className="rc-warn" role="note"><Badge tone="warn">warning</Badge> {w}</p>)}
         {r.facts.length > 0 && <Table label={`Facts for ${r.title}`} columns={cols} rows={r.facts} rowKey={(f, i) => `${f.label}:${i}`} stickyHeader={false} />}
@@ -79,7 +59,7 @@ export default function Records() {
   const shown = (data?.records ?? []).filter((r) => matches(r, q));
   const missing = (data?.records ?? []).flatMap((r) => r.secrets.filter((s) => s.present === false));
   return (
-    <Page title="Records"
+    <PageFrame title="Records"
       line={<>Setup facts for viviv: domains, DNS, services. Read from <span className="mono">{data?.dir ?? '~/singularity/viviv/personal/records'}</span>. Secrets show only where they live in the Keychain; their values are never read. Anything that looks like a key is withheld.</>}
       actions={<><LinkButton href="#/command" variant="pill" size="sm">Command Center</LinkButton><PillButton size="sm" onClick={reload}>Refresh</PillButton></>}>
       {error && <EmptyState title="Could not read the records">{error} (is the dev server running with --dev?)</EmptyState>}
@@ -103,6 +83,6 @@ export default function Records() {
           <CodeBlock label="Terminal">{`security add-generic-password -a "$USER" -s ${missing[0].service} -w`}</CodeBlock>
         </GlassCard>}
       </>}
-    </Page>
+    </PageFrame>
   );
 }

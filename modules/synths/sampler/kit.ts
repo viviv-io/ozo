@@ -1,6 +1,7 @@
 // Sampler kits and the pool list, as plain data. A kit names its sounds by id (vt ids, or stg ids when staged items
 // were included) and keeps the engine's settings; it never holds audio, so saving or sharing a kit copies no sound.
 import type { Zone } from './dsp';
+import { matchesAllWords } from 'maia-ui';
 
 /** One sound the sampler may list: an approved Pool item, or a staged one when "include staged" is on. */
 export interface PoolItem {
@@ -34,12 +35,10 @@ export function listable(rows: readonly SourceRow[], includeStaged = false, mood
 
 /** Search across id, name, kind and tags; every word must match somewhere. */
 export function search(items: readonly PoolItem[], q: string, kind = '', tags: readonly string[] = []): PoolItem[] {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   return items.filter((it) => {
     if (kind && it.kind !== kind) return false;
     if (tags.length && !tags.every((t) => it.tags.includes(t))) return false;
-    const hay = `${it.id} ${it.name} ${it.kind} ${it.tags.join(' ')}`.toLowerCase();
-    return words.every((w) => hay.includes(w));
+    return matchesAllWords([it.id, it.name, it.kind, ...it.tags], q);
   });
 }
 

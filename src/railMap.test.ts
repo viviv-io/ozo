@@ -1,6 +1,6 @@
 // The top rail's route map: Title Case names, real addresses, the path an address is on, and what a build leaves out.
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { LINE_GLYPHS } from 'maia-ui';
 import { RAIL_MAP, railPath, railUp, tabFor, visibleTabs, type RailTab } from './railMap';
 
 const all = (tabs: readonly RailTab[]): RailTab[] => tabs.flatMap((t) => [t, ...all(t.tabs ?? [])]);
@@ -22,8 +22,7 @@ describe('map', () => {
   });
   test('the first level is the ten places, each with a glyph the glyph set has', () => {
     expect(RAIL_MAP.map((p) => p.title)).toEqual(['Command Center', 'Agents', 'Browser', 'Sites', 'Streams', 'Dashboard', 'Record', 'System', 'Setup', 'Library']);
-    const glyphs = readFileSync(new URL('./ui/glyphs.tsx', import.meta.url), 'utf8');
-    for (const p of RAIL_MAP) expect(glyphs).toMatch(new RegExp(`\\b${p.glyph}:`));
+    for (const p of RAIL_MAP) expect(LINE_GLYPHS[p.glyph ?? ""], p.glyph).toBeDefined();
   });
   test('the merge targets from the audit are declared', () => {
     const under = (id: string) => (RAIL_MAP.find((p) => p.id === id)?.tabs ?? []).map((t) => t.title);

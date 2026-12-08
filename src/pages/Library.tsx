@@ -3,12 +3,12 @@ import { bus } from '../../modules/audio';
 import { CaptureMount } from '../../modules/capture/Mount';
 import { get, post } from '../api';
 import { useRoute } from '../router';
-import { Empty, Page, setLooks, useLoad } from '../ui/bits';
+import { Empty, setLooks } from '../ui/bits';
 import { clearSelection, onSelection, onSoundChanged, selection, setVocab, toggleSelect } from '../ui/soundMenu';
 import { VIEWS } from './library/views';
 import { TierSelect } from '../ui/tier';
 import type { Sound } from './library/types';
-import { PillButton, SearchField, TabPanel, Tabs } from 'maia-ui';
+import { PillButton, SearchField, TabPanel, Tabs, PageFrame, useLoad } from 'maia-ui';
 
 /** bilib, the library builder (modules/library-builder): loaded only when opened. */
 const StarterLibrary = lazy(() => import('../../modules/library-builder/StarterLibrary'));
@@ -42,7 +42,7 @@ export default function Library() {
   const showBuild = build || (!!data && !loading && data.sounds.length === 0);
   const toggleBuild = () => { localStorage.setItem('ozo.lib.build', showBuild ? '0' : '1'); setBuild(!showBuild); };
   return (
-    <Page title="Library" line="Every sound in one list. Right-click a sound for credit, rights, tags, smear, meld and staging. ⌘-click to select up to four for a meld."
+    <PageFrame title="Library" line="Every sound in one list. Right-click a sound for credit, rights, tags, smear, meld and staging. ⌘-click to select up to four for a meld."
       actions={<><PillButton size="sm" pressed={showBuild} onClick={toggleBuild}>Build a library</PillButton>{sel.size > 0 && <><span className="dim">{sel.size} selected</span><a className="outline-pill btn-md" href={`#/meld?${selection().map((s) => `f=${encodeURIComponent(s.path)}`).join('&')}`}>Meld</a><PillButton size="sm" onClick={clearSelection}>Clear</PillButton></>}</>}>
       {showBuild && <Suspense fallback={<Empty>Loading the builder…</Empty>}><StarterLibrary /></Suspense>}
       <div className="card stack" style={{ marginBottom: 14 }}>
@@ -59,6 +59,6 @@ export default function Library() {
       {error && <Empty>{error}</Empty>}
       {data && <TabPanel id="library-view" value={v.id}>{shown.length ? <v.View sounds={shown} rights={rights} onTag={setTag} selected={sel} onSelect={(s) => toggleSelect(s)} /> : <Empty>Nothing matches. Add a source above or clear the search.</Empty>}</TabPanel>}
       <CaptureMount tool="player" name="Player" nodes={() => bus.analyserNode} />
-    </Page>
+    </PageFrame>
   );
 }

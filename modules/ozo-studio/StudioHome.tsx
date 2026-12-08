@@ -2,7 +2,7 @@
 // page the shared build leaves out lands here too (the shell falls back to HOME), and gets a plain note, not a broken
 // page.
 import { useEffect, useState } from 'react';
-import { GlassCard, Note, OfflineBadge, Segmented, type OfflineState } from 'maia-ui';
+import { GlassCard, Note, OfflineBadge, Segmented, type OfflineState, PageFrame } from 'maia-ui';
 import BRAND from '../../brand.json';
 import '../../src/sharedFlag';
 import { NOT_SHARED } from '../../src/routes';
@@ -82,17 +82,17 @@ export default function StudioHome() {
   const out = NOT_SHARED.find((r) => r.path === path);
   if (out) {
     return (
-      <section className="page">
-        <header className="page-head"><div><h1>{out.title}</h1></div></header>
+      <PageFrame title={out.title}>
         <GlassCard variant="panel"><Note>{__OZO_ISLAND__ ? <>{out.title} is not on the island: it works from your Mac's library and server, so it stays in the full ozo app. <a href="#/">Back to the island</a>.</> : <>{out.title} is not in the shared build. It works from the owner's own computer and files, so it stays there. <a href="#/">Back to the studio</a>.</>}</Note></GlassCard>
-      </section>
+      </PageFrame>
     );
   }
   return (
-    <section className="page studio-home">
-      <header className="page-head"><div>{__OZO_ISLAND__
-        ? <><h1>{BRAND.name} island</h1><p className="lede">The deserted-island build: every instrument, effect, visual and radio station of {BRAND.name} is inside this app. No network, no Mac, nothing to download. Nothing you play or record leaves this device.</p></>
-        : <><h1>{BRAND.name} studio</h1><p className="lede">The instruments, effects and visuals of {BRAND.name}, running in your browser. Nothing you play or record leaves this device.</p></>}</div><div className="row">{__OZO_ISLAND__ && <IslandIconChoice />}<OfflineNote /></div></header>
+    <PageFrame className="studio-home" title={__OZO_ISLAND__ ? `${BRAND.name} island` : `${BRAND.name} studio`}
+      line={__OZO_ISLAND__
+        ? <>The deserted-island build: every instrument, effect, visual and radio station of {BRAND.name} is inside this app. No network, no Mac, nothing to download. Nothing you play or record leaves this device.</>
+        : <>The instruments, effects and visuals of {BRAND.name}, running in your browser. Nothing you play or record leaves this device.</>}
+      actions={<>{__OZO_ISLAND__ && <IslandIconChoice />}<OfflineNote /></>}>
       <GlassCard variant="panel" className="studio-radio" aria-label="Radio">
         <h2 className="studio-out-title">Radio</h2>
         <RadioPanel />
@@ -108,6 +108,6 @@ export default function StudioHome() {
         <ul>{LEFT_OUT.map((l) => <li key={l}>{l}</li>)}</ul>
         <Note>Captures save to your own Downloads. Your own files, the microphone and the camera stay on this device; nothing uploads.</Note>
       </GlassCard>
-    </section>
+    </PageFrame>
   );
 }

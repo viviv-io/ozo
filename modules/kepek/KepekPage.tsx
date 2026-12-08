@@ -4,10 +4,7 @@
 // loops, vanishes, merges or swallows coins into a second well. Step components, parameter locks, per-ring speed, song
 // chains and a motion lane (visual events) on top. Every control is maia-ui's; the well is maia-ui's OrbitField.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Collapsible, ControlGrid, CopyButton, GlassCard, NumberField, OrbitField, type OrbitFieldDrop, type OrbitFieldFlash, type OrbitFieldWell,
-  OrbitTray, PaneGroup, Param, PillButton, PlayButton, SectionHeading, Segmented, Select, StatusPill, Toggle,
-} from 'maia-ui';
+import { Collapsible, ControlGrid, CopyButton, GlassCard, NumberField, OrbitField, type OrbitFieldDrop, type OrbitFieldFlash, type OrbitFieldWell, OrbitTray, PaneGroup, Param, PillButton, PlayButton, SectionHeading, Segmented, Select, StatusPill, Toggle, VIVIV_HUES } from 'maia-ui';
 import { CaptureBar } from '../capture/CaptureBar';
 import { useCapture } from '../capture/useCapture';
 import { INSTRUMENTS, instrumentById } from '../instruments/registry';
@@ -20,7 +17,7 @@ import {
 } from './well';
 import './kepek.css';
 
-const HOLO = { stops: ['#7cf3ff', '#a99bff', '#ff8fd6', '#ffd59a'], funnel: '#6d3bd8' } as const;
+const HOLO = { stops: VIVIV_HUES, funnel: '#6d3bd8' } as const;
 const SAVE = 'ozo:kepek:v1';
 const MOTION_TOKEN = '@motion:';
 

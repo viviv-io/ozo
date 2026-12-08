@@ -13,4 +13,3 @@ export async function send<T = any>(path: string, body: Record<string, unknown>)
   return j as T;
 }
 export const change = (c: Record<string, unknown>) => send('/api/promo/state', c);
-export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

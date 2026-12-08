@@ -2,8 +2,9 @@
 // Agents at work with their plan share, the latest merges, the checklist, engines, the latest songs and what waits on you.
 import { useEffect, useState } from 'react';
 import { get } from '../api';
-import { Empty, Page, Play } from '../ui/bits';
+import { Empty, Play } from '../ui/bits';
 import './progress.css';
+import { PageFrame, timeAgo } from 'maia-ui';
 
 interface Agent { kind: 'session' | 'subagent'; id: string; name: string; mtime: number; started: number | null; activeMin: number; share: number; model: string; replies: number }
 interface Section { name: string; done: number; building: number; total: number; open: { state: 'building' | 'todo'; text: string }[] }
@@ -18,11 +19,8 @@ interface Data {
 }
 
 const EVERY = 5000;
-const ago = (t: number | null, now: number) => {
-  if (!t) return '—';
-  const s = Math.max(0, now - t);
-  return s < 60 ? `${Math.round(s)}s ago` : s < 3600 ? `${Math.round(s / 60)}m ago` : s < 86400 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86400)}d ago`;
-};
+/** t and now in seconds. */
+const ago = (t: number | null, now: number) => (t ? timeAgo(t * 1000, now * 1000, { seconds: true }) : '—');
 const mins = (m: number) => (m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`);
 const shortModel = (m: string) => m.replace(/^claude-/, '').replace(/-\d{8}$/, '');
 const ENGINE_DOT: Record<string, string> = { building: 'running', ready: 'done', planned: '', external: 'stopped' };
@@ -51,7 +49,7 @@ export default function Progress() {
     const t = setInterval(load, EVERY), c = setInterval(() => setNow(Date.now() / 1000), 1000);
     return () => { live = false; clearInterval(t); clearInterval(c); };
   }, []);
-  if (!data) return <Page title="Progress">{error ? <Empty>{error}</Empty> : <Empty>Reading transcripts, merges and the checklist…</Empty>}</Page>;
+  if (!data) return <PageFrame title="Progress">{error ? <Empty>{error}</Empty> : <Empty>Reading transcripts, merges and the checklist…</Empty>}</PageFrame>;
 
   const { agents, checklist } = data;
   const done = checklist?.sections.reduce((a, s) => a + s.done, 0) ?? 0, total = checklist?.sections.reduce((a, s) => a + s.total, 0) ?? 0;
@@ -59,7 +57,7 @@ export default function Progress() {
   const building = data.engines.filter((e) => e.status === 'building').length;
   const inWork = checklist?.sections.filter((s) => s.building).sort((a, b) => b.building - a.building) ?? [];
   return (
-    <Page title="Progress" line={<>What is in progress right now. Dev build only. <span className="faint">Updated {ago(data.made, now)}{error && ` · ${error}`}</span></>}>
+    <PageFrame title="Progress" line={<>What is in progress right now. Dev build only. <span className="faint">Updated {ago(data.made, now)}{error && ` · ${error}`}</span></>}>
       <div className="pg-stats">
         <div className="card"><div className="stat"><span className={`dot ${agents.running.length ? 'running' : ''}`} />{agents.running.length}<small>agents at work now</small></div></div>
         <div className="card"><div className="stat">{today}<small>merges on main today</small></div></div>
@@ -137,6 +135,6 @@ export default function Progress() {
         ))}
       </div>}
 
-    </Page>
+    </PageFrame>
   );
 }

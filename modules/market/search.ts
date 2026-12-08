@@ -1,5 +1,6 @@
 // Search and filters for the catalog (the Marketplace page and fetef can share them). Pure: no React, no DOM.
 import { KINDS, type Kind, type PluginManifest } from './manifest';
+import { matchesAllWords } from 'maia-ui';
 
 export interface CatalogQuery { q?: string; kind?: Kind | 'all'; family?: string; tag?: string }
 
@@ -8,12 +9,11 @@ const hay = (m: PluginManifest): string =>
 
 /** Items matching every word of the query and each chosen filter, in catalog order. */
 export function filterCatalog(items: readonly PluginManifest[], q: CatalogQuery): PluginManifest[] {
-  const words = (q.q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   return items.filter((m) =>
     (!q.kind || q.kind === 'all' || m.kind === q.kind)
     && (!q.family || m.family === q.family)
     && (!q.tag || m.tags.includes(q.tag))
-    && (!words.length || words.every((w) => hay(m).includes(w))));
+    && matchesAllWords(hay(m), q.q ?? ''));
 }
 
 export interface Facet { value: string; count: number }

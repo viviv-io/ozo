@@ -9,7 +9,8 @@
 // fun: a toast, blackout, spotlight, the keygen intro, hyperspace, emoji rain and confetti.
 // Every size is in 1080p pixels; title-safe margins are 96 × 54.
 import { MARK } from '../../brand';
-import { takesSpectrum, VIVIV_SHEEN, VIVIV_WORD_ASPECT, vivivWordSvg } from '../../brand/viviv';
+import { takesSpectrum, VIVIV_WORD_ASPECT, vivivWordSvg } from '../../brand/viviv';
+import { VIVIV_SHEEN } from 'maia-ui';
 import { vaporCalm, vaporGlyphs, vaporPose } from '../../brand/vapor';
 import { CARDS, type CardMotion, type Corner, type LockId, type OverlayLayout, type ScreenCard, type ThemeId } from '../../../modules/broadcast/layout';
 import type { PollView } from '../../../modules/broadcast/chat/poll';
@@ -602,7 +603,7 @@ export class Bursts {
   origin = railPoint(0.34);
   /** The theme's burst style (set by drawOverlay each frame). */
   kind: ThemeSpec['bursts'] = { kind: 'bars' };
-  accent = ECTO; face = SANS;
+  accent: string = ECTO; face = SANS;
   private rainUntil = 0; private rainGlyph = ''; private rainAcc = 0;
   fire(strength = 1) {
     const n = Math.round((this.kind.kind === 'glyphs' ? 12 : 22) * strength), colors = [this.accent, VIO, PINK, AMBER], gl = this.kind.glyphs ?? [''];

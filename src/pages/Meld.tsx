@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { bus } from '../../modules/audio';
-import { emit, get, post, toast } from '../api';
+import { emit, get, post } from '../api';
 import { useRoute } from '../router';
-import { Empty, Page, Play, useLoad } from '../ui/bits';
-import { Checkbox, Param as ParamControl, PillButton, PrimaryButton, Select, Stepper, TextButton } from 'maia-ui';
+import { Empty, Play } from '../ui/bits';
+import { Checkbox, Param as ParamControl, PillButton, PrimaryButton, Select, Stepper, TextButton, toast, PageFrame, useLoad } from 'maia-ui';
 
 interface Param { name: string; label: string; type: 'float' | 'int' | 'bool' | 'choice' | 'list'; default: unknown; description: string; min?: number; max?: number; step?: number; unit?: string; options?: string[] }
 interface Algo { mode: 'smear' | 'meld'; label: string; description: string; inputs?: [number, number]; params: Param[] }
@@ -34,7 +34,7 @@ export default function Meld() {
   const pick = useLoad(() => get<{ sounds: { path: string; name: string }[] }>('/api/sounds?sources=review,staging,pool'));
   const [find, setFind] = useState('');
   return (
-    <Page title="Smear and meld" line="Pick one sound to smear or two to four to meld. Preview a few seconds, then render the whole thing for review. Right-click any sound anywhere and choose Smear, or press ⇧⌘S while it plays.">
+    <PageFrame title="Smear and meld" line="Pick one sound to smear or two to four to meld. Preview a few seconds, then render the whole thing for review. Right-click any sound anywhere and choose Smear, or press ⇧⌘S while it plays.">
       <div className="cols">
         <div className="card stack">
           <h3>Sounds ({files.length}/4)</h3>
@@ -65,7 +65,7 @@ export default function Meld() {
           </>}
         </div>
       </div>
-    </Page>
+    </PageFrame>
   );
 }
 

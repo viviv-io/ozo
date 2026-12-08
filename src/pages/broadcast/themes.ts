@@ -3,9 +3,10 @@
 // own drawing code. the owner's per-theme changes (accent, opacity, corners) are applied by themed().
 // Every size is in 1080p pixels.
 import type { Corner, OverlaySlot, ThemeCustom, ThemeId } from '../../../modules/broadcast/layout';
+import { VIVIV_SPECTRUM } from 'maia-ui';
 
 export type RGBA = [number, number, number, number];
-export const ECTO = '#7cf3ff', VIO = '#a99bff', PINK = '#ff8fd6', AMBER = '#ffd59a';
+export const { ecto: ECTO, violet: VIO, pink: PINK, amber: AMBER } = VIVIV_SPECTRUM;
 export const SANS = '"Inter", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif';
 export const MONO = '"JetBrains Mono", "SF Mono", Menlo, ui-monospace, monospace';
 

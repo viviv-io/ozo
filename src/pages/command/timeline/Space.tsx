@@ -3,19 +3,19 @@
 // text stays crisp. Scroll moves along time, Option+scroll turns W, pinch or Ctrl+scroll zooms, drag pans, the pointer
 // tilts the camera a little. The loop runs only while the view is on screen and the tab is visible.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Badge, GlassCard } from 'maia-ui';
+import { Badge, GlassCard, toneFor, VIVIV_SPECTRUM } from 'maia-ui';
 import { AREAS, type Area, type Feature } from '../../../../modules/timeline/types';
 import { LINE_STRIDE, POINT_STRIDE, SpaceGL } from './gl';
 import {
   AREA_COLOR, STATUS_SHAPE, ease, featurePoint, hexRgb, laneY, nearest, project4, rotate4, sizeW, ticks, timeAxis, toScreen, view,
   type Camera, type View,
 } from './geometry';
-import { STATUS_TONE, fmtWhen } from './format';
+import { fmtWhen } from './format';
 import { AREA_RGB } from './areaTheme';
 
 const FLOOR = -7.4, SPAN = 30, STARS = 700;
 const RGB = AREA_RGB; // follows the theme's clip palette (areaTheme.ts)
-const ECTO = hexRgb('#7cf3ff');
+const ECTO = hexRgb(VIVIV_SPECTRUM.ecto);
 
 interface Props {
   features: Feature[];
@@ -308,7 +308,7 @@ export default function Space(p: Props) {
             <div className="tl-badges">
               <span className="faint mono">{fmtWhen(hf)}</span>
               <Badge color={AREA_COLOR[hf.area]} variant="outline">{hf.area}</Badge>
-              <Badge tone={STATUS_TONE[hf.status]} dot>{hf.status}</Badge>
+              <Badge tone={toneFor(hf.status)} dot>{hf.status}</Badge>
             </div>
           </GlassCard>}
         </div>

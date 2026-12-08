@@ -5,8 +5,7 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { bus } from '../../modules/audio';
-import { toast } from '../api';
-import { PillButton } from 'maia-ui';
+import { PillButton, toast } from 'maia-ui';
 import { routeAfterReload } from './routeAfterReload';
 
 const KEY = 'ozo.transport';

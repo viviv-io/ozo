@@ -1,26 +1,21 @@
 // The Command center's Site visits card (dev build only): one line per viviv site with visits today and a 7-day
 // trend, from /api/cloudflare/analytics (aggregates only), and a way into #/command/cloudflare/analytics. Reads only.
-import { useEffect, useState } from 'react';
-import { Badge, GlassCard, LinkButton, Sparkline, compactNumber } from 'maia-ui';
-import { loadAnalytics, type AnalyticsView } from './api';
+import { Badge, Sparkline, SummaryCard, compactNumber, useLoad } from 'maia-ui';
+import { loadAnalytics } from './api';
+import { DEV_HINT } from '../devHint';
 import '../sites/sites.css';
 import './cloudflare.css';
 
 export default function AnalyticsCard() {
-  const [a, setA] = useState<AnalyticsView | null>(null), [err, setErr] = useState(false);
-  useEffect(() => { loadAnalytics({ range: '7d' }).then(setA).catch(() => setErr(true)); }, []);
+  const { data: a, error } = useLoad(() => loadAnalytics({ range: '7d' }));
   const needs = a?.needs ?? [];
   return (
-    <GlassCard variant="panel" className="si-card">
-      <div className="si-card-row">
-        <div className="cf-visits">
-          <b>Site visits</b>
-          <p className="dim si-card-line">
-            {err ? 'Could not ask (is the dev server running with --dev?).' : !a ? 'Checking…'
-              : !a.ready ? 'Cloudflare is not set up yet.'
-              : needs.length ? <>The token needs {needs.map((n) => n.scope).join(' and ')} to show visits.</>
-              : 'Today and the last 7 days (Cloudflare Web Analytics).'}
-          </p>
+    <SummaryCard className="cf-visits" title="Site visits" status={error ? 'error' : !a ? 'loading' : 'ready'} loadingText="Checking…" errorText="Could not ask" errorHint={DEV_HINT}
+      line={a && (!a.ready ? 'Cloudflare is not set up yet.'
+        : needs.length ? <>The token needs {needs.map((n) => n.scope).join(' and ')} to show visits.</>
+        : 'Today and the last 7 days (Cloudflare Web Analytics).')}
+      badges={a && a.ready && a.data !== 'live' && <Badge tone={a.data === 'missing' ? 'error' : 'warn'} dot title={a.why ?? undefined}>{a.data}</Badge>}
+      href="#/command/cloudflare/analytics" openLabel="Open analytics">
           {a?.ready && (
             <ul className="cf-visits-list">
               {a.sites.map((s) => (
@@ -35,12 +30,6 @@ export default function AnalyticsCard() {
               ))}
             </ul>
           )}
-        </div>
-        <div className="si-card-row">
-          {a && a.ready && a.data !== 'live' && <Badge tone={a.data === 'missing' ? 'error' : 'warn'} dot title={a.why ?? undefined}>{a.data}</Badge>}
-          <LinkButton href="#/command/cloudflare/analytics" variant="pill" size="sm">Open analytics</LinkButton>
-        </div>
-      </div>
-    </GlassCard>
+    </SummaryCard>
   );
 }

@@ -5,7 +5,7 @@
 // any genre to any other, directly (genreMeld.ts), with its plan in words (bars, tempo bridge, key, transition) and
 // its progress; every genre is reachable from the To list, by Meld or by Go.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MapSpacePad, PillButton, Progress, Select, Toggle, type Vec3 } from 'maia-ui';
+import { MapSpacePad, PillButton, Progress, Select, Toggle, type Vec3, VIVIV_HUES } from 'maia-ui';
 import type { FmRadio, FmState } from './engine';
 import { GENRES } from './genres';
 import { genreById, meldWords, planMeld } from './genreMeld';
@@ -15,7 +15,7 @@ import type { Moment } from './moments';
 /** Dev server only: the taste record's path (vite.fm.ts defines it when serving; the built page has no such name). */
 declare const __FM_TASTE__: string | undefined;
 
-const HOLO = ['#7cf3ff', '#a99bff', '#ff8fd6', '#ffd59a'] as const;
+const HOLO = VIVIV_HUES;
 
 /** Every genre this build plays, by family, for the meld lists. */
 const OPTIONS = [...GENRES].sort((a, b) => a.family.localeCompare(b.family) || a.label.localeCompare(b.label)).map((g) => ({ value: g.id, label: `${g.label} (${g.family})` }));
