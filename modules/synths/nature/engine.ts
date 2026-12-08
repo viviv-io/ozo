@@ -39,11 +39,19 @@ export class NatureEngine implements SynthEngine {
   get context(): AudioContext | null { return this.ctx; }
   get running(): boolean { return this.isRunning; }
 
+  /** Play inside another page's AudioContext, into `dest` (the stream's mix, 8 Dec 2026), as PolyEngine.hostIn does.
+   *  Call before start(); the engine keeps its own limiter. */
+  private host: { ctx: AudioContext; dest: AudioNode } | null = null;
+  hostIn(ctx: AudioContext, dest: AudioNode): void {
+    if (this.ctx) throw new Error('murum: already started; host it before start()');
+    this.host = { ctx, dest };
+  }
+
   start(): AudioContext {
     if (!this.ctx) {
-      const ctx = new AudioContext({ latencyHint: 'playback' });
+      const ctx = this.host?.ctx ?? new AudioContext({ latencyHint: 'playback' });
       this.ctx = ctx;
-      this.master = new Master(ctx, this.volume);
+      this.master = new Master(ctx, this.volume, this.host?.dest);
       if (this.insert) this.master.setInsert(this.insert);
       void ctx.audioWorklet.addModule(processorUrl).then(() => {
         const node = new AudioWorkletNode(ctx, 'nature-core', { numberOfInputs: 0, outputChannelCount: [2] });

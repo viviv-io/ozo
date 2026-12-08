@@ -12,7 +12,7 @@ import type { Instrument, Song } from '../synths/chip/format';
 import { noteName } from '../synths/chip/format';
 import { blendAt, draw, lead, type Blend, type DrumKind, type PadEngine } from './genres';
 import type { Colour } from './colour';
-import { pickLead } from './leadPick';
+import { isChipGenre, pickLead } from './leadPick';
 
 export const MODES = {
   minor: [0, 2, 3, 5, 7, 8, 10],
@@ -309,10 +309,11 @@ export class Composer {
 
     const leadNotes: LeadNote[] = [];
     // Channel 1: pipip's arps on the chord (0xy), C3 to C5.
-    const arpOn = section !== 'intro' && this.chance(Math.min(1, 0.25 + b.chip * 1.1));
+    const plan = arpPlan(isChipGenre(top.id), b.chip, density, this.arpShape);
+    const arpOn = section !== 'intro' && this.chance(plan.chance);
     for (let r = 0; r < ROWS && arpOn; r++) {
       const s = r % 16, root = bars[Math.floor(r / 16)]!;
-      const step = density > 0.7 ? [2, 4, 1][this.arpShape]! : 4;
+      const step = plan.step;
       if (s % step !== 0) continue;
       const base = this.fit(this.pitch(root, 48), 48, 62);
       const third = this.fit(this.pitch(root + 2, 48), base, base + 11) - base, fifth = this.fit(this.pitch(root + 4, 48), base, base + 11) - base;
@@ -320,7 +321,7 @@ export class Composer {
       rows[r]![1] = cell(base + up, I.arp, section === 'break' ? 34 : 28, `0${third.toString(16).toUpperCase()}${fifth.toString(16).toUpperCase()}`);
       // The same arp as plain notes (for another engine): the chord's tones in turn, a sixteenth each, over `step` rows.
       const tones = [base + up, base + up + third, base + up + fifth, base + up + 12 <= CHIP_TOP ? base + up + 12 : base + up + third];
-      for (let j = 0; j < step && r + j < ROWS; j++) leadNotes.push({ row: r + j, note: tones[j % 4]!, len: 1, vel: section === 'break' ? 0.4 : 0.34, arp: true });
+      for (let j = 0, k = 0; j < step && r + j < ROWS; j += plan.stride, k++) leadNotes.push({ row: r + j, note: tones[k % 4]!, len: plan.stride, vel: section === 'break' ? plan.velBreak : plan.vel, arp: true });
     }
 
     // Channel 0: pipip's lead tune, C4 to E5, fitted to each bar's chord.
@@ -406,6 +407,18 @@ export class Composer {
     for (let k = 0; k < 2; k++) { const h = hits[Math.floor(this.r() * hits.length)]!; h.deg += this.pick([-2, -1, 1, 2]); }
     return { hits };
   }
+}
+
+/**
+ * How the arps play (tamed 8 Dec 2026: a steady blip on nearly every station overpowered the music). `chance` that a
+ * phrase has arps, `step` rows per chord cycle, and for another engine than pipip a note every `stride` rows at `vel`
+ * (`velBreak` in breaks). A chip genre leading (chiptune, hyperpop: pipip's fast arps are their sound) keeps the old
+ * numbers; the rest arp less often (base 0.1, was 0.25), in longer cycles, on eighths instead of sixteenths, about
+ * 3 dB softer.
+ */
+export function arpPlan(chipGenre: boolean, chip: number, density: number, shape: number): { chance: number; step: number; stride: number; vel: number; velBreak: number } {
+  if (chipGenre) return { chance: Math.min(1, 0.25 + chip * 1.1), step: density > 0.7 ? [2, 4, 1][shape] ?? 4 : 4, stride: 1, vel: 0.34, velBreak: 0.4 };
+  return { chance: Math.min(1, 0.1 + chip * 1.1), step: density > 0.7 ? [4, 8, 4][shape] ?? 8 : 8, stride: 2, vel: 0.24, velBreak: 0.28 };
 }
 
 /** A chip Song holding two phrase slots (A and B), so one can be rewritten while the other plays. */

@@ -4,6 +4,7 @@
 //   POST /api/broadcast/autopilot          a settings patch {on, afterMin, blend, folof, scenes} (not a touch)
 //   POST /api/broadcast/autopilot/touch    {from}: a manual touch from a control that has no route of its own
 //   POST /api/broadcast/autopilot/engage   Auto blend: the autopilot steers from now
+//   POST /api/broadcast/autopilot/next     Auto blend's next station now (by its order); /prev the one played before
 //   POST /api/broadcast/station            {id | null}: the stream plays this ozo fm station (null: its own mix); a touch
 // Cross-origin reads and writes are allowed only from loopback pages (the starfield folof dashboard runs on its own
 // port), and a write must be JSON. Settings are saved in data/broadcast/autopilot.json; who steers is never written down.
@@ -13,7 +14,7 @@ import { fail, json, type Ctx } from '../../server/http';
 import { listen } from '../folof/control';
 import { APP } from '../library';
 import { cleanSettings, steering, type AutopilotSettings, type Steering, type Tuned } from './autopilot';
-import { neighbour, stopsSince, tunable } from './stationTune';
+import { moveDue, nextStation, stopsSince, tunable } from './stationTune';
 
 /** Names a touch may carry (shown as "you touched … at"). */
 const FROM = /^[\w .:-]{1,40}$/;
@@ -39,14 +40,37 @@ export class Autopilot {
   tuned: Tuned | null = null;
   recent: string[] = [];
   rand: () => number = Math.random;
+  /** Sections a station has played (stationTune.ts's clock; a test may count its own). */
+  sections = stopsSince;
   /** Tune the stream to a synced station (null: back to its own mix). False for a station it can't play. */
-  tune(id: string | null, by: Tuned['by']): boolean {
+  tune(id: string | null, by: Tuned['by'], back = false): boolean {
     if (id !== null && !tunable(id)) return false;
     if (id === (this.tuned?.id ?? null)) return true;
-    if (this.tuned) { this.recent = [this.tuned.id, ...this.recent.filter((x) => x !== this.tuned!.id)].slice(0, 4); }
+    if (this.tuned) {
+      this.recent = [this.tuned.id, ...this.recent.filter((x) => x !== this.tuned!.id)].slice(0, 4);
+      // what Previous goes back through (going back doesn't push what it leaves)
+      if (!back) this.history = [...this.history, this.tuned.id].slice(-32);
+    }
     this.tuned = id ? { id, at: this.now(), by } : null;
     this.save();
     return true;
+  }
+  /** The stations played before this one, oldest first (Previous walks back through them). */
+  history: string[] = [];
+  /** Next (the cockpit's button): Auto blend's next station now, by its order; the page crossfades on the playing
+   *  station's next bar line, as Tune in does. Not a touch: the autopilot keeps steering if it was. Null: nowhere to go. */
+  next(): string | null {
+    const n = nextStation(this.settings, this.tuned?.id ?? null, this.recent, this.rand());
+    if (!n || !this.tune(n, this.steering().who === 'autopilot' ? 'autopilot' : 'you')) return null;
+    return n;
+  }
+  /** Previous: the station played before this one (null: none left). */
+  prev(): string | null {
+    while (this.history.length) {
+      const id = this.history.pop()!;
+      if (id !== this.tuned?.id && this.tune(id, this.steering().who === 'autopilot' ? 'autopilot' : 'you', true)) return id;
+    }
+    return null;
   }
   /** Auto blend: the autopilot steers from now (the grid's button). */
   engage(): void {
@@ -61,8 +85,8 @@ export class Autopilot {
     if (!t || !this.settings.stations || this.steering().who !== 'autopilot') return null;
     // its sections count from when it was tuned, or from when the autopilot took over, whichever is later
     const from = Math.max(t.at, this.steering().since);
-    if (stopsSince(t.id, from, this.now()) < this.settings.everyStops) return null;
-    const next = neighbour(t.id, this.recent, this.rand());
+    if (!moveDue(this.settings, t.id, from, this.now(), this.sections)) return null;
+    const next = nextStation(this.settings, t.id, this.recent, this.rand());
     if (!next) return null;
     this.tune(next, 'autopilot');
     return next;
@@ -99,7 +123,7 @@ const cors = (req: Request, r: Response) => {
 };
 
 export async function pilotRoutes({ req, p, m }: Pick<Ctx, 'req' | 'p' | 'm'>, ap: Autopilot = pilot): Promise<Response | null> {
-  if (p !== '/api/broadcast/autopilot' && p !== '/api/broadcast/autopilot/touch' && p !== '/api/broadcast/autopilot/engage' && p !== '/api/broadcast/station') return null;
+  if (p !== '/api/broadcast/autopilot' && p !== '/api/broadcast/autopilot/touch' && p !== '/api/broadcast/autopilot/engage' && p !== '/api/broadcast/autopilot/next' && p !== '/api/broadcast/autopilot/prev' && p !== '/api/broadcast/station') return null;
   const o = req.headers.get('origin');
   if (o && !LOOPBACK.test(o)) return fail('only pages on this machine', 403);
   if (m === 'OPTIONS') return cors(req, new Response(null, { status: 204 }));
@@ -110,6 +134,10 @@ export async function pilotRoutes({ req, p, m }: Pick<Ctx, 'req' | 'p' | 'm'>, a
   try { b = (await req.json()) as Record<string, unknown>; } catch { /* empty */ }
   if (p === '/api/broadcast/autopilot') ap.set(b);
   else if (p === '/api/broadcast/autopilot/engage') ap.engage();
+  else if (p === '/api/broadcast/autopilot/next' || p === '/api/broadcast/autopilot/prev') {
+    // move now (the page crossfades on the playing station's next bar line); 409 when there is nowhere to go
+    if (!(p.endsWith('/next') ? ap.next() : ap.prev())) return cors(req, fail(p.endsWith('/next') ? 'no other station to move to' : 'no station before this one', 409));
+  }
   else if (p === '/api/broadcast/station') {
     // a station card: the stream plays it (null: its own mix again), and that is a touch
     const id = typeof b.id === 'string' ? b.id : null;
