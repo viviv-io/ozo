@@ -1,0 +1,202 @@
+// A stream card's Picture tab, made visual (8 Dec 2026, the owner: "thumbnails and previews would be great"). The
+// rule: preview here, apply there. Hovering or picking a theme, lockup, look, genre, mood or folof preset only changes
+// a LOCAL preview (a pane with the look playing and the overlay theme and lockup drawn over it); the stream changes on
+// Apply (or Enter) alone, all picks in one request, and Cancel (or Escape) drops them. Nothing on hover reaches the
+// stream.
+//   Looks are live thumbnails from holo-arsenal's Thumbs (one shared WebGL2 context; 2 thumbnails drawn per turn, the
+//   turns at most 12 a second, the hovered one at full rate), alive only while the look grid is open or a preview
+//   shows, then disposed and its context let go, so the Mac encoding the stream isn't loaded for nothing.
+//   Themes and lockups are drawn by the stream's own overlay renderer (src/pages/broadcast/overlay.ts) onto small
+//   canvases, once. Moods and folof presets are chips with their one-line description.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Badge, Chip, ChipRow, Collapsible, PillButton, PrimaryButton, SearchField, Select, ThumbCard, type Option } from 'maia-ui';
+import { FeatureBus, Thumbs } from 'holo-arsenal';
+import { LOCKS, OVERLAY_DEFAULTS, THEMES, type LockId, type ThemeId } from '../../../../modules/broadcast/layout';
+import { MOODS } from '../../../../modules/moods/model';
+import { PRESETS as FOLOF_PRESETS } from '../../../../modules/folof/presets';
+import { drawOverlay, H, NO_OWNER, W, type OverlayState } from '../../broadcast/overlay';
+import { pendingPicks, previewLine, type PictureDraft, type PictureKey } from './cockpit';
+
+const AUTO = '';
+const loseContext = (gl: WebGL2RenderingContext | null | undefined) => { try { gl?.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* already gone */ } };
+const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** One Thumbs while `active`; null otherwise (disposed, its WebGL context released). */
+function useThumbs(active: boolean): Thumbs | null {
+  const [t, setT] = useState<Thumbs | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    let th: Thumbs;
+    try { th = new Thumbs(320, 180); } catch { return; } // no WebGL2: the cards show names only
+    th.perFrame = 2;
+    const fb = new FeatureBus();
+    fb.setCalm(1);
+    let raf = 0, last = 0;
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      if (document.hidden) return;
+      const turn = now - last >= (reduced() ? 500 : 83); // the grid at 12 a second at most (2 a second under Reduce Motion)
+      if (turn) last = now;
+      fb.setReduce(reduced());
+      fb.update(now);
+      th.frame(fb.features, turn);
+    };
+    raf = requestAnimationFrame(loop);
+    setT(th);
+    return () => { cancelAnimationFrame(raf); const gl = th.gl; th.dispose(); loseContext(gl); setT(null); };
+  }, [active]);
+  return t;
+}
+
+/** A canvas that plays one look in the shared Thumbs (focused: at full rate). */
+function LookCanvas({ thumbs, id, focus = false, label }: { thumbs: Thumbs | null; id: string; focus?: boolean; label: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    if (!thumbs || !cv || !id) return;
+    thumbs.add(cv, id);
+    return () => thumbs.remove(cv);
+  }, [thumbs, id]);
+  useEffect(() => { if (thumbs && ref.current && focus) { thumbs.focus(ref.current); return () => thumbs.focus(null); } }, [thumbs, focus]);
+  return <canvas ref={ref} className="pp-look" width={320} height={180} aria-label={label} role="img" />;
+}
+
+const sampleState = (look: string | null, theme: ThemeId): OverlayState => ({
+  now: { title: 'Night Bus · D minor', kind: 'generate', progress: 0.42, label: 'ozo live', by: 'genre' },
+  look: look ? { name: look, original: true, credit: null } : null,
+  poll: null, steering: null, upNext: 'Broken glass', card: null, bug: 1, clock: '21:04', viewers: { total: 12, sim: true }, twitch: null,
+  level: 0.5, wave: null, theme, t: 0, owner: NO_OWNER,
+});
+
+/** The stream's overlay for a theme and lockup, drawn once by the stream's own renderer at `scale` of 1080p. */
+function OverlayCanvas({ theme, lockup, look = null, width = 320, label }: { theme: string; lockup: string; look?: string | null; width?: number; label: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const h = Math.round((width * H) / W);
+  useEffect(() => {
+    const g = ref.current?.getContext('2d');
+    if (!g) return;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, width, h);
+    g.scale(width / W, h / H);
+    try { drawOverlay(g, sampleState(look, theme as ThemeId), { ...OVERLAY_DEFAULTS, bursts: { on: false }, poll: { ...OVERLAY_DEFAULTS.poll, on: false }, theme: theme as ThemeId, lockup: lockup as LockId }); } catch { /* a theme it can't draw shows blank */ }
+  }, [theme, lockup, look, width, h]);
+  return <canvas ref={ref} className="pp-overlay" width={width} height={h} aria-label={label} role="img" />;
+}
+
+/** Hover or focus inside: a local preview only. */
+function Hover({ on, off, children }: { on: () => void; off: () => void; children: ReactNode }) {
+  return <div className="pp-hover" onPointerEnter={on} onPointerLeave={off} onFocus={on} onBlur={off}>{children}</div>;
+}
+
+export interface PictureSpec { theme: string; lockup: string; look: string | null; genre: string | null; mood: string | null; folof: string | null }
+
+export function PicturePicker({ id, s, running, looks, genres, apply }: { id: string; s: PictureSpec; running: boolean; looks: Option<string>[]; genres: Option<string>[]; apply: (picks: PictureDraft) => Promise<boolean> }) {
+  const [draft, setDraft] = useState<PictureDraft>({});
+  const [hover, setHover] = useState<PictureDraft>({});
+  const [lookOpen, setLookOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const current: Record<PictureKey, string> = { theme: s.theme, lockup: s.lockup, look: s.look ?? AUTO, genre: s.genre ?? AUTO, mood: s.mood ?? AUTO, folof: s.folof ?? AUTO };
+  const pending = pendingPicks(draft, current);
+  const shown = { ...current, ...draft, ...hover };
+  const previewing = Object.keys(pending).length > 0 || Object.keys(hover).length > 0;
+  // live looks only while the grid is open or a look is being previewed
+  const thumbs = useThumbs(lookOpen || (previewing && shown.look !== current.look));
+  const pick = (k: PictureKey, v: string) => setDraft((d) => ({ ...d, [k]: v }));
+  const peek = (k: PictureKey, v: string) => () => setHover({ [k]: v });
+  const unpeek = () => setHover({});
+  const lookName = (v: string) => (v ? looks.find((o) => o.value === v)?.label ?? v : 'Rotation');
+  const nameOf = (k: PictureKey, v: string): string => {
+    if (k === 'theme') return `${v} · ${THEMES.find((t) => t.id === v)?.name ?? ''}`;
+    if (k === 'lockup') return LOCKS.find((l) => l.id === v)?.name ?? v;
+    if (k === 'look') return lookName(v);
+    if (k === 'genre') return genres.find((o) => o.value === v)?.label ?? (v || 'Rotation');
+    if (k === 'mood') return v ? MOODS[v]?.name ?? v : "genre's own";
+    return v ? FOLOF_PRESETS.find((p) => p.id === v)?.name ?? v : 'Holo (no folof)';
+  };
+  const line = previewLine(pending, nameOf);
+  const doApply = async () => { if (!Object.keys(pending).length) return; if (await apply(pending)) { setDraft({}); setHover({}); } };
+  const cancel = () => { setDraft({}); setHover({}); };
+  const lookList = useMemo(() => {
+    const w = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return looks.filter((o) => o.value && w.every((x) => `${o.label} ${o.value}`.toLowerCase().includes(x)));
+  }, [looks, q]);
+  const moods = Object.values(MOODS), folofs = FOLOF_PRESETS.filter((p) => !p.experimental);
+  const hoverLine = hover.mood !== undefined ? (hover.mood ? MOODS[hover.mood]?.line : "Each genre's own mood.") : hover.folof !== undefined ? (hover.folof ? FOLOF_PRESETS.find((p) => p.id === hover.folof)?.line : 'Holo alone, no folof meld.') : null;
+  return (
+    <div className="pp" onKeyDown={(e) => {
+      if (e.key === 'Enter' && line && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); void doApply(); }
+      else if (e.key === 'Escape' && line) { e.preventDefault(); cancel(); }
+    }}>
+      {/* always in place, so a hover never moves what is under the pointer */}
+      <figure className="pp-preview" data-on={previewing || undefined} aria-label="Local preview: not on the stream">
+        <div className="pp-preview-stage">
+          {shown.look && thumbs ? <LookCanvas thumbs={thumbs} id={shown.look} focus label={`Preview of the look ${lookName(shown.look)}`} /> : <div className="pp-rotation">{shown.look ? lookName(shown.look) : 'Looks rotate'}</div>}
+          <OverlayCanvas theme={shown.theme} lockup={shown.lockup} look={shown.look ? lookName(shown.look) : null} width={640} label={`Preview of theme ${shown.theme} with ${nameOf('lockup', shown.lockup)}`} />
+        </div>
+        <figcaption className="dim">{previewing ? 'Preview here only · the stream keeps playing what it has' : 'Hover or pick below to preview here; nothing changes on the stream until Apply'}</figcaption>
+      </figure>
+      <div className="pp-bar" role="status" data-on={line ? '' : undefined}>
+        <Badge tone={line ? 'info' : 'neutral'}>{line ? 'Preview' : 'On the stream'}</Badge>
+        <span className="pp-bar-line">{line || 'Nothing waiting: picks show in the preview first.'}</span>
+        <PrimaryButton onClick={() => void doApply()} disabled={!line}>Apply{running ? ' to the stream' : ''}</PrimaryButton>
+        <PillButton onClick={cancel} disabled={!line}>Cancel</PillButton>
+      </div>
+
+      <Collapsible title="Theme" meta={nameOf('theme', shown.theme)} storageKey={`ozo.streams.picture.theme`}>
+        <div className="pp-grid pp-grid-wide">
+          {THEMES.map((t) => (
+            <Hover key={t.id} on={peek('theme', t.id)} off={unpeek}>
+              <ThumbCard thumb={<span className="pp-thumb"><OverlayCanvas theme={t.id} lockup={shown.lockup} width={192} label={`Theme ${t.id}`} /></span>}
+                title={`${t.id} · ${t.name}`} meta={t.note} selected={(draft.theme ?? s.theme) === t.id} badge={s.theme === t.id ? <Badge tone="live">on air</Badge> : undefined} onClick={() => pick('theme', t.id)} />
+            </Hover>
+          ))}
+        </div>
+      </Collapsible>
+      <Collapsible title="Lockup" meta={nameOf('lockup', shown.lockup)} storageKey={`ozo.streams.picture.lockup`}>
+        <div className="pp-grid pp-grid-wide">
+          {LOCKS.map((l) => (
+            <Hover key={l.id} on={peek('lockup', l.id)} off={unpeek}>
+              <ThumbCard thumb={<span className="pp-thumb"><OverlayCanvas theme={shown.theme} lockup={l.id} width={192} label={`Lockup ${l.id}`} /></span>}
+                title={l.id} meta={l.name} selected={(draft.lockup ?? s.lockup) === l.id} badge={s.lockup === l.id ? <Badge tone="live">on air</Badge> : undefined} onClick={() => pick('lockup', l.id)} />
+            </Hover>
+          ))}
+        </div>
+      </Collapsible>
+      <Collapsible title="Look" meta={nameOf('look', shown.look)} open={lookOpen} onOpenChange={setLookOpen}>
+        <div className="pp-look-tools">
+          <SearchField label="Find a look" placeholder={`Find a look (${looks.length - 1})`} value={q} onChange={setQ} />
+          <Hover on={peek('look', AUTO)} off={unpeek}><Chip label="Rotation" active={(draft.look ?? current.look) === AUTO} onClick={() => pick('look', AUTO)} /></Hover>
+        </div>
+        <div className="pp-grid">
+          {lookList.map((o) => (
+            <Hover key={o.value} on={peek('look', o.value)} off={unpeek}>
+              <ThumbCard thumb={<span className="pp-thumb">{thumbs ? <LookCanvas thumbs={thumbs} id={o.value} focus={hover.look === o.value} label={o.label} /> : null}</span>}
+                title={o.label} selected={(draft.look ?? current.look) === o.value} badge={current.look === o.value ? <Badge tone="live">on air</Badge> : undefined} onClick={() => pick('look', o.value)} />
+            </Hover>
+          ))}
+          {lookList.length === 0 && <p className="dim">No look matches “{q.trim()}”.</p>}
+        </div>
+      </Collapsible>
+      <div className="pp-row">
+        <Select label="Genre" layout="stack" value={draft.genre ?? current.genre} options={genres} onChange={(v) => pick('genre', v)} />
+      </div>
+      <fieldset className="pp-chips">
+        <legend>Mood</legend>
+        <ChipRow>
+          <Hover on={peek('mood', AUTO)} off={unpeek}><Chip label="Genre's own" active={(draft.mood ?? current.mood) === AUTO} onClick={() => pick('mood', AUTO)} /></Hover>
+          {moods.map((m) => <Hover key={m.id} on={peek('mood', m.id)} off={unpeek}><Chip label={m.name} active={(draft.mood ?? current.mood) === m.id} onClick={() => pick('mood', m.id)} /></Hover>)}
+        </ChipRow>
+        <p className="dim pp-desc">{hover.mood !== undefined && hoverLine ? hoverLine : (MOODS[draft.mood ?? current.mood]?.line ?? "Each genre's own mood.")}</p>
+      </fieldset>
+      <fieldset className="pp-chips">
+        <legend>folof</legend>
+        <ChipRow>
+          <Hover on={peek('folof', AUTO)} off={unpeek}><Chip label="Holo (no folof)" active={(draft.folof ?? current.folof) === AUTO} onClick={() => pick('folof', AUTO)} /></Hover>
+          {folofs.map((p) => <Hover key={p.id} on={peek('folof', p.id)} off={unpeek}><Chip label={p.name} active={(draft.folof ?? current.folof) === p.id} onClick={() => pick('folof', p.id)} /></Hover>)}
+        </ChipRow>
+        <p className="dim pp-desc">{hover.folof !== undefined && hoverLine ? hoverLine : (FOLOF_PRESETS.find((p) => p.id === (draft.folof ?? current.folof))?.line ?? 'Holo alone, no folof meld.')}</p>
+      </fieldset>
+      <p className="dim st-note">Picks are previewed here; Apply sends them to {id} ({running ? 'it changes at once' : 'used at the next start'}). Enter applies, Escape cancels.</p>
+    </div>
+  );
+}

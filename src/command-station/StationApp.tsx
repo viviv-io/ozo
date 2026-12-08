@@ -14,6 +14,8 @@ import { useInbox } from '../pages/command/inbox/ApproveInbox';
 import './station.css';
 
 const CommandRoot = lazy(() => import('../pages/command/Root'));
+// The pops (ozo's dock deck, every pop and the pops panel), on the Streams pages only: see StationPops.tsx.
+const StationPops = lazy(() => import('./StationPops'));
 const MOTES = createMoteEngine();
 
 /** The Command center's places, as tabs. The ones a build leaves out simply show the main view. */
@@ -93,6 +95,7 @@ export function StationApp() {
           <Suspense fallback={<p className="faint st-loading">Loading…</p>}><CommandRoot /></Suspense>
         </main>
       </div>
+      {sub.startsWith('/streams') && <Suspense fallback={null}><StationPops page={`/command${sub.split('?')[0]}`} /></Suspense>}
       <Runs />
       <StationSearch />
       <FindHost />

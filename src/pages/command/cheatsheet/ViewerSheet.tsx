@@ -2,7 +2,7 @@
 // picks each, the looks, the vibes and the commands, exactly as the on-stream card and the bot's chat replies say
 // them (modules/broadcast/chat/cheatsheet.ts); the three Twitch About panels ready to copy; buttons that show a list
 // on stream now; and what viewers asked for lately. Twitch can't autocomplete bot commands, so these stand in for it.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Badge, Collapsible, CopyButton, GlassCard, PillButton } from 'maia-ui';
 import { get, post, toast } from '../../../api';
 import type { Sheet } from '../../../../modules/broadcast/chat/cheatsheet';
@@ -10,23 +10,26 @@ import { StationGlyph } from '../../../../modules/ozo-fm/StationList';
 import { savedGlyphStyle } from '../../../../modules/ozo-fm/glyphs';
 import { STATIONS } from '../../../../modules/ozo-fm/stations';
 import './viewer-sheet.css';
+import { CockpitSection } from '../streams/Section';
 
 interface Data { sheet: Sheet; panels: { title: string; text: string }[]; replies: Record<'stations' | 'looks' | 'commands', string>; asks: { t: number; what: string; platform: string | null; done: boolean }[]; everyMin: number }
 const hm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const PLATFORM: Record<string, string> = { twitch: 'Twitch', youtube: 'YouTube', sim: 'test chat' };
 
-export default function ViewerSheet() {
+/** `section`: drawn as the Streams cockpit's folded Viewer commands section. */
+export default function ViewerSheet({ section = false }: { section?: boolean }) {
   const [d, setD] = useState<Data | null>(null);
   const load = useCallback(async () => { try { setD(await get<Data>('/api/broadcast/chat/cheatsheet')); } catch { /* the station is starting */ } }, []);
   useEffect(() => { void load(); const t = setInterval(() => void load(), 5000); return () => clearInterval(t); }, [load]);
   const show = (kind: 'stations' | 'looks' | 'commands') => void post('/api/broadcast/chat/show', { kind }).then(() => toast(`Showing ${kind === 'commands' ? 'the cheat sheet' : kind} on stream`)).catch((e) => toast((e as Error).message, 'error'));
-  if (!d) return <GlassCard variant="panel" className="vs-card"><h2>Viewer commands</h2><p className="dim">Loading…</p></GlassCard>;
+  if (!d) return <Shell section={section} meta="loading…">{!section && <h2>Viewer commands</h2>}<p className="dim">Loading…</p></Shell>;
   const style = savedGlyphStyle(), s = d.sheet;
+  const waiting = d.asks.filter((a) => !a.done).length;
   return (
-    <GlassCard variant="panel" className="vs-card">
+    <Shell section={section} meta={`${s.commands.length} commands · cheat sheet every ${d.everyMin} min${waiting ? ` · ${waiting} asked` : ''}`}>
       <div className="vs-head">
         <div>
-          <h2>Viewer commands</h2>
+          {!section && <h2>Viewer commands</h2>}
           <p className="dim">What viewers can type. The cheat sheet cycles in on stream every {d.everyMin} min and on !commands; !stations and !looks show their lists.</p>
         </div>
         <div className="vs-acts">
@@ -66,6 +69,13 @@ export default function ViewerSheet() {
         <p className="dim">The bot's chat replies (sent only with a linked Twitch account and "reply": true in station.json):</p>
         {(['stations', 'looks', 'commands'] as const).map((k) => <pre key={k}>{d.replies[k]}</pre>)}
       </Collapsible>
-    </GlassCard>
+    </Shell>
   );
+}
+
+/** The card, or (on the Streams cockpit) its folded section with the summary in the fold's line. */
+function Shell({ section, meta, children }: { section: boolean; meta: string; children: ReactNode }) {
+  return section
+    ? <CockpitSection id="viewer-commands" title="Viewer commands" meta={meta}><div className="vs-card ck-bare">{children}</div></CockpitSection>
+    : <GlassCard variant="panel" className="vs-card">{children}</GlassCard>;
 }

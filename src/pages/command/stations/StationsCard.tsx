@@ -3,20 +3,24 @@
 // the stream's autopilot at once (modules/broadcast/autopilot.ts), which moves to a neighbouring station every few
 // sections. Picking a station is a touch: you steer again. Built from ozo fm's own station list and glyphs and
 // maia-ui's StationGrid and StationTile.
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
-import { GlassCard, StationGrid, StationTile, Stepper, Toggle } from 'maia-ui';
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { Collapsible, GlassCard, StationGrid, StationTile, Toggle } from 'maia-ui';
 import { post, toast } from '../../../api';
 import type { AutopilotSettings, Steering, Tuned } from '../../../../modules/broadcast/autopilot';
 import { StationGlyph, useClock } from '../../../../modules/ozo-fm/StationList';
 import { savedGlyphStyle, stationGlyph } from '../../../../modules/ozo-fm/glyphs';
 import { STATIONS, type StationDef } from '../../../../modules/ozo-fm/stations';
-import { autoLine, OWN_MIX, tileView } from './model';
+import { autoLine, movesLine, OWN_MIX, readMoves, tileView } from './model';
+import { StationMoves } from './StationMoves';
 import './stations.css';
+import { CockpitSection } from '../streams/Section';
+import { stationsSummary } from '../streams/cockpit';
 
 interface View { settings: AutopilotSettings; steering: Steering; tuned: Tuned | null; now: number }
 const hm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-export default function StationsCard({ onAir }: { onAir: boolean }) {
+/** `section`: drawn as the Streams cockpit's folded Stations section (its summary in the fold's line). */
+export default function StationsCard({ onAir, section = false }: { onAir: boolean; section?: boolean }) {
   const [v, setV] = useState<View | null>(null);
   const now = useClock();
   const style = savedGlyphStyle();
@@ -27,18 +31,21 @@ export default function StationsCard({ onAir }: { onAir: boolean }) {
   const auto = v?.steering.who === 'autopilot';
   const setAuto = (on: boolean) => void (on ? send('/api/broadcast/autopilot/engage', {}) : send('/api/broadcast/autopilot/touch', { from: 'auto blend off' }));
   const tuned = v?.tuned?.id ?? null;
+  const tunedTitle = tuned ? STATIONS.find((s) => s.id === tuned)?.title ?? tuned : null;
   return (
-    <GlassCard variant="panel" className="sg-card">
+    <Shell section={section} meta={stationsSummary(STATIONS.length, tunedTitle, Boolean(auto))}>
       <div className="sg-head">
         <div>
-          <h2>ozo fm stations</h2>
+          {!section && <h2>ozo fm stations</h2>}
           <p className="dim">Tune in and the stream plays that station, crossfading on a bar line. {tuned ? <>On the stream now: <b>{STATIONS.find((s) => s.id === tuned)?.title ?? tuned}</b>{v?.tuned?.by === 'autopilot' ? ' (Auto blend picked it)' : ''}.</> : <>On the stream now: its own mix.</>}</p>
         </div>
         <div className="sg-auto">
           <Toggle label="Auto blend" description={v ? autoLine({ auto, on: v.settings.on, tuned, everyStops: v.settings.everyStops, takesOverAt: v.steering.takesOverAt, at: hm }) : 'Loading…'} checked={auto} onChange={setAuto} />
-          <Stepper label="Move every" unit="sections" value={v?.settings.everyStops ?? 3} min={1} max={12} onChange={(everyStops) => void send('/api/broadcast/autopilot', { everyStops })} disabled={!v} />
         </div>
       </div>
+      {v && <Collapsible title="Auto blend moves" meta={movesLine(readMoves(v.settings), STATIONS.filter((s) => s.kind === 'synced').length)} storageKey="ozo.streams.cockpit.moves" defaultOpen={section}>
+        <StationMoves settings={v.settings} onView={(x) => { if (x && typeof x === 'object' && 'settings' in x) setV(x as View); }} />
+      </Collapsible>}
       <StationGrid label="ozo fm stations">
         {STATIONS.map((s, i) => {
           const t = tileView(s, now, tuned, onAir), tones = stationGlyph(s.id, style, i);
@@ -51,6 +58,13 @@ export default function StationsCard({ onAir }: { onAir: boolean }) {
           );
         })}
       </StationGrid>
-    </GlassCard>
+    </Shell>
   );
+}
+
+/** The card, or (on the Streams cockpit) its folded section with the summary in the fold's line. */
+function Shell({ section, meta, children }: { section: boolean; meta: string; children: ReactNode }) {
+  return section
+    ? <CockpitSection id="stations" title="Stations" meta={meta}><div className="sg-card ck-bare">{children}</div></CockpitSection>
+    : <GlassCard variant="panel" className="sg-card">{children}</GlassCard>;
 }

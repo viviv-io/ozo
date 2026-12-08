@@ -27,11 +27,7 @@ import { lopol } from '../../modules/lopol/store';
 import '../../modules/hud/hud.css';
 import '../../modules/cheatsheets/cheatsheets.css';
 
-// The pops with their own DockWindow, listed in the pops panel beside the registry's (7 Dec 2026: their rail chips moved
-// into the panel, each with a glyph and its key).
-pops.listing({ id: CAPTURE_DOCK_ID, title: 'Capture', line: "The look-back buffer: its waveform, meter and Capture button", glyph: 'capture', command: 'capture.dock', keywords: ['record', 'look-back', 'buffer'] });
-pops.listing({ id: PUNUP_ID, title: 'punup', line: 'Hold a pad to punch an effect into whatever is playing', glyph: 'punup', command: 'mess.toggle', keywords: ['mess', 'stutter', 'punch-in', 'nobon'] });
-pops.listing({ id: LOPOL_DOCK_ID, title: 'lopol', line: 'The loop station: 4 to 8 loop tracks as rings', glyph: 'loop', command: 'lopol.dock', keywords: ['loop', 'looper', 'station'] });
+import './popListings';
 
 const machine = __OZO_DEV__ ? () => get<Machine>('/api/hud/machine').catch(() => null) : undefined;
 
