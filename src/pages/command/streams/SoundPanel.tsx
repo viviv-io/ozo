@@ -4,13 +4,18 @@
 // ChannelStrip per synth engine (ENGINES in modules/broadcast/sound.ts), a fader 0..2 with unity marked, its meter when
 // the server reports levels; vovov's amount and style; "Sounds good", which keeps this mix with what was playing, and
 // the liked mixes. Everything applies live through useStreamSound (a partial POST the server merges).
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 import { Badge, ChannelStrip, Checkbox, Collapsible, ConfirmDialog, PillButton, PrimaryButton, Select, Slider, StarIcon, TextField, Toggle, type Option } from 'maia-ui';
-import { AUTO_MOVES, ENGINES, GENERATE_PARTS, MIX_LAYERS, type MixLayer, type SoundLike, type StreamSound } from '../../../../modules/broadcast/sound';
+import { AUTO_MOVES, ENGINES, GENERATE_PARTS, MIX_LAYERS, type EngineId, type MixLayer, type SoundLike, type StreamSound } from '../../../../modules/broadcast/sound';
 import { STYLES } from '../../../../modules/vox/data.gen';
 import { useReducedMotion } from 'maia-ui';
 import type { LeadOption, Meters, SoundPatch } from './useSound';
-import { engineStyle, LAYER_ENGINE } from './engineColor';
+import { engineColor, engineStyle, LAYER_ENGINE } from './engineColor';
+import { EqThumb } from './EqThumb';
+import { EMPTY_STATE, type BelebState } from '../../../../modules/eq/design';
+
+const EqEditor = lazy(() => import('./EqEditor'));
+const FLAT: BelebState = { ...EMPTY_STATE, bands: [] };
 
 type Change = (p: SoundPatch) => void;
 const LAYER_INFO: Record<MixLayer, { name: string; line: string }> = {
@@ -71,6 +76,8 @@ const STYLE_OPTS: Option<string>[] = [{ value: AUTO, label: "Auto (the genre's)"
 /** Every synth engine as a strip, vovov's extras, and the "Sounds good" header. */
 export function MixerPanel({ s, change, meters, connected, onLike }: { s: StreamSound; change: Change; meters: Meters | null; connected: boolean | null; onLike: ReactLike }) {
   const still = useReducedMotion();
+  const [eqOf, setEqOf] = useState<EngineId | null>(null);
+  const eqEngine = ENGINES.find((e) => e.id === eqOf) ?? null;
   return (
     <div className="ck-mixer-wrap">
       <div className="ck-mixer-head">
@@ -81,16 +88,38 @@ export function MixerPanel({ s, change, meters, connected, onLike }: { s: Stream
       <div className="ck-mixer" data-meters={meters ? 'on' : 'off'} role="group" aria-label="Engines on the stream">
         {ENGINES.map((e) => {
           const x = s.engines[e.id];
+          const eq = s.eq.strips[e.id];
           return (
             <div key={e.id} className="ck-strip" data-off={x.on ? undefined : ''} data-engine={e.id} style={engineStyle(e.id)} title={e.what}>
               <ChannelStrip name={e.name} level={meters?.[e.id] ?? null} still={still}
                 fader={{ value: x.level, min: 0, max: 2, step: 0.01, defaultValue: 1, display: x.on ? times(x.level) : 'off', onChange: (level) => change({ engines: { [e.id]: { level } } }) }}
-                mute={{ on: !x.on, onChange: (m) => change({ engines: { [e.id]: { on: !m } } }) }} />
+                mute={{ on: !x.on, onChange: (m) => change({ engines: { [e.id]: { on: !m } } }) }}
+                inserts={
+                  <PillButton size="sm" pressed={eqOf === e.id} className="ck-eq-btn" aria-label={`${eqOf === e.id ? 'Close' : 'Open'} ${e.name}'s EQ`}
+                    title={eq?.bands.length ? `${e.name}'s EQ: ${eq.bands.length} band${eq.bands.length === 1 ? '' : 's'}` : `Add an EQ to ${e.name}`} onClick={() => setEqOf(eqOf === e.id ? null : e.id)}>
+                    {eq?.bands.length ? <EqThumb state={eq} color={engineColor(e.id)} w={48} h={14} /> : 'EQ'}
+                  </PillButton>
+                } />
               <span className="ck-strip-what">{e.what}</span>
             </div>
           );
         })}
       </div>
+      {eqEngine ? (
+        <div className="ck-eq-drawer" data-engine={eqEngine.id} style={engineStyle(eqEngine.id)} role="region" aria-label={`${eqEngine.name}'s EQ`}>
+          <div className="ck-eq-drawer-head">
+            <span className="ck-eq-drawer-name">{eqEngine.name} EQ</span>
+            <span className="dim">{eqEngine.what}</span>
+            <span className="ck-grow" />
+            {s.eq.strips[eqEngine.id] ? <PillButton size="sm" onClick={() => change({ eq: { strips: { [eqEngine.id]: null } } })}>Remove EQ</PillButton> : null}
+            <PillButton size="sm" onClick={() => setEqOf(null)}>Close</PillButton>
+          </div>
+          <Suspense fallback={<p className="dim">Loading beleb…</p>}>
+            <EqEditor title={`${eqEngine.name} EQ`} state={s.eq.strips[eqEngine.id] ?? FLAT} color={engineColor(eqEngine.id)} height={220}
+              onChange={(st) => change({ eq: { strips: { [eqEngine.id]: st } } })} />
+          </Suspense>
+        </div>
+      ) : null}
       <fieldset className="ck-vovov" data-engine="vovov" style={engineStyle('vovov')}>
         <legend>vovov <span className="dim">vocals</span></legend>
         <Slider label="Amount" value={s.vovov.amount} min={0} max={1} step={0.05} defaultValue={0.5} effects={false}
@@ -138,7 +167,7 @@ export function SoundsGood({ onLike, compact = false }: { onLike: ReactLike; com
     <div className={`ck-like${compact ? ' compact' : ''}`}>
       <form className="ck-like-row" onSubmit={(e) => { e.preventDefault(); void go(); }}>
         <PrimaryButton type="submit" disabled={busy} className="ck-like-btn"><StarIcon size={14} /> Sounds good</PrimaryButton>
-        <TextField label="Note (optional)" value={note} onChange={setNote} placeholder="warm, the bass sits right" />
+        {compact ? null : <TextField label="Note (optional)" value={note} onChange={setNote} placeholder="warm, the bass sits right" />}
       </form>
       {said && <p className={said.ok ? 'ck-like-said' : 'ck-offline'} role="status">{said.text}</p>}
     </div>

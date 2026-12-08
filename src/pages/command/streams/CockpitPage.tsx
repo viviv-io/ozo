@@ -14,8 +14,9 @@ import { StreamHealth } from './Streams';
 import { stateTone, type Streams as Data } from './model';
 import { useSoundLikes, useStreamSound } from './useSound';
 import './streams.css';
+import { StreamsLoupe } from './loupe/StreamsLoupe';
 
-const ONLY = ['stream', 'sound', 'mixer', 'automation', 'murum', 'genre-blend'] as const;
+const ONLY = ['stream', 'sound', 'mixer', 'eq', 'automation', 'murum', 'genre-blend'] as const;
 const BADGE: Record<string, 'live' | 'ours' | 'warn' | 'error' | 'neutral'> = { live: 'live', ok: 'ours', warn: 'warn', error: 'error', neutral: 'neutral' };
 
 export default function CockpitPage() {
@@ -29,7 +30,8 @@ export default function CockpitPage() {
   return (
     <Page wide title="Stream cockpit" line={d ? `${rows.length} running` : 'Loading…'}
       actions={<PillButton onClick={() => { try { window.close(); } catch { /* a tab, not a window */ } }}>Close</PillButton>}>
-      {/* Streams loupe: mount <StreamsLoupe /> from './loupe/StreamsLoupe' here too (no props); it jumps to cockpit-<name>. */}
+      {/* The Streams loupe (⌘K on this page): it jumps to the sections by their ids, cockpit-<name> (cockpit.ts). */}
+      <StreamsLoupe />
       <CockpitNav only={ONLY} actions={<SoundsGood onLike={likes.like} compact />} />
       <CockpitSection id="stream" title="Stream" meta={rows.length ? rows.map((r) => `${r.spec.id} ${r.status!.mode === 'live' ? 'LIVE' : 'test'}`).join(' · ') : 'nothing running'} defaultOpen>
         <div className="ck-mini-grid">

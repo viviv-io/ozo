@@ -42,13 +42,20 @@ export interface BelebEditorProps {
   compare?: { label: string; analyser: AnalyserNode } | null;
   /** Heading shown above the graph. */
   title?: string;
+  /** Edits an EQ that plays somewhere else (the stream; node from createStateNode): no analyser, no bypass, and no
+   *  page keys (the page around it owns its keys). */
+  remote?: boolean;
+  /** The total curve's colour (the stream cockpit: the engine's colour). */
+  color?: string;
+  /** The graph's height in px (360). */
+  height?: number;
 }
 
 /** The full editor for one beleb instance. */
-export function BelebEditor({ node, sampleRate, compare, title = 'beleb' }: BelebEditorProps) {
+export function BelebEditor({ node, sampleRate, compare, title = 'beleb', remote = false, color, height = 360 }: BelebEditorProps) {
   const [state, setStateRaw] = useState<BelebState>(() => node.save());
   const [sel, setSel] = useState<number | null>(state.bands[0]?.id ?? null);
-  const [analyser, setAnalyser] = useState<Analyser>('both');
+  const [analyser, setAnalyser] = useState<Analyser>(remote ? 'off' : 'both');
   const [bypass, setBypass] = useState(node.bypassed);
   const { state: comfort } = useComfort();
   const perf = comfort.performance;
@@ -173,11 +180,12 @@ export function BelebEditor({ node, sampleRate, compare, title = 'beleb' }: Bele
   const graphCurves: GraphCurve[] = [
     ...state.bands.filter((b) => b.on).map((b) => ({ db: curves.get(b.id)!, color: colour(b.id), dim: b.id !== sel })),
     // With dynamic bands the live total is drawn from live(); the static one stays as a faint guide.
-    { db: staticTotal, main: !hasDyn, dim: hasDyn },
+    { db: staticTotal, main: !hasDyn, dim: hasDyn, color },
   ];
 
   // Page keys (not while typing in a field; the graph handles its own keys when focused).
   useEffect(() => {
+    if (remote) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.closest('input, textarea, select, [contenteditable="true"]') || t.classList.contains('response-graph-canvas'))) {
@@ -214,14 +222,14 @@ export function BelebEditor({ node, sampleRate, compare, title = 'beleb' }: Bele
             <Select label="Preset" value="" options={[{ value: '', label: 'Presets…' }, ...PRESETS.map((p) => ({ value: p.id, label: p.name }))]}
               onChange={(id) => { const p = PRESETS.find((x) => x.id === id); if (p) loadState(structuredClone(p.state)); }} />
             <Segmented label="Phase" value={state.mode} options={MODES.map((x) => ({ value: x, label: MODE_LABELS[x] }))} onChange={setMode} />
-            <Segmented label="Analyser" value={analyser} options={ANALYSER_OPTIONS} onChange={setAnalyser} />
-            <PillButton pressed={bypass} onClick={toggleBypass} title="Compare with the untouched sound (B)">{bypass ? 'Bypassed' : 'Bypass'}</PillButton>
+            {remote ? null : <Segmented label="Analyser" value={analyser} options={ANALYSER_OPTIONS} onChange={setAnalyser} />}
+            {remote ? null : <PillButton pressed={bypass} onClick={toggleBypass} title="Compare with the untouched sound (B)">{bypass ? 'Bypassed' : 'Bypass'}</PillButton>}
             <PerformanceToggle />
           </div>
         </div>
         <ResponseGraph
-          label={`${title} response`} freqs={FREQS} height={360} range={RANGE} selected={sel} performance={perf}
-          fps={analyser === 'off' && !hasDyn ? 0 : 30}
+          label={`${title} response`} freqs={FREQS} height={height} range={RANGE} selected={sel} performance={perf}
+          fps={remote || (analyser === 'off' && !hasDyn) ? 0 : 30}
           nodes={state.bands.map((b) => ({
             id: b.id, freq: b.freq, gain: hasGain(b.type) ? b.gain : 0, q: hasQ(b.type) ? b.q : undefined, tag: String(state.bands.indexOf(b) + 1),
             label: `Band ${state.bands.indexOf(b) + 1}, ${BAND_LABELS[b.type]}`, color: colour(b.id), off: !b.on, fixedGain: !hasGain(b.type),
@@ -263,7 +271,7 @@ export function BelebEditor({ node, sampleRate, compare, title = 'beleb' }: Bele
           <Param label="Output" min={LIMITS.outDb[0]} max={LIMITS.outDb[1]} step={0.1} value={state.outDb} defaultValue={0} format={formatDb} onChange={setOut} />
           <PillButton onClick={() => step(undo, redo)} disabled={!undo.current.length}>Undo</PillButton>{' '}
           <PillButton onClick={() => step(redo, undo)} disabled={!redo.current.length}>Redo</PillButton>
-          <Shortcuts />
+          {remote ? null : <Shortcuts />}
         </GlassCard>
       </div>
     </div>

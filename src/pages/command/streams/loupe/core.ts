@@ -101,6 +101,9 @@ export interface Sources {
 export const PANELS: readonly Named[] = [
   { id: 'stream', name: 'Stream', note: 'The stream cards: picture, health, log' },
   { id: 'sound', name: 'Sound', note: 'Layers, lead, Generate parts' },
+  { id: 'mixer', name: 'Mixer', note: 'A strip per engine, Sounds good, liked mixes' },
+  { id: 'eq', name: 'EQ', note: "beleb on the stream's master and each engine" },
+  { id: 'automation', name: 'Automation', note: 'Risers, pumps, throws, rides' },
   { id: 'murum', name: 'Murum', note: 'The nature bed under the music' },
   { id: 'pops', name: 'Pops', note: 'Floating tools' },
   { id: 'autopilot', name: 'Autopilot', note: 'What plays when nobody touches it' },

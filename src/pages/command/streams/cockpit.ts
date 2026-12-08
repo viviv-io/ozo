@@ -12,6 +12,7 @@ export const SECTIONS = [
   { id: 'genre-blend', label: 'Genre blend' },
   { id: 'sound', label: 'Sound' },
   { id: 'mixer', label: 'Mixer' },
+  { id: 'eq', label: 'EQ' },
   { id: 'automation', label: 'Automation' },
   { id: 'murum', label: 'Murum' },
   { id: 'stations', label: 'Stations' },

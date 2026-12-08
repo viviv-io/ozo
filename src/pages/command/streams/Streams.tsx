@@ -29,6 +29,7 @@ import { audioShare, capInfo, DESTS, destInfo, fmtUptime, ingestUrlProblem, keyc
 import './streams.css';
 import StationsCard from '../stations/StationsCard';
 import ViewerSheet from '../cheatsheet/ViewerSheet';
+import { StreamsLoupe } from './loupe/StreamsLoupe';
 
 const AUTO = '';
 const THEME_OPTS: Option<string>[] = THEMES.map((t) => ({ value: t.id, label: `${t.id} · ${t.name}` }));
@@ -55,8 +56,8 @@ export default function Streams() {
   return (
     <Page wide title="Streams" line={d ? `${d.rows.length} stream${d.rows.length === 1 ? '' : 's'} · ${running} running${d.gpu !== null ? ` · GPU ${d.gpu}% (whole Mac)` : ''} · build ${d.build || '—'}${d.dirty ? ` + ${d.dirty} uncommitted` : ''}` : 'Loading…'}
       actions={<><PopOutButton /><PillButton onClick={() => { location.hash = '#/command/broadcast'; }}>Broadcast</PillButton></>}>
-      {/* Streams loupe (⌘K inside the Streams page), built by another agent: mount <StreamsLoupe /> from
-          './loupe/StreamsLoupe' here (no props). It jumps to the sections by their ids, cockpit-<name> (cockpit.ts). */}
+      {/* The Streams loupe (⌘K on this page): it jumps to the sections by their ids, cockpit-<name> (cockpit.ts). */}
+      <StreamsLoupe />
       <CockpitNav />
       {d && !d.manager && <GlassCard variant="panel" className="st-banner"><p>The stream manager isn't running. It holds the browsers and encoders, so streams keep going when the dev server restarts.</p><PrimaryButton onClick={() => void act('/api/streams/manager')}>Start the manager</PrimaryButton></GlassCard>}
       {d?.ready && <GlassCard variant="panel" className="st-banner"><p>{d.ready}</p></GlassCard>}

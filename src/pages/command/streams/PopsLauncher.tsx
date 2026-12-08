@@ -7,6 +7,7 @@ import { Glyph } from '../../../ui/glyphs';
 import { ozoDock } from '../../../../modules/dock/ozo';
 import { pops } from '../../../../modules/pops/registry';
 import { popsPanel } from '../../../../modules/pops/PopsPanel';
+import { jumpToSection } from './Section';
 
 /** The stream's pops, in this order: punup (the mess tool), Capture, the folof look, the analog filter, kekek, lopol, the radio. */
 export const STREAM_POPS = ['mess', 'capture', 'folof', 'fx-analogfilter', 'kekek', 'lopol', 'radio'] as const;
@@ -29,6 +30,9 @@ export function PopsLauncher() {
         </div>
       )}
       <div className="ck-pops-row">
+        {/* beleb, the dynamic EQ, isn't a pop (it has no pop registration): on the stream it lives in the EQ section and on
+            each mixer strip, so this opens that. */}
+        <PillButton size="sm" onClick={() => jumpToSection('eq')} title="beleb, the dynamic EQ: the stream's master and each engine's strip"><Glyph name="mixer" size={12} /> beleb EQ</PillButton>
         <PillButton size="sm" onClick={() => popsPanel().toggle()}>All pops…</PillButton>
         <PillButton size="sm" onClick={() => deck.toggleAll()} title="Hide or show every pop (H)">Hide or show all</PillButton>
       </div>
