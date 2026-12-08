@@ -88,14 +88,14 @@ export function deployItems(st: Status): Item[] {
 
 export type Overview = Awaited<ReturnType<typeof station.overview>>;
 /** Station: Prepare when main moved or nothing is prepared; Switch when the station does not run the checkout yet. */
-export function stationItems(o: Overview | null): Item[] {
+export function stationItems(o: Overview | null, mainHash: string | null = null): Item[] {
   if (!o || o.data !== 'live' || !o.status || !o.view) return [];
   const s = o.status, w = o.view, busy = o.job != null && o.job.endedAt == null;
-  const hash = s.targetMain || s.targetHash || null;
+  const hash = s.targetMain || mainHash || s.targetHash || null;
   const items: Item[] = [];
   const base = { hash, at: null as string | null };
   const blocked = busy ? `${o.job!.action} is running (${o.job!.step || 'working'})` : undefined;
-  if (!w.prepared || !w.upToDate) items.push({ ...base, id: `station-prepare-${hash}`, kind: 'station', title: 'Prepare the Nova station source', detail: `${s.targetDir} to main ${hash ?? '?'}. Nothing restarts; the stream keeps going.`, ...(blocked ? { blocked } : {}), action: { type: 'station', op: 'prepare', live: w.live } });
+  if (!w.prepared || !w.upToDate) items.push({ ...base, id: `station-prepare-${hash}`, kind: 'station', title: 'Prepare the Nova station source', detail: `${s.targetDir} to main ${hash ?? 'as it is on GitHub'}. Nothing restarts; the stream keeps going.`, ...(blocked ? { blocked } : {}), action: { type: 'station', op: 'prepare', live: w.live } });
   if (!w.onTarget) items.push({ ...base, id: `station-switch-${hash}`, kind: 'station', title: 'Switch the Nova station to the new source', detail: `Station goes off air for about 1 to 2 minutes. ${w.prepared ? `Prepared at ${s.targetHash}.` : 'Prepares first (a few minutes, stream keeps going).'}${w.live.length ? ` Stops the live stream (${w.live.join(', ')}).` : ''}`, ...(blocked ? { blocked } : {}), action: { type: 'station', op: 'switch', live: w.live, from: `${s.runningDir} ${s.runningHash}`, to: `${s.targetDir} ${w.prepared ? s.targetHash : 'main, once prepared'}` } });
   return items;
 }
@@ -179,7 +179,7 @@ export async function inbox(d: Deps = {}): Promise<{ count: number; items: Item[
   const items: Item[] = deployItems(readStatus(d.dir ?? deploysDir()));
   let stationNote: string | null = null;
   const so = await Promise.race([(d.station ?? (() => station.overview()))().catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 6000))]);
-  if (so === null) stationNote = 'The station Mac did not answer in time.'; else items.push(...stationItems(so));
+  if (so === null) stationNote = 'The station Mac did not answer in time.'; else items.push(...stationItems(so, (await sh(['git', 'rev-parse', '--short=9', 'origin/main'], PR_REPOS['viviv-io/ozo'])).out.match(/^[0-9a-f]{7,40}$/)?.[0] ?? null));
   items.push(...(await askItems(readRecords(d.file ?? inboxFile()), (a) => prInfo(a, d.run))));
   return { count: items.filter((i) => !i.blocked).length, items, stationNote };
 }
