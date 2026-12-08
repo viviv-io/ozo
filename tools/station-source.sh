@@ -122,7 +122,7 @@ restart() {
 
 case $1 in
   status) status ${2:-~/ozo} ;;
-  prepare) prepare $2 $3 ;;
+  prepare) prepare $2 $3 $4 ;;
   switch) switch $2 $3 ;;
   back) back ;;
   restart) restart ;;

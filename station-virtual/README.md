@@ -88,9 +88,33 @@ it back as a test.
 - `ozo.ts` is ozo's adapter: the broadcast page, the ffmpeg encode with platform caps, Keychain keys, the picture floor
   and the stream list file.
 
-**Tailnet:** off by default. `"streams": { "tailnet": true }` in `~/.config/ozo/station.json` lets the routes answer on
-this Mac's tailnet name or address as well. The page shows the link, read from `tailscale status --json` when asked;
-it is never written down.
+**Tailnet:** off by default. `"streams": { "tailnet": true }` in `~/.config/ozo/station.json` lets the Streams page
+and its cards (tune in, auto blend, the autopilot, the genre blend, viewer commands, looks) answer the owner's own
+devices: a request through `tailscale serve` to this Mac's own tailnet name, from the Tailscale login this Mac is signed
+in as (`modules/streams/access.ts` `refuse`). Any other login, a shared or tagged device, or another host is refused.
+A write from a device also needs a page on this Mac's own name and the `X-Starfield-Confirm` header. Go live stays this
+Mac only, and the rest of Broadcast (keys, chat) stays loopback. The page shows the link, read from
+`tailscale status --json` when asked; it is never written down.
+
+**Stream from** (dev server only): with `~/.config/ozo/stream-stations.json` the Streams page drives one of several
+station Macs, picked with its Stream from switch (kept in `~/.config/ozo/stream-from.json`; the list's `default`
+otherwise). A station on another Mac (`"ssh"`) is reached through one ssh tunnel this server keeps (its `"tunnel"`
+ports, loopback on both ends); one on this Mac by its own ports. One machine is live per stream key: Go live refuses
+while another station has a stream live (or can't be checked), and switching away from a live station stops its
+streams first, behind a confirm that says so. Without the file nothing changes.
+
+```json
+{ "default": "home",
+  "stations": [
+    { "id": "home",  "name": "Home",  "ssh": "<ssh host>", "server": 47137, "manager": 5849, "tunnel": { "server": 47169, "manager": 5869 } },
+    { "id": "spare", "name": "Spare", "server": 47157, "manager": 5859 } ] }
+```
+
+**A second station beside a dev server:** install the standby login item with its own ports and stream list, from a
+checkout of its own (`tools/station-source.sh prepare <dir> <origin>` links its packages inside that folder, so this
+Mac's other checkouts keep theirs):
+`OZO_PORT=47157 OZO_STREAMS_PORT=5859 OZO_VIRTUAL_CONFIG=~/.config/ozo/virtual-station.json OZO_PROJECT=<music project> tools/station-standby.sh install`.
+Its stream list file holds `"ozo": "http://127.0.0.1:47157"` so its pages come from its own server.
 
 **Load:** each stream is a full browser plus an encoder (about 45% of a core, about 0.9 GB, and GPU share). Keep test
 runs short and few on a busy Mac.
