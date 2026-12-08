@@ -168,7 +168,8 @@ async function route(c: Ctx): Promise<Response> {
   if (c.p === '/api/brand') return json(BRAND);
   if (c.p === '/api/plugin') return json({ name: plugin.name ?? null, links: links(), batch: Boolean(plugin.batch) && allows('paid') && NET, fileIndex: fileIndex.available() });
   if (c.p === '/api/mode') return json({ mode: MODE, ceiling: CEILING, net: NET, ai: AI, features: features.map((f) => ({ ...f, in: !leftOut().includes(f) })), leftOut: leftOut() });
-  if (!SANDBOX && c.p !== '/api/settings' && !c.p.startsWith('/api/livelink')) return fail('no project yet: open Setup', 409);
+  // Ozomatic Unsplash search is a local visual tool: it does not need the music project plugin.
+  if (!SANDBOX && c.p !== '/api/settings' && !c.p.startsWith('/api/livelink') && !c.p.startsWith('/api/ozomatic')) return fail('no project yet: open Setup', 409);
   if (c.p === '/api/overview') return json(overview());
   for (const r of MODULES) { const res = await r(c); if (res) return res; }
   return fail('no such endpoint', 404);
