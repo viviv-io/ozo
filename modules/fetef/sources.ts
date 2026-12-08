@@ -10,6 +10,7 @@ import { shortcuts } from '../shortcuts';
 import { INSTRUMENTS } from '../instruments/registry';
 import { CAPTURE_SOURCES, ROUTE_TOOL } from '../capture/sources';
 import { PAGE_SHEETS } from '../cheatsheets/pages';
+import { popIconForCommand } from '../pops/icons';
 import { clean, macroEntry, type Entry, type Macro } from './core';
 
 /** Command center places (sub-pages); the dev build has them, other builds skip what they lack. */
@@ -31,7 +32,8 @@ export function localEntries(macros: readonly Macro[], serverCommands: readonly 
   if (__OZO_DEV__) for (const [route, title, sub] of PLACES) out.push({ id: `page:${route}`, kind: 'page', title, sub, area: 'Command center', route, words: 'command center' });
   for (const c of shortcuts.list((c) => !!c.run && !c.external && c.id !== 'fetef.open')) {
     const keys = shortcuts.keysOf(c.id);
-    out.push({ id: `command:${c.id}`, kind: 'command', title: c.label, sub: c.description, area: c.group ?? 'Command', words: (c.keywords ?? []).join(' '), ...(keys[0] ? { chord: keys[0] } : {}) });
+    const glyph = popIconForCommand(c.id); // "Open the … pop": the pop's own icon (or its generated one)
+    out.push({ id: `command:${c.id}`, kind: 'command', title: c.label, sub: c.description, area: c.group ?? 'Command', words: (c.keywords ?? []).join(' '), ...(keys[0] ? { chord: keys[0] } : {}), ...(glyph ? { glyph } : {}) });
   }
   for (const c of getPageCommands()) if (c.area !== 'Go to') out.push({ id: `command:page.${c.id}`, kind: 'command', title: c.title, sub: c.subtitle, area: c.area, words: (c.keywords ?? []).join(' ') });
   for (const c of serverCommands) out.push({ id: `command:server.${c.id}`, kind: 'command', title: c.title, sub: c.subtitle, area: c.area, words: (c.keywords ?? []).join(' '), facts: c.runsOn ? [['Runs on', c.runsOn]] : undefined });

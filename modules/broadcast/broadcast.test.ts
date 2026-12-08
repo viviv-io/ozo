@@ -433,3 +433,11 @@ test('the single station sends YouTube to the rtmps ingest through the relay, an
   expect(readFileSync(join(dir, 'events.jsonl'), 'utf8')).not.toContain(KEY);
   st2.stop('test over');
 });
+
+import { mergeLayout as mergeLayoutDev, OVERLAY_DEFAULTS as OVERLAY_DEFAULTS_DEV } from './layout';
+test('the in active development watermark: on by default, kept for old saved layouts, switchable', () => {
+  expect(OVERLAY_DEFAULTS_DEV.devMark.on).toBe(true);
+  const old = structuredClone(OVERLAY_DEFAULTS_DEV) as Partial<typeof OVERLAY_DEFAULTS_DEV>; delete old.devMark;
+  expect(mergeLayoutDev(old as typeof OVERLAY_DEFAULTS_DEV, {}).devMark.on).toBe(true);
+  expect(mergeLayoutDev(OVERLAY_DEFAULTS_DEV, { devMark: { on: false } }).devMark.on).toBe(false);
+});
