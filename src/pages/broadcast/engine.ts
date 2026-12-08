@@ -274,7 +274,6 @@ export class BroadcastEngine {
       return `folof ${preset}: ${this.folof.preset === preset ? 'showing' : 'melding'}`;
     }
     this.folof?.dispose(); this.folof = null;
-    this.murum?.dispose(); this.murum = null;
     try {
       const n = new m.StationFolof({ preset, control, drift: drift ?? null }, this.analyser, { w: W, h: H });
       // the log gets the command word only, never the rest of a line
