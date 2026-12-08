@@ -13,7 +13,7 @@ const WORD: Record<string, string> = {
   'garage-nights': 'garage', 'deep-and-dubby': 'dub', 'warp-field': 'glitch', 'hyper-bloom': 'bloom', 'amen-rinse': 'dnb',
   'footwork-circle': 'footwork', 'slow-tide': 'ambient', 'dust-and-tape': 'lofi', 'sunday-house': 'house', 'night-shift': 'techno',
   'broken-glass': 'breaks', 'pixel-pop': 'chiptune', 'low-pressure': 'dubstep', 'neon-dusk': 'synthwave',
-  'pulse-pit': 'metal',
+  'pulse-pit': 'metal', 'retro-swing': 'swing',
 };
 /** The commands viewers see first (the rest are in the full list). */
 const FIRST = ['station', 'stations', 'look', 'looks', 'vibe', 'genre', 'vote', 'commands'];

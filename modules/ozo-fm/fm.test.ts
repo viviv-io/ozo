@@ -305,8 +305,8 @@ describe('ozo fm is not harsh with breaks on', () => {
 });
 
 describe('playlists', () => {
-  it('ships the fifteen station playlists, all valid v1, every stop placeable', () => {
-    expect(SHIPPED_PLAYLISTS.map((p) => p.id)).toEqual(['garage-nights', 'deep-and-dubby', 'hyper-bloom', 'warp-field', 'amen-rinse', 'footwork-circle', 'slow-tide', 'dust-and-tape', 'sunday-house', 'night-shift', 'broken-glass', 'pixel-pop', 'low-pressure', 'neon-dusk', 'pulse-pit']);
+  it('ships the sixteen station playlists, all valid v1, every stop placeable', () => {
+    expect(SHIPPED_PLAYLISTS.map((p) => p.id)).toEqual(['garage-nights', 'deep-and-dubby', 'hyper-bloom', 'warp-field', 'amen-rinse', 'footwork-circle', 'slow-tide', 'dust-and-tape', 'sunday-house', 'night-shift', 'broken-glass', 'pixel-pop', 'low-pressure', 'neon-dusk', 'pulse-pit', 'retro-swing']);
     for (const p of SHIPPED_PLAYLISTS) {
       expect(parsePlaylist(p)).toEqual(p);
       for (const s of p.stops) expect(stopPoint(s, SHIPPED)).not.toBeNull();

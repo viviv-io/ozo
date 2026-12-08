@@ -371,6 +371,14 @@ export class Composer {
         return st.note === null ? rest : { ...st, note: this.fit(this.pitch(root + st.note, 36), 40, 64) };
       }
       if (bass === 'long') return s === 0 ? { note: this.fit(this.pitch(root, 36), 40, 55), accent: false, slide: this.chance(0.3), len: 14 } : rest;
+      // walk: quarter-note walking bass (swing / big band), scale steps up the bar with a chromatic approach into the next.
+      if (bass === 'walk') {
+        if (s % 4 !== 0) return rest;
+        const step = s / 4; // 0..3
+        const next = bars[(Math.floor(r / 16) + 1) % bars.length]!;
+        const deg = step === 3 ? (next > root ? 7 : -1) : [0, 2, 4][step]!;
+        return { note: this.fit(this.pitch(root + deg, 36), 36, 52), accent: s === 0, slide: step === 3, len: 3 };
+      }
       // roll: offbeat eighths (house), or straight eighths with octave hops when busy (DnB, breaks)
       const hit = density > 0.75 ? s % 2 === 0 : s % 4 === 2 || (density > 0.6 && s === 0);
       if (!hit) return rest;
@@ -395,6 +403,8 @@ export class Composer {
           case 'boombap': if (kick && (s === 0 || s === 7 || s === 10)) put('kick', 0.85); if (back && (s === 4 || s === 12)) put('snare', 0.7); if (s % 2 === 0) put('chh', 0.18); break;
           case 'dembow': if (kick && s % 4 === 0) put('kick', 0.85); if (back && [3, 6, 11, 14].includes(s)) put('snare', 0.55); if (s % 2 === 0) put('chh', 0.16); break;
           case 'backbeat': if (kick && (s === 0 || s === 8 || (s === 6 && this.chance(0.4)))) put('kick', 0.9); if (back && (s === 4 || s === 12)) put('snare', 0.75); if (s % 2 === 0) put('chh', 0.2); break;
+          // swing: soft kick on one, brush snare on two and four, light ride on swung eighths (timing from groove).
+          case 'swing': if (kick && (s === 0 || (s === 9 && this.chance(0.35)))) put('kick', 0.62); if (back && (s === 4 || s === 12)) put('snare', 0.38); if (s % 2 === 0) put('ride', s % 4 === 0 ? 0.26 : 0.16); if ((s === 6 || s === 14) && this.chance(0.45)) put('rim', 0.14); break;
           case 'thrash': case 'blast': metalDrums(drums === 'blast', section, n, r, chugs, put); break;
         }
         if (section === 'build' && r >= 16 && r % 2 === 0 && !metal) put('snare', 0.2 + (r - 16) * 0.03);

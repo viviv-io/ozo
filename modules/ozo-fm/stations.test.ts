@@ -11,11 +11,11 @@ import { airWords, playlistUrl, readPlaylist, staleAfter } from './live';
 const H = 3600_000;
 
 describe('stations', () => {
-  it('has seventeen stations: fifteen synced on the shipped playlists, two live', () => {
-    expect(STATIONS.map((s) => s.id)).toEqual(['garage-nights', 'deep-and-dubby', 'warp-field', 'hyper-bloom', 'amen-rinse', 'footwork-circle', 'slow-tide', 'dust-and-tape', 'sunday-house', 'night-shift', 'broken-glass', 'pixel-pop', 'low-pressure', 'neon-dusk', 'pulse-pit', 'ozo-live', 'void-token']);
-    expect(STATIONS.filter((s) => s.kind === 'synced').length).toBe(15);
-    expect(new Set(STATIONS.map((s) => s.title)).size).toBe(17);
-    expect(new Set(STATIONS.filter((s) => s.seed !== undefined).map((s) => s.seed)).size).toBe(15);
+  it('has eighteen stations: sixteen synced on the shipped playlists, two live', () => {
+    expect(STATIONS.map((s) => s.id)).toEqual(['garage-nights', 'deep-and-dubby', 'warp-field', 'hyper-bloom', 'amen-rinse', 'footwork-circle', 'slow-tide', 'dust-and-tape', 'sunday-house', 'night-shift', 'broken-glass', 'pixel-pop', 'low-pressure', 'neon-dusk', 'pulse-pit', 'retro-swing', 'ozo-live', 'void-token']);
+    expect(STATIONS.filter((s) => s.kind === 'synced').length).toBe(16);
+    expect(new Set(STATIONS.map((s) => s.title)).size).toBe(18);
+    expect(new Set(STATIONS.filter((s) => s.seed !== undefined).map((s) => s.seed)).size).toBe(16);
     for (const s of STATIONS.filter((x) => x.kind === 'synced')) {
       expect(SHIPPED_PLAYLISTS.some((p) => p.id === s.playlist)).toBe(true);
       expect(Number.isInteger(s.seed)).toBe(true);
@@ -328,10 +328,14 @@ const CORNER: Record<string, string[]> = {
   "chip-metal",
   "chip-deathcore",
   "neurofunk"
+ ],
+ "retro-swing": [
+  "swing-era",
+  "big-band"
  ]
 };
 
-describe('all seventeen stations', () => {
+describe('all eighteen stations', () => {
   const synced = STATIONS.filter((s) => s.kind === 'synced');
   it('every synced station has a position from the clock, the same on two schedules, at several times', () => {
     for (const st of synced) {

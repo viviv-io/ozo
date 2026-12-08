@@ -78,6 +78,7 @@ export const FAMILY_VOICES: Record<string, W> = {
   'dub / reggae / dancehall': [['humuh-organ', 4], ['ziriz-tine', 3], ['wawaw-pluck', 1]],
   'footwork / juke': [['ziriz-pluck', 3], ['tabat-keys', 3], ['wawaw-pluck', 2]],
   'jazz-adjacent': [['ziriz-tine', 5], ['humuh-organ', 2], ['tabat-keys', 2]],
+  'swing / big band': [['ziriz-brass', 5], ['wawaw-brass', 4], ['humuh-organ', 2], ['ziriz-tine', 1]],
   'world rhythms': [['ziriz-bell', 3], ['humuh-organ', 2], ['wawaw-pluck', 2], ['ziriz-tine', 2]],
   others: [['wawaw-brass', 2], ['ziriz-brass', 2], ['tabat-keys', 2], ['humuh-hollow', 1]],
 };
@@ -94,6 +95,8 @@ export const GENRE_VOICES: Record<string, W> = {
   'ambient-glitch': [['ziriz-bell', 4], ['humuh-bell', 3]],
   'vaporwave': [['ziriz-tine', 3], ['humuh-hollow', 3], ['wawaw-brass', 2]],
   'k-pop-vocals': [['wawaw-brass', 3], ['tabat-keys', 3], ['ziriz-pluck', 2]],
+  'swing-era': [['ziriz-brass', 5], ['wawaw-brass', 4], ['humuh-organ', 2]],
+  'big-band': [['wawaw-brass', 5], ['ziriz-brass', 4], ['humuh-organ', 2]],
 };
 
 /** 32-bit hash of the seed and a name, as 0..1: the same inputs, the same voice, on every device. */

@@ -35,12 +35,13 @@ const SKIP = /sound design|voices|k-pop|gospel/i;
 // Words in the map that name our own songs, not genres: dropped from labels.
 const PRIVATE = /\s*\((bloom)\)/gi;
 
-type Drums = 'four' | 'break' | 'dnb' | 'half' | 'twostep' | 'triplet' | 'boombap' | 'dembow' | 'chip' | 'backbeat' | 'thrash' | 'blast' | 'none';
+type Drums = 'four' | 'break' | 'dnb' | 'half' | 'twostep' | 'triplet' | 'boombap' | 'dembow' | 'chip' | 'backbeat' | 'thrash' | 'blast' | 'swing' | 'none';
 const KIT: Record<Drums, string> = {
   four: 'Tight Techno', break: 'Synth Breaks', dnb: 'Synth Breaks', half: 'Deep Halftime', twostep: 'UKG 2-Step', triplet: 'Footwork 160',
-  boombap: 'Dusty Boom-Bap', dembow: 'Dusty Boom-Bap', chip: 'Chip Kit', backbeat: 'Synth Breaks', thrash: 'Chip Kit', blast: 'Chip Kit', none: 'Deep Halftime',
+  boombap: 'Dusty Boom-Bap', dembow: 'Dusty Boom-Bap', chip: 'Chip Kit', backbeat: 'Synth Breaks', thrash: 'Chip Kit', blast: 'Chip Kit',
+  swing: 'Model E · Parlour', none: 'Deep Halftime',
 };
-const DENSITY: Record<Drums, number> = { none: 0.1, half: 0.45, boombap: 0.5, dembow: 0.6, backbeat: 0.6, four: 0.7, twostep: 0.7, chip: 0.75, dnb: 0.8, triplet: 0.8, break: 0.85, thrash: 0.9, blast: 0.95 };
+const DENSITY: Record<Drums, number> = { none: 0.1, half: 0.45, swing: 0.45, boombap: 0.5, dembow: 0.6, backbeat: 0.6, four: 0.7, twostep: 0.7, chip: 0.75, dnb: 0.8, triplet: 0.8, break: 0.85, thrash: 0.9, blast: 0.95 };
 
 function drumsOf(g: string, fam: string): Drums {
   if (has(g, 'chiptune')) return 'chip';
@@ -182,6 +183,16 @@ const METAL = [
   { id: 'chip-deathcore', label: 'chip deathcore', family: 'chip / metal', x: 0.97, y: 0.31, tempo: 200, swing: 0, drums: 'blast' as Drums, density: 0.95, chip: 1, acid: 0, pad: 0.15, padEngine: 'humuh', texture: null, bass: 'chip', bright: 0.1, modes: ['phrygian', 'locrian', 'harmonic'], brk: 0, brkStyle: 'breaks', brkKit: 'Model D · Byte', warp: 0.1, air: 0.1 },
 ].map((g) => ({ ...g, kit: KIT[g.drums] }));
 genres.push(...METAL);
+
+// ozo fm's retro swing corner (8 Dec 2026, the owner: Streams wants a retro swing station): not in the genre map,
+// placed by hand in the bright empty pocket above vaporwave / gospel so neighbours keep their blends (reach 0.11).
+// Model E · Parlour on 'swing' drums (brushes / light ride), walking bass on wubuw, brass and reed leads. Appended
+// last so every earlier genre keeps its place.
+const SWING = [
+  { id: 'swing-era', label: 'swing era', family: 'swing / big band', x: 0.27, y: 0.95, tempo: 156, swing: 0.68, drums: 'swing' as Drums, density: 0.45, chip: 0.1, acid: 0, pad: 0.35, padEngine: 'humuh' as const, texture: 'Worn record', bass: 'walk' as const, bright: 0.78, modes: ['major', 'mixolydian', 'dorian'], brk: 0, brkStyle: 'breaks' as const, brkKit: 'Model E · Parlour', warp: 0, air: 0.35 },
+  { id: 'big-band', label: 'big band', family: 'swing / big band', x: 0.34, y: 0.94, tempo: 140, swing: 0.65, drums: 'swing' as Drums, density: 0.5, chip: 0.08, acid: 0, pad: 0.45, padEngine: 'wawaw' as const, texture: 'Tape bed', bass: 'walk' as const, bright: 0.72, modes: ['major', 'mixolydian'], brk: 0, brkStyle: 'breaks' as const, brkKit: 'Model E · Parlour', warp: 0, air: 0.4 },
+].map((g) => ({ ...g, kit: KIT[g.drums] }));
+genres.push(...SWING);
 
 const families = [...new Set(genres.map((g) => g.family))].map((f) => {
   // Placed at the centre of the genres every build has (voice-led ones wait on vovov), so the public map is unchanged.

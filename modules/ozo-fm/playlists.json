@@ -789,6 +789,47 @@
      "atmos": 0
     }
    ]
+  },
+  {
+   "v": 1,
+   "id": "retro-swing",
+   "title": "Retro swing",
+   "subtitle": "1930s–50s swing and big band: walking bass, brushes or light ride, muted brass leads, swung eighths.",
+   "keywords": [
+    "swing",
+    "big band",
+    "jazz",
+    "retro"
+   ],
+   "stops": [
+    {
+     "genres": {
+      "swing-era": 1
+     },
+     "bars": 48,
+     "atmos": 1,
+     "look": {
+      "look": "tape-wake",
+      "theme": "D",
+      "lockup": "L3"
+     }
+    },
+    {
+     "genres": {
+      "big-band": 1
+     },
+     "bars": 48,
+     "atmos": 1
+    },
+    {
+     "zone": {
+      "x": 0.305,
+      "y": 0.945
+     },
+     "bars": 32,
+     "atmos": 1
+    }
+   ]
   }
  ]
 }

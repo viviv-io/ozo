@@ -1,4 +1,4 @@
-// The Streams page's ozo fm station grid, the pure half (tested): what each of the seventeen tiles says on the stream.
+// The Streams page's ozo fm station grid, the pure half (tested): what each of the eighteen tiles says on the stream.
 // Synced stations read fm's shared clock (modules/ozo-fm/StationList.tsx's tileNow, the same words as ozo fm); the
 // stream's own live station says whether it is on air and whether the stream plays its own mix now; the studio songs
 // station plays on a stream of its own, so it can't be tuned here.

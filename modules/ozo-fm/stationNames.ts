@@ -23,6 +23,7 @@ export const LEXICON: Readonly<Record<string, { head: readonly string[]; tail: r
   techno: { head: ['Night', 'Steel'], tail: ['shift', 'loop'] },
   breaks: { head: ['Broken', 'Amen'], tail: ['glass', 'rinse'] },
   retro: { head: ['Neon', 'Chrome'], tail: ['dusk', 'drive'] },
+  swing: { head: ['Swing', 'Brass', 'Parlour'], tail: ['swing', 'band', 'horn'] },
 };
 
 /** The motif each shipped glyph draws, as tags (glyphs.ts): what a new glyph can borrow. */
@@ -37,6 +38,8 @@ export const GLYPH_MOTIFS: Readonly<Record<string, readonly string[]>> = {
   'deep-and-dubby': ['dub', 'echo'],
   'slow-tide': ['ambient', 'slow'],
   'garage-nights': ['dark', 'night', 'garage'],
+  'dust-and-tape': ['jazz', 'tape'],
+  'retro-swing': ['swing', 'retro', 'jazz'],
 };
 
 const words = (title: string) => title.toLowerCase().split(/\s+/).filter((w) => w !== 'and');
