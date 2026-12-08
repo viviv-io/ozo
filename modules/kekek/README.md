@@ -19,6 +19,16 @@ key", "E, partly outside"). Name: the owner's pick, 7 Dec 2026 (NAMES.md; its pa
 - `FmJam.tsx`: fm's own small dock deck with only kekek. `cloud.ts`: its Playground ports (the node itself is not
   built yet).
 - The radio is `modules/radio` (one radio per page, through `ozo-fm/embed.ts`; play, pause, station, volume).
+- **Jam on air** (8 Dec 2026): on the Streams cockpit (`#/command/streams` and its Pop out) kekek gets an On air switch
+  (off each time, lit red when on), Panic, Snap to key (on), Quantize (off, 1/16, 1/8 on the stream's bar grid) and a
+  velocity curve. `airTx.ts` (cockpit) batches notes per frame, in order, to `POST /api/streams/<id>/jam` (this Mac
+  only) → the stream manager (`station-virtual/core/jam.ts` checks it: notes only) → the stream page's socket →
+  `airRx.ts` (timing at a fixed lookahead, snap, quantize, 8-voice cap, release on panic, disarm or a silent cockpit) →
+  wawaw on the `kekek` mixer strip before the limiter (`src/pages/broadcast/jam.ts`). The keys overlay is the Control
+  spotlight (`src/pages/broadcast/controlSpot.ts`), off by default (cockpit Jam section; the Overlays tab can hide it
+  per stream). `autoOpen.ts` opens kekek when a controller is plugged in while the cockpit is open.
+- Starfield: WKWebView has no Web MIDI (`navigator.requestMIDIAccess` is undefined), so MIDI works in Chrome or Brave
+  until Starfield bridges CoreMIDI to the page.
 - Tests: `bun test modules/kekek`.
 
 ## Who made what
