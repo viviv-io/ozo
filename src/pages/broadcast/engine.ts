@@ -32,6 +32,8 @@ import type { DriftSettings } from '../../../modules/folof/drift';
 import { fmGenre } from '../../../modules/broadcast/fmGenres';
 import { postEvent } from '../../../modules/folof/events';
 import type { FmRadio } from '../../../modules/ozo-fm/engine';
+import { engineGain, fmEngineLevels, readSound, sameSound, stationTune, type StreamSound } from '../../../modules/broadcast/sound';
+import { StreamMurum } from './murum';
 
 const XFADE = 6;
 const FPS = 30;
@@ -48,6 +50,8 @@ interface Deck {
   api?: VoicesApi;
   /** ozo fm's engine, when the genre blend plays fm's genres or the stream plays an ozo fm station. */
   fm?: FmRadio;
+  /** The Generate strip (the stream cockpit): a gain between Generate and this deck's fade. */
+  strip?: GainNode;
   /** The ozo fm station this deck plays (Tune in on the Streams page's grid), on fm's shared clock. */
   station?: { id: string; driver: { tick(): unknown; position(): { inStop: number; slot: { bar: number } }; stop(): void } };
   dispose(): void;
@@ -209,6 +213,8 @@ export class BroadcastEngine {
     this.timers.push(setInterval(() => void this.refresh(), 10_000));
     this.timers.push(setInterval(() => void this.pollChat(), 1000));
     this.timers.push(setInterval(() => void this.pollBlend(), 1000));
+    this.timers.push(setInterval(() => void this.pollSound(), 1000));
+    void this.pollSound();
     // ozo fm's stations and glyphs and the viewers' cheat sheet, for Now Playing and the list cards (small, loaded once)
     void Promise.all([import('../../../modules/ozo-fm/stations'), import('../../../modules/ozo-fm/glyphs'), import('../../../modules/broadcast/chat/cheatsheet')]).then(([a, b, c]) => { this.stationsMod = a; this.glyphsMod = b; this.sheetMod = c; }).catch(() => {});
     // a hidden tab gets no animation frames: keep drawing on a timer (slowed, but the capture doesn't freeze outright)
@@ -260,6 +266,7 @@ export class BroadcastEngine {
       return `folof ${preset}: ${this.folof.preset === preset ? 'showing' : 'melding'}`;
     }
     this.folof?.dispose(); this.folof = null;
+    this.murum?.dispose(); this.murum = null;
     try {
       const n = new m.StationFolof({ preset, control, drift: drift ?? null }, this.analyser, { w: W, h: H });
       // the log gets the command word only, never the rest of a line
@@ -358,7 +365,10 @@ export class BroadcastEngine {
         const gen = new Generator({ index: rows, sink: null, context: () => this.ctx, primeMs: 1500 });
         await gen.play();
         // Generate plays into its own analyser and the speakers: move it into this deck instead
-        const an = gen.flow.analyserNode; if (an) { an.disconnect(); an.connect(fade); }
+        // through the Generate strip (the stream cockpit), with its parts switched as the sound says
+        const strip = c.createGain(); strip.gain.value = this.sound ? engineGain(this.sound, 'generate') : 1; deck.strip = strip;
+        const an = gen.flow.analyserNode; if (an) { an.disconnect(); an.connect(strip).connect(fade); }
+        if (this.sound) gen.flow.setParts(this.sound.generate);
         deck.gen = gen as unknown as Deck['gen'];
         // the voices layer's station API: its genres, sections, chip tunes and vovov (stream caps: the 24/7 station)
         try { const { stationApi } = await import('../../../modules/generate/voices/api'); const api = stationApi(gen); api.setCapMode('stream'); deck.api = api as unknown as VoicesApi; if (this.virtual?.mood) api.mood(this.virtual.mood); }
@@ -390,6 +400,44 @@ export class BroadcastEngine {
     d.fade.gain.cancelScheduledValues(t); d.fade.gain.setValueAtTime(d.fade.gain.value, t); d.fade.gain.linearRampToValueAtTime(0, t + secs);
     setTimeout(() => { d.dispose(); this.decks = this.decks.filter((x) => x !== d); }, secs * 1000 + 300);
   }
+  // ---------- the stream's sound (the stream cockpit: modules/broadcast/sound.ts) ----------
+  /** The sound in force (null until the server answers: then every engine plays as built). */
+  sound: StreamSound | null = null;
+  private soundSeq = -1;
+  /** murum under the music, mounted in the mix ahead of the limiter (so the capture and the stream output carry it). */
+  private murum: StreamMurum | null = null;
+  /** Reads the sound once a second; applies it at once when it changed (the server's counter, or the content). */
+  private async pollSound() {
+    let r: StreamSound & { seq?: number };
+    try { r = await getJson<StreamSound & { seq?: number }>('/api/broadcast/sound'); } catch { return; /* keeps the last */ }
+    const s = readSound(r);
+    if (r.seq === this.soundSeq && sameSound(s, this.sound)) return;
+    this.soundSeq = r.seq ?? -1;
+    this.applySound(s);
+  }
+  /** Every playing deck and murum follow the sound now: gains glide, off parts and engines stop sounding. */
+  applySound(s: StreamSound) {
+    const first = !this.sound;
+    this.sound = s;
+    for (const d of this.decks) {
+      if (d.fm) this.soundFm(d.fm);
+      if (d.strip) d.strip.gain.setTargetAtTime(engineGain(s, 'generate'), this.ctx.currentTime, 0.015);
+      const flow = (d.gen as unknown as { flow?: { setParts?(p: StreamSound['generate']): void } } | undefined)?.flow;
+      flow?.setParts?.(s.generate);
+    }
+    this.murum ??= new StreamMurum(this.ctx, this.master, (msg) => this.event('warn', msg));
+    const was = this.murum.on;
+    this.murum.apply(s);
+    if (!first && was !== this.murum.on) this.event('sound', this.murum.on ? 'murum: fading in under the music' : 'murum: fading out');
+  }
+  /** One fm engine under the sound: the tune (layers, lead, blocked voices), the engine strips and vovov. */
+  private soundFm(fm: FmRadio) {
+    const s = this.sound; if (!s) return;
+    fm.setTune(stationTune(s));
+    fm.setEngines(fmEngineLevels(s));
+    fm.setVox(s.vovov);
+    // TODO(stream cockpit): fm.setAutomation(s.automation) once modules/ozo-fm/automation.ts lands (another agent's work).
+  }
   private async pollBlend() {
     let b: BlendView & { autopilot?: PilotNow | null; station?: string | null };
     try { b = await getJson<BlendView & { autopilot?: PilotNow | null; station?: string | null }>('/api/broadcast/blend?play=1'); } catch { return; /* keeps the last; off without one */ }
@@ -408,7 +456,7 @@ export class BroadcastEngine {
       const [{ FmRadio }, st] = await Promise.all([import('../../../modules/ozo-fm/engine'), import('../../../modules/ozo-fm/stations')]);
       const sched = st.stationSchedule(id);
       if (!sched) { this.event('warn', `no ozo fm station ${id}`); return; }
-      const fm = new FmRadio(); fm.attach(this.ctx, fade);
+      const fm = new FmRadio(); fm.attach(this.ctx, fade); this.soundFm(fm);
       const driver = new st.StationDriver(fm, sched);
       driver.onStop = (p) => this.section(p.slot.label.split(' · ')[0]!.replace(/^\d+% /, ''));
       driver.tune();
@@ -456,7 +504,7 @@ export class BroadcastEngine {
   private async startFm(deck: Deck, fade: GainNode) {
     try {
       const { FmRadio } = await import('../../../modules/ozo-fm/engine');
-      const fm = new FmRadio(); fm.attach(this.ctx, fade);
+      const fm = new FmRadio(); fm.attach(this.ctx, fade); this.soundFm(fm);
       const b = this.blend!, s = b.settings, cur = this.evolver.state.current;
       const id = (cur && fmGenre(cur) ? cur : null) ?? pickNext(b.effective, null, [], 0, Math.random(), 'fm');
       const g = id ? fmGenre(id) : undefined;
@@ -846,6 +894,7 @@ export class BroadcastEngine {
     const gl = this.stage?.gl; this.stage?.dispose(); try { gl?.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* gone */ }
     this.holoHost.remove();
     this.folof?.dispose(); this.folof = null;
+    this.murum?.dispose(); this.murum = null;
     try { this.outEl.pause(); this.outEl.srcObject = null; } catch { /* gone */ }
     // Generate's dispose may already have closed the shared context: close it once, quietly
     if (this.ctx.state !== 'closed') this.ctx.close().catch(() => { /* already closed */ });

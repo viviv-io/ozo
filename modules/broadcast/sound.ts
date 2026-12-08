@@ -2,6 +2,7 @@
 // is, and murum's nature bed under the music. One settings file for every stream page, like the blend: the Streams
 // page writes it (POST /api/broadcast/sound), each stream page reads it and applies it at once. Pure data, tested.
 import { defaultTune, MIX_LAYERS, type MixLayer, type StationTune } from '../ozo-fm/leadTune';
+import { FM_ENGINES, type FmEngine } from '../ozo-fm/gate';
 import { LAYERS as MURUM_LAYERS, PRESETS as MURUM_PRESETS, type LayerId as MurumLayer } from '../synths/nature/params';
 
 export { MIX_LAYERS, MURUM_LAYERS };
@@ -232,6 +233,11 @@ export function stationTune(s: StreamSound): StationTune {
     mix: fmMix(s),
     voices: Object.fromEntries([...blocked].map((id) => [id, { note: '', verdict: 'drop' as const }])),
   };
+}
+
+/** The fm engine's strips for this sound (FmRadio.setEngines): each fm engine's gain, 0 when off. */
+export function fmEngineLevels(s: StreamSound): Record<FmEngine, number> {
+  return Object.fromEntries(FM_ENGINES.map((e) => [e, engineGain(s, e)])) as Record<FmEngine, number>;
 }
 
 /** The scene names murum knows (its presets), for the cockpit's list. */

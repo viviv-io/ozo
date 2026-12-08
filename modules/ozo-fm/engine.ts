@@ -154,7 +154,8 @@ export class FmRadio {
     if (!this.seq) return;
     // A new lead or new verdicts rewrite the next phrase (the pick is the composer's); a mix change only re-gates the
     // two phrases already written (gate.ts), so an off layer stops at once and the composer stays where it was.
-    const pick = (x: StationTune | null) => (x && x.on ? JSON.stringify([x.lead, Object.entries(x.voices).map(([id, v]) => [id, v.verdict])]) : '');
+    // (no tune and a tune with no lead and no verdicts pick the same: a stream joining a station stays on its clock)
+    const pick = (x: StationTune | null) => JSON.stringify(x && x.on ? [x.lead, Object.entries(x.voices).filter(([, v]) => v.verdict).map(([id, v]) => [id, v.verdict]).sort()] : [null, []]);
     if (pick(prev) !== pick(t)) this.rewriteNext();
     else this.seq.setSong(this.song());
   }
