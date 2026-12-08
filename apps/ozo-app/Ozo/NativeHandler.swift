@@ -42,6 +42,11 @@ final class NativeHandler: NSObject, WKScriptMessageHandlerWithReply {
         case "usbRelease":
             usb.release { DispatchQueue.main.async { replyHandler(true, nil) } }
         #endif
+        #if OZO_ISLAND
+        // ozo island's icon: {op: "appIcon"} answers "horizon" or "palm"; {op: "appIcon", set: "palm"} switches it.
+        case "appIcon":
+            if let want = body["set"] as? String { IslandIcon.set(want) { v, e in replyHandler(v, e) } } else { replyHandler(IslandIcon.current, nil) }
+        #endif
         default:
             replyHandler(nil, "NotSupportedError: \(op)")
         }

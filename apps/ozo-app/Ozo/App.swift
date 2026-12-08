@@ -30,6 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical], reason: "ozo plays and records audio")
         NSApp.mainMenu = Menus.build()
         if Origin.isDev { DevServer.ensure() }
+        #if OZO_ISLAND
+        IslandIcon.apply() // the Dock icon picked on the island's home page
+        #endif
         #if DEBUG
         DebugProbe.install()
         #endif

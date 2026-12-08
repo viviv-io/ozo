@@ -7,6 +7,9 @@ PRODUCT_BUNDLE_IDENTIFIER = io.viviv.ozo.island
 PRODUCT_NAME = ozo-island
 INFOPLIST_KEY_CFBundleDisplayName = ozo island
 ASSETCATALOG_COMPILER_APPICON_NAME = AppIconIsland
+// The icon pick (design pass ozo-island-mark): Horizon by default, Palm badge as a choice on the island's home page.
+// iOS takes it as an alternate icon; the Mac sets it in the Dock (Island.swift, IslandIcon).
+ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*] = AppIconIslandPalm
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) OZO_ISLAND
 // The "Island web" build phase copies this folder into the app as Resources/island (empty: the phase does nothing).
 OZO_ISLAND_WEB = $(SRCROOT)/../../dist/island

@@ -2,7 +2,7 @@
 // page the shared build leaves out lands here too (the shell falls back to HOME), and gets a plain note, not a broken
 // page.
 import { useEffect, useState } from 'react';
-import { GlassCard, Note, OfflineBadge, type OfflineState } from 'maia-ui';
+import { GlassCard, Note, OfflineBadge, Segmented, type OfflineState } from 'maia-ui';
 import BRAND from '../../brand.json';
 import '../../src/sharedFlag';
 import { NOT_SHARED } from '../../src/routes';
@@ -54,6 +54,20 @@ export function useIslandReady(): OfflineState {
 
 const ISLAND_EXPLAINER = 'Every instrument, effect, visual and radio station is inside this app, and each of its files was just loaded from the device, so it works with no network, in Airplane mode and with no Mac.';
 
+type IslandIconName = 'horizon' | 'palm';
+type NativeCall = { postMessage: (m: Record<string, unknown>) => Promise<unknown> };
+const native = (): NativeCall | null => (globalThis as { webkit?: { messageHandlers?: { ozoNative?: NativeCall } } }).webkit?.messageHandlers?.ozoNative ?? null;
+
+/** ozo island's app icon (design pass ozo-island-mark: Horizon by default, Palm badge as a choice). Only inside the
+ *  app (the native handler's "appIcon"); iOS swaps its alternate icon, the Mac its Dock icon. */
+function IslandIconChoice() {
+  const [icon, setIcon] = useState<IslandIconName | null>(null);
+  useEffect(() => { native()?.postMessage({ op: 'appIcon' }).then((v) => setIcon(v === 'palm' ? 'palm' : 'horizon')).catch(() => setIcon(null)); }, []);
+  if (!icon) return null;
+  const pick = (v: IslandIconName) => { const was = icon; setIcon(v); native()?.postMessage({ op: 'appIcon', set: v }).catch(() => setIcon(was)); };
+  return <Segmented label="App icon" value={icon} options={[{ value: 'horizon', label: 'Horizon' }, { value: 'palm', label: 'Palm badge' }]} onChange={pick} />;
+}
+
 function IslandBadge() {
   return <OfflineBadge state={useIslandReady()} showSaving={false} explainer={ISLAND_EXPLAINER} />;
 }
@@ -78,7 +92,7 @@ export default function StudioHome() {
     <section className="page studio-home">
       <header className="page-head"><div>{__OZO_ISLAND__
         ? <><h1>{BRAND.name} island</h1><p className="lede">The deserted-island build: every instrument, effect, visual and radio station of {BRAND.name} is inside this app. No network, no Mac, nothing to download. Nothing you play or record leaves this device.</p></>
-        : <><h1>{BRAND.name} studio</h1><p className="lede">The instruments, effects and visuals of {BRAND.name}, running in your browser. Nothing you play or record leaves this device.</p></>}</div><div className="row"><OfflineNote /></div></header>
+        : <><h1>{BRAND.name} studio</h1><p className="lede">The instruments, effects and visuals of {BRAND.name}, running in your browser. Nothing you play or record leaves this device.</p></>}</div><div className="row">{__OZO_ISLAND__ && <IslandIconChoice />}<OfflineNote /></div></header>
       <GlassCard variant="panel" className="studio-radio" aria-label="Radio">
         <h2 className="studio-out-title">Radio</h2>
         <RadioPanel />

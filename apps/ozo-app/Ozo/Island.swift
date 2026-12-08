@@ -62,3 +62,50 @@ final class IslandScheme: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
 }
 #endif
+
+#if OZO_ISLAND
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
+
+/// ozo island's two icons (design pass ozo-island-mark, 7 Dec 2026): Horizon, the default, and Palm badge, the
+/// choice. The island home page switches them through the native handler (op "appIcon"). iPhone and iPad use iOS's
+/// alternate icon (AppIconIslandPalm; iOS says so in a notice); the Mac sets the Dock icon at each launch
+/// (IslandIconPalm), and Finder keeps showing Horizon.
+enum IslandIcon {
+    static let palm = "palm", horizon = "horizon"
+    static let key = "islandIcon"
+
+    static var current: String {
+        #if os(macOS)
+        return UserDefaults.standard.string(forKey: key) == palm ? palm : horizon
+        #else
+        return UIApplication.shared.alternateIconName == "AppIconIslandPalm" ? palm : horizon
+        #endif
+    }
+
+    static func set(_ name: String, done: @escaping (String?, String?) -> Void) {
+        let want = name == palm ? palm : horizon
+        #if os(macOS)
+        UserDefaults.standard.set(want, forKey: key)
+        apply()
+        done(want, nil)
+        #else
+        guard UIApplication.shared.supportsAlternateIcons else { return done(nil, "NotSupportedError: no alternate icons here") }
+        if want == current { return done(want, nil) }
+        UIApplication.shared.setAlternateIconName(want == palm ? "AppIconIslandPalm" : nil) { e in
+            DispatchQueue.main.async { e.map { done(nil, "UnknownError: \($0.localizedDescription)") } ?? done(want, nil) }
+        }
+        #endif
+    }
+
+    #if os(macOS)
+    /// The Dock icon for this launch: Palm badge when chosen, else the bundle's own (Horizon).
+    static func apply() {
+        NSApp.applicationIconImage = current == palm ? NSImage(named: "IslandIconPalm") : nil
+    }
+    #endif
+}
+#endif
