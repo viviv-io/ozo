@@ -6,15 +6,18 @@ import { cleanJam, JAM_MAX_NOTES, type JamWire } from '../../station-virtual/cor
 import { quantizeAt, snapToKey, velocityCurve } from './jamMath';
 import { IDLE_MS, JamRx, LOOKAHEAD_MS, MAX_VOICES } from './airRx';
 import { JamSender, jamRelay, type TxDeps } from './airTx';
+import { jamToSpeakers, localVoiceOn, readHear } from './jamMonitor';
+import { jamLocalEnabled, jamSettings } from './jamSound';
 import { startKekekAutoOpen } from './autoOpen';
 import { kekekOpenSetting, connectClaimed } from './openSetting';
 import { MidiHub } from '../keys/midiHub';
 import { DEFAULT_MIDI } from '../keys/midiSettings';
 import { defaultSound, ENGINES, engineGain, readSound } from '../broadcast/sound';
 import { keysRange, placeSpot, SPOT_HOLD_MS, SPOT_OUT_MS, SpotFader } from '../../src/pages/broadcast/controlSpot';
+import { speakerTapLevel } from '../../src/pages/broadcast/jam';
 
 const A_MINOR = [9, 11, 0, 2, 4, 5, 7];
-const wire = (p: Partial<JamWire> = {}): JamWire => ({ seq: 1, from: 'a', sent: 1000, armed: true, show: false, panic: false, opts: { snap: false, quantize: 0, curve: 'linear', sound: null }, notes: [], ...p });
+const wire = (p: Partial<JamWire> = {}): JamWire => ({ seq: 1, from: 'a', sent: 1000, armed: true, show: false, panic: false, opts: { snap: false, quantize: 0, curve: 'linear', sound: null, hear: 'local' }, notes: [], ...p });
 const settle = () => new Promise((r) => setTimeout(r, 0));
 const env = (now: number) => ({ now, keyPcs: A_MINOR, grid: null });
 
@@ -22,13 +25,49 @@ describe('the wire', () => {
   test('notes only, bad ones dropped, capped', () => {
     const w = cleanJam({ seq: 3, from: 'ab1', sent: 5, armed: true, opts: { quantize: 8, curve: 'soft', sound: 'Rubber Pluck', sysex: [240] }, notes: [{ t: 1, n: 60, v: 100 }, { t: 2, n: 200, v: 1 }, { t: 3, n: 61, v: -1 }, { t: 'x', n: 1, v: 1 }], name: 'My Keyboard' })!;
     expect(w.notes).toEqual([{ t: 1, n: 60, v: 100 }]);
-    expect(w.opts).toEqual({ snap: true, quantize: 8, curve: 'soft', sound: 'Rubber Pluck' });
+    expect(w.opts).toEqual({ snap: true, quantize: 8, curve: 'soft', sound: 'Rubber Pluck', hear: 'local' });
     expect(JSON.stringify(w)).not.toContain('Keyboard');
     expect(JSON.stringify(w)).not.toContain('sysex');
     expect(cleanJam({ seq: 1, sent: 1, notes: Array.from({ length: 200 }, (_, i) => ({ t: i, n: 60, v: 1 })) })!.notes.length).toBe(JAM_MAX_NOTES);
     expect(cleanJam({ sent: 1 })).toBeNull();
     expect(cleanJam([1])).toBeNull();
     expect(cleanJam({ seq: 1, sent: 1, opts: { sound: '<script>' } })!.opts.sound).toBeNull();
+    expect(cleanJam({ seq: 1, sent: 1, opts: { hear: 'stream' } })!.opts.hear).toBe('stream');
+    expect(cleanJam({ seq: 1, sent: 1, opts: { hear: 'nope' } })!.opts.hear).toBe('local');
+    expect(cleanJam({ seq: 1, sent: 1, notes: [] })!.opts.hear).toBe('local');
+  });
+});
+
+describe('jam monitor', () => {
+  test('local voice on while off air or hear=local; speakers tap only for hear=stream', () => {
+    expect(localVoiceOn(false, 'local')).toBe(true);
+    expect(localVoiceOn(false, 'stream')).toBe(true);
+    expect(localVoiceOn(true, 'local')).toBe(true);
+    expect(localVoiceOn(true, 'stream')).toBe(false);
+    expect(jamToSpeakers('local')).toBe(false);
+    expect(jamToSpeakers('stream')).toBe(true);
+    expect(speakerTapLevel('local')).toBe(0);
+    expect(speakerTapLevel('stream')).toBe(1);
+    expect(readHear(undefined)).toBe('local');
+    expect(readHear('stream')).toBe('stream');
+  });
+  test('sender syncs the local voice mute with hear while on air', async () => {
+    jamLocalEnabled(true);
+    const r = (() => {
+      let now = 0; const frames: (() => void)[] = [];
+      const d: TxDeps = { post: async () => true, targets: () => ['a'], now: () => now, frame: (cb) => { frames.push(cb); } };
+      return { s: new JamSender(d), frames, run: () => { const f = frames.splice(0); f.forEach((x) => x()); } };
+    })();
+    expect(jamSettings().localOn).toBe(true);
+    r.s.arm(true); await Promise.resolve();
+    expect(jamSettings().localOn).toBe(true); // default hear=local
+    r.s.setOpts({ hear: 'stream' });
+    expect(jamSettings().localOn).toBe(false);
+    r.s.setOpts({ hear: 'local' });
+    expect(jamSettings().localOn).toBe(true);
+    r.s.arm(false); await Promise.resolve();
+    expect(jamSettings().localOn).toBe(true);
+    jamLocalEnabled(true);
   });
 });
 
@@ -88,16 +127,16 @@ describe('the stream page receiver', () => {
   });
   test('snap to key, and a release follows the note it snapped to', () => {
     const rx = new JamRx();
-    const on = rx.receive(wire({ opts: { snap: true, quantize: 0, curve: 'linear', sound: null }, notes: [{ t: 1000, n: 66, v: 127 }] }), 1000, env(1000));
+    const on = rx.receive(wire({ opts: { snap: true, quantize: 0, curve: 'linear', sound: null, hear: 'local' }, notes: [{ t: 1000, n: 66, v: 127 }] }), 1000, env(1000));
     expect(on[0]).toMatchObject({ kind: 'on', note: 65, vel: 1 });
     expect(rx.held()).toEqual([65]);
-    const off = rx.receive(wire({ seq: 2, opts: { snap: true, quantize: 0, curve: 'linear', sound: null }, notes: [{ t: 1100, n: 66, v: 0 }] }), 1100, env(1100));
+    const off = rx.receive(wire({ seq: 2, opts: { snap: true, quantize: 0, curve: 'linear', sound: null, hear: 'local' }, notes: [{ t: 1100, n: 66, v: 0 }] }), 1100, env(1100));
     expect(off[0]).toMatchObject({ kind: 'off', note: 65 });
   });
   test('quantize moves a note and its release by the same amount', () => {
     const rx = new JamRx();
     const grid = { t: 0, n: 0, rowMs: 100 };
-    const o = { snap: false, quantize: 16 as const, curve: 'linear' as const, sound: null };
+    const o = { snap: false, quantize: 16 as const, curve: 'linear' as const, sound: null, hear: 'local' as const };
     const on = rx.receive(wire({ sent: 1000, opts: o, notes: [{ t: 1000, n: 60, v: 90 }] }), 1000, { now: 1000, keyPcs: null, grid });
     expect((on[0] as { at: number }).at).toBe(1000 + LOOKAHEAD_MS + 60); // 1040 → 1100
     const off = rx.receive(wire({ seq: 2, sent: 1000, opts: o, notes: [{ t: 1200, n: 60, v: 0 }] }), 1001, { now: 1001, keyPcs: null, grid });

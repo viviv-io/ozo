@@ -14,6 +14,8 @@ export const JAM_VOLUME = 0.35;
 interface Rig { ctx: AudioContext; synth: Playable; balab: Balab }
 let rig: Promise<Rig> | null = null;
 let volume = JAM_VOLUME, sound: JamSound = 'Rubber Pluck';
+/** When false, note-ons are ignored (on air with hear=stream: the late stream monitor is the listen path). */
+let localOn = true;
 
 async function build(): Promise<Rig> {
   const ctx = jamHost.get() ?? new AudioContext({ latencyHint: 'interactive' });
@@ -36,9 +38,15 @@ export function jamStart(): Promise<Rig> {
   void rig.then((r) => { if (r.ctx.state === 'suspended') void r.ctx.resume(); });
   return rig;
 }
-export const jamOn = (note: number, vel = 0.8): void => { void jamStart().then((r) => r.synth.noteOn(note, vel)); };
+export const jamOn = (note: number, vel = 0.8): void => { if (!localOn) return; void jamStart().then((r) => r.synth.noteOn(note, vel)); };
 export const jamOff = (note: number): void => { void rig?.then((r) => r.synth.noteOff(note)); };
 export const jamAllOff = (): void => { void rig?.then((r) => r.synth.allOff()); };
+/** Enable or mute the local jam monitor voice (does not affect what goes on air). */
+export function jamLocalEnabled(on: boolean): void {
+  if (localOn === on) return;
+  localOn = on;
+  if (!on) jamAllOff();
+}
 export function jamVolume(v: number): void { volume = v; void rig?.then((r) => r.balab.setVolume(v)); }
 export function jamSound(s: JamSound): void { sound = s; void rig?.then((r) => { r.synth.allOff(); r.synth.loadPreset(s); }); }
-export const jamSettings = () => ({ volume, sound });
+export const jamSettings = () => ({ volume, sound, localOn });

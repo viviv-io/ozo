@@ -6,6 +6,8 @@
 // can tell a cockpit that died (it releases after IDLE_MS). Notes only: no device names, nothing else from a device.
 // The relay registry: the cockpit attaches a sender while it is open, and kekek shows its On air controls only then.
 import { JAM_DEFAULT_OPTS, JAM_MAX_NOTES, type JamNote, type JamOpts, type JamWire } from '../../station-virtual/core/jam';
+import { localVoiceOn } from './jamMonitor';
+import { jamLocalEnabled } from './jamSound';
 
 export const BEAT_MS = 400;
 
@@ -64,13 +66,20 @@ export class JamSender {
     if (this.armed === on) return;
     this.armed = on; this.held.clear(); this.queue = [];
     if (!on) this.panicNext = true;
+    this.syncLocalVoice();
     this.dirty = true; this.changed();
     void this.flush();
   }
   /** All notes off on the stream, now. */
   panic(): void { this.held.clear(); this.queue = []; this.panicNext = true; this.dirty = true; void this.flush(); }
   setShow(on: boolean): void { if (this.show === on) return; this.show = on; this.dirty = true; this.changed(); this.schedule(); }
-  setOpts(p: Partial<JamOpts>): void { this.opts = { ...this.opts, ...p }; this.dirty = true; this.changed(); this.schedule(); }
+  setOpts(p: Partial<JamOpts>): void {
+    this.opts = { ...this.opts, ...p };
+    this.syncLocalVoice();
+    this.dirty = true; this.changed(); this.schedule();
+  }
+  /** Local kekek voice follows hear: on while off air or hear=local; muted when on air with hear=stream. */
+  syncLocalVoice(): void { jamLocalEnabled(localVoiceOn(this.armed, this.opts.hear)); }
 
   /** Call every ~100 ms: while a note is held, a beat goes out every BEAT_MS (the page's dead-cockpit check). */
   beat(): void { if (this.armed && this.held.size && this.d.now() - this.lastSent >= BEAT_MS) { this.dirty = true; this.schedule(); } }
@@ -118,8 +127,15 @@ export const jamRelay = {
   /** The cockpit's sender; returns a detach that takes it off air first. */
   attach(s: JamSender): () => void {
     if (reg.sender && reg.sender !== s) reg.sender.arm(false);
-    reg.sender = s; bump();
-    return () => { if (reg.sender === s) { s.arm(false); reg.sender = null; bump(); } };
+    reg.sender = s; s.syncLocalVoice(); bump();
+    return () => {
+      if (reg.sender === s) {
+        s.arm(false);
+        reg.sender = null;
+        jamLocalEnabled(true); // cockpit left: local voice is the only path again
+        bump();
+      }
+    };
   },
   subscribe(f: () => void): () => void { reg.subs.add(f); return () => { reg.subs.delete(f); }; },
   version: (): number => reg.v,
