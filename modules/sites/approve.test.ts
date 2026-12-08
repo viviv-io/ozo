@@ -100,3 +100,27 @@ describe('checkApprove', () => {
     expect(checkApprove(st, 'ozo-site', 'd982acf', 'aa83caa64810').ok).toBe(false);
   });
 });
+
+import { explainRefusal } from './approve';
+describe('explainRefusal', () => {
+  test('plain words and what to do', () => {
+    expect(explainRefusal('a96da1d is not on main; refusing')).toBe("This build's commit is no longer on main. Use the latest row.");
+    expect(explainRefusal('smoke did not pass')).toContain('smoke test did not pass');
+    expect(explainRefusal('')).toContain('without saying why');
+    expect(explainRefusal('boom\nsomething odd happened')).toBe('The deploy tool refused: something odd happened');
+  });
+});
+
+describe('a refusal from the deploy tool', () => {
+  test('comes back as plain words in `error` (the page shows it), with the tool text in `message`, never a bare status', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sites-approve-'));
+    writeFileSync(join(dir, 'status.json'), statusWith([row({})]));
+    const routes = makeRoutes({ dir, owner: () => true, dryRun: false, run: async () => ({ code: 1, out: 'd982acf is not on main; refusing' }) });
+    const r = (await routes(post(await nonceOf(routes))))!;
+    expect(r.status).toBe(502);
+    const j = (await r.json()) as { ok: boolean; error: string; message: string };
+    expect(j.ok).toBe(false);
+    expect(j.error).toBe("This build's commit is no longer on main. Use the latest row.");
+    expect(j.message).toContain('not on main');
+  });
+});

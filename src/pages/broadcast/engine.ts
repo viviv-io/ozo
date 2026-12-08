@@ -15,7 +15,7 @@ import type { FeedSettings } from '../../../modules/broadcast/feed';
 import { OVERLAY_DEFAULTS } from '../../../modules/broadcast/layout';
 import type { LookRow } from '../../../modules/broadcast/looks';
 import type { NextSlot, PageReport } from '../../../modules/broadcast/types';
-import { bugAlpha, Bursts, drawOverlay, H, NO_OWNER, W, type OverlayState, type OwnerVisuals } from './overlay';
+import { bugAlpha, Bursts, drawOverlay, H, NO_OWNER, W, type ListCard, type OverlayGlyph, type OverlayState, type OwnerVisuals } from './overlay';
 import { OwnerFx, TAPE_WORKLET, type GenLike, type VoicesApi } from './ownerfx';
 import { driftFirst } from '../../../modules/folof/drift';
 import { ingestUrl, parseFolof, parseVirtual, seedFor, virtualSet, type VirtualOpts } from './virtual';
@@ -26,6 +26,12 @@ import { pickStreamOut, STREAM_OUT_KEY, type ScreenState, type StreamOut, type S
 import { applyMonitor, MONITOR_KEY, monitorDefault } from './monitor';
 import { buildSpace, correlation, type Space } from './space';
 import { registerTap } from '../../../modules/bus/taps';
+import { blendStep, densityAt, Evolver, fmDensityBias, genreName, morphScale, pickNext, resolveGenre, type BlendView } from '../../../modules/broadcast/blend';
+import { rideBack, rideHold, rideStart, type PilotNow } from '../../../modules/broadcast/autopilot';
+import type { DriftSettings } from '../../../modules/folof/drift';
+import { fmGenre } from '../../../modules/broadcast/fmGenres';
+import { postEvent } from '../../../modules/folof/events';
+import type { FmRadio } from '../../../modules/ozo-fm/engine';
 
 const XFADE = 6;
 const FPS = 30;
@@ -40,6 +46,10 @@ interface Deck {
   el?: HTMLAudioElement; node?: AudioNode; gen?: { stop(): void; dispose(): void; steer(d: Record<string, number>, s?: number): void };
   /** Generate's voices station API (genres, sections, chip, vovov). */
   api?: VoicesApi;
+  /** ozo fm's engine, when the genre blend plays fm's genres or the stream plays an ozo fm station. */
+  fm?: FmRadio;
+  /** The ozo fm station this deck plays (Tune in on the Streams page's grid), on fm's shared clock. */
+  station?: { id: string; driver: { tick(): unknown; position(): { inStop: number; slot: { bar: number } }; stop(): void } };
   dispose(): void;
 }
 
@@ -72,6 +82,17 @@ export class BroadcastEngine {
   private fx: Effects | null = null; private fxSeen = { look: 0, bursts: 0, flourishes: 0 };
   /** The owner's chat commands (owner.ts), applied here; and the tape on the output for !rewind. */
   readonly owner: OwnerFx;
+  /** The genre blend (modules/broadcast/blend.ts): read from the station once a second; the evolver moves the genre
+   *  through it on its own (through the owner's genre path: on a bar line, crossfaded). */
+  blend: (BlendView & { station?: string | null }) | null = null;
+  /** The stream's autopilot while it steers (modules/broadcast/autopilot.ts), else null: it rides folof's drift on the
+   *  music's energy and lets a pinned look go; the blend it plays comes with the blend itself. */
+  pilot: PilotNow | null = null;
+  private pilotDrift: DriftSettings | null = null; private pilotRideAt = 0;
+  /** The music's energy, 0..1, smoothed over several seconds (the meter's level). */
+  private energy = 0;
+  readonly evolver = new Evolver();
+  private blendSeenGenre: string | null = null; private blendReportAt = 0;
   private tape: AudioWorkletNode | null = null;
   private frozen: HTMLCanvasElement | null = null;
   private ownerView: OwnerVisuals = NO_OWNER;
@@ -187,6 +208,9 @@ export class BroadcastEngine {
     else this.timers.push(setInterval(() => void this.sendThumb(), 3000)); // a virtual stream's thumbnail, for the Streams page
     this.timers.push(setInterval(() => void this.refresh(), 10_000));
     this.timers.push(setInterval(() => void this.pollChat(), 1000));
+    this.timers.push(setInterval(() => void this.pollBlend(), 1000));
+    // ozo fm's stations and glyphs and the viewers' cheat sheet, for Now Playing and the list cards (small, loaded once)
+    void Promise.all([import('../../../modules/ozo-fm/stations'), import('../../../modules/ozo-fm/glyphs'), import('../../../modules/broadcast/chat/cheatsheet')]).then(([a, b, c]) => { this.stationsMod = a; this.glyphsMod = b; this.sheetMod = c; }).catch(() => {});
     // a hidden tab gets no animation frames: keep drawing on a timer (slowed, but the capture doesn't freeze outright)
     this.timers.push(setInterval(() => { if (document.hidden) this.frame(performance.now()); }, 1000 / FPS));
     this.connect();
@@ -257,8 +281,9 @@ export class BroadcastEngine {
       const l = await getJson<{ looks: LookRow[] }>('/api/broadcast/looks');
       this.looks = l.looks; this.onAirIds = new Set(l.looks.filter((x) => x.onAir).map((x) => x.id));
       if (this.seq && !this.seq.current && this.onAirIds.size) this.seq.start(this.stage!.bus.features);
-      // a virtual stream's pinned look, held (the rotation would move on after a while)
-      const pin = this.virtual?.look; if (pin && !this.virtual?.scan && this.seq && this.onAirIds.has(pin) && this.seq.current !== pin) this.seq.go(pin, 'virtual', this.stage!.bus.features);
+      // a virtual stream's pinned look, held (the rotation would move on after a while), except while the autopilot
+      // steers: then the looks meld on by themselves, and the pin melds back in when you take over
+      const pin = this.virtual?.look; if (pin && !this.pilot?.scenes && !this.virtual?.scan && this.seq && this.onAirIds.has(pin) && this.seq.current !== pin) this.seq.go(pin, 'virtual', this.stage!.bus.features);
       if (this.virtual?.scan && !this.scanning) this.startScan();
       // a look that went off air (the owner's toggle, or monetising) leaves the screen now
       if (this.seq?.current && !this.onAirIds.has(this.seq.current) && this.onAirIds.size) this.seq.next('off air', this.stage!.bus.features);
@@ -280,7 +305,12 @@ export class BroadcastEngine {
       const fx = await getJson<Effects>('/api/broadcast/chat/effects');
       const prev = this.fx; this.fx = fx;
       this.owner.take(fx.owner ?? []);
-      if (fx.lookSeq !== this.fxSeen.look) { this.fxSeen.look = fx.lookSeq; if (fx.look && this.onAirIds.has(fx.look) && this.seq) this.seq.go(fx.look, 'chat', this.stage!.bus.features); }
+      if (fx.lookSeq !== this.fxSeen.look) {
+        this.fxSeen.look = fx.lookSeq;
+        // a folof look (`folof:<preset>`) melds the folof layer to it, starting the layer if the stream had none
+        if (fx.look?.startsWith('folof:')) void this.setFolof(fx.look.slice(6)).then((say) => this.event('folof', `chat: ${say}`));
+        else if (fx.look && this.onAirIds.has(fx.look) && this.seq) this.seq.go(fx.look, 'chat', this.stage!.bus.features);
+      }
       const burst = this.settings?.overlay.bursts.on !== false;
       if (fx.bursts !== this.fxSeen.bursts) { const n = Math.min(3, fx.bursts - this.fxSeen.bursts); this.fxSeen.bursts = fx.bursts; if (n > 0 && prev) { this.stage?.bus.pulse(0.6); if (burst) this.bursts.fire(n); } }
       if (fx.flourishes !== this.fxSeen.flourishes) { const n = fx.flourishes - this.fxSeen.flourishes; this.fxSeen.flourishes = fx.flourishes; if (n > 0 && prev) { this.stage?.bus.pulse(1); if (burst) this.bursts.fire(2); } }
@@ -305,7 +335,8 @@ export class BroadcastEngine {
     const c = this.ctx, fade = c.createGain();
     fade.gain.setValueAtTime(0, c.currentTime); fade.gain.linearRampToValueAtTime(1, c.currentTime + fadeIn);
     let deck: Deck;
-    if (slot.kind === 'song' && slot.url) {
+    // a tuned ozo fm station plays instead of the feed's next song
+    if (slot.kind === 'song' && slot.url && !this.blend?.station) {
       const el = new Audio(); el.crossOrigin = 'anonymous'; el.preload = 'auto'; el.src = slot.url;
       const node = c.createMediaElementSource(el), gain = c.createGain();
       gain.gain.value = Math.pow(10, (slot.gainDb ?? 0) / 20);
@@ -319,6 +350,9 @@ export class BroadcastEngine {
       deck = { slot, fade, start: c.currentTime, ending: false, dispose: () => { fade.disconnect(); } };
       this.decks.push(deck);
       fade.connect(this.texSpace.input);
+      const bs = this.blend?.settings, tuned = this.blend?.station ?? null;
+      if (tuned) { await this.startStation(deck, fade, tuned); this.send({ type: 'playing', kind: 'generate' }); this.emit(); return; }
+      if (bs?.on && bs.engine === 'fm') { await this.startFm(deck, fade); this.send({ type: 'playing', kind: 'generate' }); this.emit(); return; }
       try {
         const [{ Generator }, rows] = await Promise.all([import('../../../modules/generate/generator'), this.genIndex()]);
         const gen = new Generator({ index: rows, sink: null, context: () => this.ctx, primeMs: 1500 });
@@ -356,9 +390,128 @@ export class BroadcastEngine {
     d.fade.gain.cancelScheduledValues(t); d.fade.gain.setValueAtTime(d.fade.gain.value, t); d.fade.gain.linearRampToValueAtTime(0, t + secs);
     setTimeout(() => { d.dispose(); this.decks = this.decks.filter((x) => x !== d); }, secs * 1000 + 300);
   }
+  private async pollBlend() {
+    let b: BlendView & { autopilot?: PilotNow | null; station?: string | null };
+    try { b = await getJson<BlendView & { autopilot?: PilotNow | null; station?: string | null }>('/api/broadcast/blend?play=1'); } catch { return; /* keeps the last; off without one */ }
+    const was = this.blend?.settings; this.blend = b;
+    this.steerPilot(b.autopilot ?? null);
+    this.retune();
+    // the engine changed (Generate ⇄ fm genres) while the blend is on: crossfade into the other at once
+    const want = b.settings.on && b.settings.engine === 'fm', had = Boolean(was?.on && was.engine === 'fm');
+    const cur = this.decks.filter((d) => !d.ending).at(-1);
+    if (was && want !== had && cur?.gen && Boolean(cur.fm) !== want) { this.event('blend', want ? 'genre blend: fm genres' : 'genre blend: Generate'); this.endDeck(cur); void this.playNext(); }
+  }
+  /** An ozo fm station (stations.ts) on this deck: fm's engine, joined where the shared clock says, following its
+   *  stops; it plays until the stream is tuned elsewhere (no slot length of its own). */
+  private async startStation(deck: Deck, fade: GainNode, id: string) {
+    try {
+      const [{ FmRadio }, st] = await Promise.all([import('../../../modules/ozo-fm/engine'), import('../../../modules/ozo-fm/stations')]);
+      const sched = st.stationSchedule(id);
+      if (!sched) { this.event('warn', `no ozo fm station ${id}`); return; }
+      const fm = new FmRadio(); fm.attach(this.ctx, fade);
+      const driver = new st.StationDriver(fm, sched);
+      driver.onStop = (p) => this.section(p.slot.label.split(' · ')[0]!.replace(/^\d+% /, ''));
+      driver.tune();
+      await fm.play();
+      deck.fm = fm; deck.station = { id, driver };
+      deck.slot = { ...deck.slot, seconds: 1e9, title: st.stationById(id)?.title ?? id };
+      deck.gen = { stop: () => fm.stop(), dispose: () => fm.dispose(), steer: () => {}, state: () => { const s2 = fm.state(); return { bar: s2.bar, tempo: s2.tempo }; } } as Deck['gen'];
+      deck.dispose = () => { driver.stop(); fm.dispose(); setTimeout(() => { try { fade.disconnect(); } catch { /* gone */ } }, 500); };
+      this.event('station', `ozo fm: ${st.stationById(id)?.title ?? id}`);
+    } catch (e) { this.event('warn', `ozo fm station did not start: ${(e as Error).message}`); }
+  }
+  /** The stream was tuned elsewhere (a card, or Auto blend): crossfade at the playing station's next bar line. */
+  private retuneAt = 0;
+  private retune() {
+    const want = this.blend?.station ?? null, cur = this.decks.filter((d) => !d.ending).at(-1);
+    if (!cur || this.loading || (cur.station?.id ?? null) === want || performance.now() < this.retuneAt) return;
+    if (!cur.station && !want) return;
+    // a Generate or song deck has no bar line here: crossfade now; a station waits for its next bar
+    let wait = 0;
+    if (cur.station) { const p = cur.station.driver.position(); wait = Math.max(0, p.slot.bar - (p.inStop % p.slot.bar)); }
+    this.retuneAt = performance.now() + wait * 1000 + XFADE * 1000;
+    setTimeout(() => { if (cur.ending || this.disposed) return; this.endDeck(cur); void this.playNext(); }, wait * 1000);
+  }
+  /** The autopilot's hands on folof: takes the drift (following the music's sections) when it starts steering, rides
+   *  its hold on the music's energy every 10 s (longer when quiet, shorter when busy), puts it back as it was when you
+   *  take over. Everything here melds; nothing cuts. */
+  private steerPilot(p: PilotNow | null) {
+    const was = this.pilot; this.pilot = p;
+    if (!was !== !p) this.event('autopilot', p ? 'autopilot: steering' : 'autopilot: you steer');
+    const f = this.folof && !this.folof.gone ? this.folof : null;
+    if (p?.folof && f) {
+      if (!this.pilotDrift) {
+        this.pilotDrift = { ...f.driftSettings, looks: f.driftSettings.looks.map((l) => ({ ...l })) };
+        f.ask({ drift: rideStart(this.pilotDrift, (f.constructor as typeof StationFolof).loved()) }); this.pilotRideAt = 0;
+      }
+      const now = performance.now();
+      if (now - this.pilotRideAt > 10_000) { this.pilotRideAt = now; f.ask({ drift: { hold: rideHold(this.energy) } }); }
+    } else if (this.pilotDrift) {
+      f?.ask({ drift: rideBack(this.pilotDrift) });
+      this.pilotDrift = null;
+    }
+  }
+  /** A Generate slot played by ozo fm's engine: at the blend's genre (else a pick from it), no travel of its own, into
+   *  this deck's fade. The blend moves it with fm's genre meld. */
+  private async startFm(deck: Deck, fade: GainNode) {
+    try {
+      const { FmRadio } = await import('../../../modules/ozo-fm/engine');
+      const fm = new FmRadio(); fm.attach(this.ctx, fade);
+      const b = this.blend!, s = b.settings, cur = this.evolver.state.current;
+      const id = (cur && fmGenre(cur) ? cur : null) ?? pickNext(b.effective, null, [], 0, Math.random(), 'fm');
+      const g = id ? fmGenre(id) : undefined;
+      if (g) fm.setPuck(g.x, g.y);
+      fm.setTravel(false);
+      fm.setDensity(fmDensityBias(densityAt(s, performance.now() / 1000)));
+      await fm.play();
+      deck.fm = fm;
+      deck.gen = { stop: () => fm.stop(), dispose: () => fm.dispose(), steer: () => {}, state: () => { const st = fm.state(); return { bar: st.bar, tempo: st.tempo }; } } as Deck['gen'];
+      deck.dispose = () => { fm.dispose(); setTimeout(() => { try { fade.disconnect(); } catch { /* gone */ } }, 500); };
+      if (id && id !== cur) { this.evolver.adopt(id, s, b.effective, 'start'); this.section(id); }
+    } catch (e) { this.event('warn', `fm genres did not start: ${(e as Error).message}`); }
+  }
+  /** Tells folof (and anything on its bus) the music moved to a new genre, so the visuals change with it. */
+  private sectionN = 0;
+  private section(id: string) { try { postEvent({ type: 'section', at: this.ctx.currentTime, index: ++this.sectionN, name: genreName(id) }); } catch { /* no folof */ } }
+  /** Density: the blend's setting, drifting; steered every few seconds (Generate glides, fm from its next phrase). */
+  private densityAt = 0;
+  private steerDensity(deck: Deck | undefined) {
+    const b = this.blend, now = performance.now();
+    if (!b?.settings.on || !deck || now - this.densityAt < 4000) return;
+    this.densityAt = now;
+    const d = densityAt(b.settings, now / 1000);
+    if (deck.fm) deck.fm.setDensity(fmDensityBias(d)); else deck.gen?.steer({ density: d }, 4);
+  }
+  /** The blend's step: adopt a genre picked elsewhere, count bars while Generate plays, move when the hold is up. */
+  private evolve() {
+    const b = this.blend; if (!b) return;
+    const s = b.settings, ev = this.evolver;
+    const deck = this.decks.filter((d) => !d.ending).at(-1);
+    // a tuned ozo fm station follows its own stops on the shared clock: the blend waits until the stream is back on
+    // its own mix
+    if (deck?.station) { deck.station.driver.tick(); return; }
+    const gen = deck?.gen as unknown as GenLike | undefined;
+    // the owner's genre (an on-air id) means fm's genre of that name while fm plays
+    const owner = this.owner.genre && deck?.fm ? resolveGenre('fm', this.owner.genre) ?? this.owner.genre : this.owner.genre;
+    const r = blendStep(ev, b, owner, this.blendSeenGenre, gen ? gen.state?.().tempo ?? 145 : null, performance.now());
+    if (deck?.fm && owner !== this.blendSeenGenre && owner && owner === ev.state.current) { deck.fm.meldTo(owner, undefined, { scale: morphScale(s.morph) }); this.section(owner); }
+    this.blendSeenGenre = r.seen; const next = r.move;
+    if (next) {
+      if (deck?.fm) { const plan = deck.fm.meldTo(next, undefined, { scale: morphScale(s.morph) }); this.event('blend', `genre blend → ${genreName(next)}: meld over ${plan ? plan.phrases * 2 : '?'} bars, then ${ev.state.hold} bars`); }
+      else { this.owner.apply({ kind: 'genre', id: next }); this.event('blend', `genre blend → ${genreName(next)} for ${ev.state.hold} bars`); }
+      this.section(next);
+    }
+    this.steerDensity(deck);
+    const now = performance.now();
+    if (s.on && now - this.blendReportAt > 2000) {
+      this.blendReportAt = now; const st = ev.state;
+      void fetch('/api/broadcast/blend/now', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ stream: this.virtual?.id ?? 'station', genre: st.current, held: Math.round(st.held * 10) / 10, hold: st.hold, by: st.by }) }).catch(() => {});
+    }
+  }
   private schedule() {
     const cur = this.decks[this.decks.length - 1];
     if (!this.running) return;
+    this.evolve();
     if (!cur) { if (!this.loading) void this.playNext(); return; }
     if (cur.ending) return;
     if (this.remaining(cur) <= XFADE) {
@@ -463,6 +616,30 @@ export class BroadcastEngine {
     const base = this.settings?.overlay ?? OVERLAY_DEFAULTS, v = this.virtual;
     return v ? applyHide({ ...base, theme: v.theme ?? base.theme, lockup: v.lockup ?? base.lockup }, v.hide) : base;
   }
+  /** What Now Playing names while the music is made live: the ozo fm station (with its glyph), else the blend's genre.
+   *  Read every frame, so a card, Auto blend, the autopilot or a viewer's !station shows up with no step of its own. */
+  private onAirLabel(d: Deck): { label?: string; by?: 'station' | 'genre'; glyph?: OverlayGlyph | null } {
+    if (d.station) { const i = this.stationsMod?.STATIONS.findIndex((x) => x.id === d.station!.id) ?? -1; return { label: d.slot.title, by: 'station', glyph: i >= 0 && this.glyphsMod ? this.glyphsMod.stationGlyph(d.station.id, 'A', i) : null }; }
+    const cur = this.blend?.settings.on ? this.evolver.state.current : null;
+    return d.slot.kind === 'generate' && cur ? { label: genreName(cur), by: 'genre' } : {};
+  }
+  /** The list card chat asked for (or the cheat sheet cycling in), built from the same sheet as the chat replies. */
+  private listCard(): ListCard | null {
+    const l = this.fx?.list; if (!l || l.until < Date.now() || !this.sheetMod) return null;
+    const sh = this.sheetMod.sheet(this.looks.filter((x) => x.onAir)), m = this.stationsMod, gm = this.glyphsMod;
+    const glyph = (id: string) => { const i = m?.STATIONS.findIndex((x) => x.id === id) ?? -1; return i >= 0 && gm ? gm.stationGlyph(id, 'A', i) : null; };
+    if (l.kind === 'stations') return { title: 'stations', rows: sh.stations.map((x) => ({ label: x.title, hint: `!station ${x.word}`, glyph: glyph(x.id) })), foot: ['type !station and a name or a genre word'] };
+    if (l.kind === 'looks') return { title: 'looks', rows: sh.looks.slice(0, 30).map((x) => ({ label: x })), foot: [sh.looks.length > 30 ? `and ${sh.looks.length - 30} more · type !look and a name` : 'type !look and a name'] };
+    return { title: 'chat commands', rows: [
+      ...sh.stations.slice(0, 14).map((x) => ({ label: x.title, hint: x.word, glyph: glyph(x.id) })),
+    ], foot: [
+      `looks: ${sh.looks.slice(0, 8).join(', ') || 'type !looks'}${sh.looks.length > 8 ? ', …' : ''} · vibes: ${sh.vibes.join(', ')}`,
+      `!station <name> · !stations · !look <name> · !looks · !vibe <vibe> · !genre <name> · !vote <n> · !commands`,
+    ] };
+  }
+  private stationsMod: typeof import('../../../modules/ozo-fm/stations') | null = null;
+  private glyphsMod: typeof import('../../../modules/ozo-fm/glyphs') | null = null;
+  private sheetMod: typeof import('../../../modules/broadcast/chat/cheatsheet') | null = null;
   overlayState(): OverlayState {
     const d = this.decks.find((x) => !x.ending) ?? this.decks[this.decks.length - 1];
     const id = this.seq?.current, row = id ? this.looks.find((l) => l.id === id) : null;
@@ -470,7 +647,8 @@ export class BroadcastEngine {
     const t = new Date();
     const m = this.meter, level = Math.max(0, Math.min(1, (m.rms + 48) / 42));
     return {
-      now: d ? { title: d.slot.title, kind: d.slot.kind, progress } : null,
+      now: d ? { title: d.slot.title, kind: d.slot.kind, progress, ...this.onAirLabel(d) } : null,
+      list: this.listCard(),
       // an opaque folof preset over most of the frame is the look (ours); a see-through one keeps Holo's credit on screen
       look: this.folof && this.folof.mix >= 0.5 && !this.folof.seeThrough ? { name: this.folof.name, original: true, credit: null }
         : row ? { name: row.name, original: row.cls === 'original', credit: row.cls === 'original' ? null : row.credit } : id ? { name: getLook(id)?.name ?? id, original: false, credit: null } : null,
@@ -491,6 +669,7 @@ export class BroadcastEngine {
     for (let i = 0; i < this.bufL.length; i++) { const a = Math.abs(this.bufL[i]), b = Math.abs(this.bufR[i]); pk = Math.max(pk, a, b); sq += this.bufL[i] * this.bufL[i] + this.bufR[i] * this.bufR[i]; }
     const m = this.meter, rms = db(Math.sqrt(sq / (2 * this.bufL.length)));
     m.peak = Math.max(db(pk), m.peak - 0.5); m.rms = rms;
+    this.energy += (Math.max(0, Math.min(1, (rms + 48) / 42)) - this.energy) * 0.003;
     if (pk >= 0.989) m.clipAt = now;
     if (rms > -50) m.silentSince = 0; else if (!m.silentSince) m.silentSince = now;
     if (this.frames % 6 === 0) { const c = correlation(this.bufL, this.bufR); m.corr = c === null ? m.corr : m.corr === null ? c : m.corr * 0.7 + c * 0.3; }

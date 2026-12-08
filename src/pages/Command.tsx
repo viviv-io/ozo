@@ -8,6 +8,7 @@ import { TierBadge, TierSelect, shows, useTier } from '../ui/tier';
 import './command.css';
 import { Collapsible, PillButton, PrimaryButton, ShareLink } from 'maia-ui';
 import { openHref, phoneUrl, useTailnet } from '../ui/tailnet';
+import { TransportChip } from '../../modules/transport/TransportChip';
 
 type Change = 'read' | 'files' | 'live' | 'server';
 interface Item { id: string; title: string; what: string; cmd: string; changes: Change; runsOn: string; url?: string; needs?: string; verified?: string; tool?: { name: string }; run: 'confirm' | 'direct' | null; why?: string }
@@ -143,7 +144,7 @@ export default function Command({ cards, board }: { cards?: ReactNode; board?: R
   return (
     <div className="cc-page">
     <Page title="Command Center" line={<>Every command you run here, by what you're doing, and what needs you now. Each works from any folder: copy it into Terminal, or press Run where ozo may run it.{sheet?.python ? <> Python is <span className="mono">{sheet.python}</span>.</> : null}</>}
-      actions={<><input className="inp cc-search" type="search" placeholder="Search commands" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search commands" autoFocus /><TierSelect /></>}>
+      actions={<><TransportChip /><input className="inp cc-search" type="search" placeholder="Search commands" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search commands" autoFocus /><TierSelect /></>}>
       {err && <Empty>{err}</Empty>}
       {board}
       {cards && (board ? <Collapsible title="More Cards"><div className="cc-stack">{cards}</div></Collapsible> : <div className="cc-stack">{cards}</div>)}

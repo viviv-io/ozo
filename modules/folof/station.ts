@@ -11,11 +11,11 @@
 //  - Drift (drift.ts) works as on the overlay: a stream's `drift` (`voxel-shell:3,prism-drift:1 hold=90 meld=4`, or the
 //    overlay's own URL options on the page) moves between looks on its own; `drift …` lines change it live.
 //  - Comfort follows the app's settings (Reduce Motion gives the shader's still frame and holds the shell's script).
-import { driftFromQuery, driftSpecParams, type DriftPatch } from './drift';
+import { driftFromQuery, driftSpecParams, type DriftPatch, type DriftSettings } from './drift';
 import { analyserSource } from './feed';
 import type { Graph } from './graph';
 import { FolofPlayer } from './player';
-import { directorFor, presetById, presetGraph } from './presets';
+import { directorFor, presetById, presetGraph, PRESETS } from './presets';
 import { MELD_SECONDS, steerPlayer, type Steering } from './remote';
 
 export interface StationFolofOpts {
@@ -80,6 +80,10 @@ export class StationFolof {
   setDrift(spec: string | null): boolean { const d = stationDrift(spec); if (!d) return false; this.steer.ask({ drift: d }); return true; }
   /** The drift's state, for reports. */
   get drifting(): boolean { return this.steer.drift.settings.on; }
+  /** The loved, settled presets (the autopilot drifts between them when the stream has no drift set of its own). */
+  static loved(): string[] { return PRESETS.filter((x) => x.loved && !x.experimental).map((x) => x.id); }
+  /** The drift's settings now (the stream's autopilot keeps them, to put them back when it hands over). */
+  get driftSettings(): DriftSettings { return this.steer.drift.settings; }
 
   get name(): string { return presetById(this.preset)?.name ?? this.preset; }
   /** Holo stays drawn under the running graph (it drops its ground; `set ground 1` from the shell counts too). */

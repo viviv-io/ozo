@@ -7,6 +7,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { bus } from '../../modules/audio';
 import { toast } from '../api';
 import { PillButton } from 'maia-ui';
+import { routeAfterReload } from './routeAfterReload';
 
 const KEY = 'ozo.transport';
 interface UpdState { pending: string | null; subs: Set<() => void>; started: boolean }
@@ -36,7 +37,8 @@ function restore() {
   try {
     const t = JSON.parse(raw) as { src: string; title: string; time: number; playing: boolean; hash: string; at: number };
     if (Date.now() - t.at > 60_000 || !t.src) return;
-    if (t.hash && location.hash !== t.hash) location.hash = t.hash;
+    const back = routeAfterReload(location.hash, t.hash);
+    if (back) location.hash = back;
     bus.src = t.src; bus.title = t.title; bus.el.src = t.src;
     const seek = () => { bus.el.currentTime = t.time; };
     if (bus.el.readyState >= 1) seek(); else bus.el.addEventListener('loadedmetadata', seek, { once: true });

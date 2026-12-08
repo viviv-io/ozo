@@ -56,7 +56,7 @@ The same shell, one WKWebView per scene (`Ozo/PhoneApp.swift`; the Mac's AppKit 
 - Dark only, safe areas kept, downloads go to ozo's folder in Files. The icon is `tools/icon.svg`'s mark, full bleed.
 
 ```sh
-tools/install-ios.sh                  # Debug on Antares, Electra, Lyra and Pollux, launched muted
+tools/install-ios.sh                  # Debug on Antares, Deneb, Lyra and Pollux, launched muted
 tools/install-ios.sh --device Lyra    # one device; --release for the offline build; --no-launch
 ```
 

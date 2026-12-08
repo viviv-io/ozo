@@ -13,7 +13,7 @@ export class Bucket {
 }
 
 export interface LimitSettings { userBurst: number; userPerMinute: number; globalBurst: number; globalPerMinute: number; cooldownMs: Record<string, number> }
-export const LIMIT_DEFAULTS: LimitSettings = { userBurst: 2, userPerMinute: 3, globalBurst: 10, globalPerMinute: 30, cooldownMs: { look: 30_000, vibe: 20_000, next: 60_000, vowel: 5_000, vote: 0 } };
+export const LIMIT_DEFAULTS: LimitSettings = { userBurst: 2, userPerMinute: 3, globalBurst: 10, globalPerMinute: 30, cooldownMs: { look: 30_000, vibe: 20_000, next: 60_000, vowel: 5_000, vote: 0, more: 0, genre: 0, station: 60_000, stations: 30_000, looks: 30_000, commands: 60_000 } };
 
 export type Verdict = { ok: true } | { ok: false; why: 'user' | 'global' | 'cooldown' };
 

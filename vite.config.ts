@@ -40,7 +40,7 @@ export default FLAVOUR === 'fm' ? defineConfig(fmConfig()) : FLAVOUR === 'studio
   clearScreen: false,
   build: { outDir: `dist/${STATION ? 'station' : FLAVOUR}`, emptyOutDir: true, rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), lab: resolve(import.meta.dirname, 'holo-lab.html'), generate: resolve(import.meta.dirname, 'modules/generate/demo.html'), create: resolve(import.meta.dirname, 'modules/create/demo.html'), keys: resolve(import.meta.dirname, 'modules/keys/demo.html'), folofOverlay: resolve(import.meta.dirname, 'folof-overlay.html') } } },
   server: {
-    host: '127.0.0.1', port: 5847, strictPort: true,
+    host: '127.0.0.1', port: Number(process.env.OZO_VITE_PORT ?? 5847), strictPort: true, // OZO_VITE_PORT: a second checkout beside the first
     allowedHosts: ['.ts.net'], // your phone over `tailscale serve` (tailnet only; still bound to 127.0.0.1; HMR rides the same https port)
     fs: { allow: ['.', MAIA_UI, ARSENAL, PUSH_MAPPER] },
     watch: { ignored: ['**/src-tauri/**', '**/data/**'] },

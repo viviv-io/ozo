@@ -27,6 +27,7 @@ export const CAPTURE_SOURCES: readonly CaptureEntry[] = [
   { id: 'kepek', name: 'welew gravity-well sequencer', kind: 'audio', status: 'mounted', files: ['modules/kepek/KepekPage.tsx'] },
   { id: 'pipip', name: 'pipip tracker', kind: 'audio', status: 'mounted', files: ['modules/pipip/TrackerPage.tsx'] },
   { id: 'tumut', name: 'tumut drum machine', kind: 'audio', status: 'mounted', files: ['modules/tumut/TumutPage.tsx'] },
+  { id: 'nature', name: 'murum nature bed', kind: 'audio', status: 'mounted', files: ['modules/nature/NaturePage.tsx'] },
   { id: 'mixer', name: 'Mixer and the bus (any channel or bus, master included)', kind: 'audio', status: 'mounted', files: ['src/pages/Mixer.tsx'] },
   { id: 'player', name: 'The shared player', kind: 'audio', status: 'mounted', files: ['src/pages/Library.tsx'] },
   { id: 'fx', name: 'FX rack (kerek) and nobon demo', kind: 'audio', status: 'mounted', files: ['modules/fx/FxDemo.tsx'] },
@@ -53,7 +54,7 @@ export const CAPTURE_SOURCES: readonly CaptureEntry[] = [
 
 /** Which registry entry covers a route path. */
 export const ROUTE_TOOL: Readonly<Record<string, string>> = {
-  '/instruments': 'instruments', '/generate': 'generate', '/create': 'create', '/keys': 'keys', '/pipip': 'pipip', '/tumut': 'tumut', '/kepek': 'kepek',
+  '/instruments': 'instruments', '/generate': 'generate', '/create': 'create', '/keys': 'keys', '/pipip': 'pipip', '/tumut': 'tumut', '/murum': 'nature', '/kepek': 'kepek',
   '/mixer': 'mixer', '/library': 'player', '/holo': 'holo', '/broadcast': 'broadcast',
   '/eq': 'eq', '/fx': 'fx', '/folof': 'folof', '/retro': 'retro',
 };

@@ -99,6 +99,47 @@ The station catalog lives in `Broadcast/catalog.json` at the project root. That 
 
 A stream can show a folof preset (the Chrome voxel garden, the Hacker shell) instead of Holo, or over it, and be steered on air: `?folof=<preset>` on `#/broadcast`, `"folof"` on a virtual stream, or the folof picker on the Streams page. Every change fades or melds, never cuts. A drift (`"drift"` on the stream, or the overlay's `&drift=…` options) lets the looks evolve on their own. A line sent to `POST /api/folof/command` (from a chat session, the starfield dashboard or the folof page's shell) changes it on the next frame. Details: `modules/folof/README.md`, On the broadcast station.
 
+## Genre blend
+
+The station drifts through a weighted set of genres on its own (`blend.ts`): Generate's on-air genres or ozo fm's
+genre map (`fmGenres.ts`), each held for a number of bars between a minimum and a maximum, with density and morph
+drifting too. Viewers lean it with `!more <genre>` (only genres in the blend count). The Station dashboard and the
+Streams page have the panel (`src/pages/command/blend/BlendPanel.tsx`); every page reads `/api/broadcast/blend` once a
+second, so a change applies within a second, with no restart. Each move posts a folof `section` event, so a drift that
+follows the music moves on with it. Saved in `data/broadcast/blend.json`.
+
+## Autopilot
+
+When nothing has steered the stream for a while (2 minutes by default, 0.5 to 60), the autopilot steers it
+(`autopilot.ts`, the server's one in `pilot.ts`), smoothly, and any manual touch hands control straight back:
+- **Genre blend:** it plays the blend even when the blend is off (on Generate then, so no engine crossfade), within the
+  blend's genres, holding each genre half as long again. Pages read it as `/api/broadcast/blend?play=1`; the panel
+  still shows your own settings.
+- **folof:** it turns folof's drift on with "follow the music" (the set the stream had, else the loved looks), and
+  rides its hold on the music's energy every 10 seconds: 120 s when quiet, 45 s when busy. Drift already had "follow"
+  (it moves on at each section event); the autopilot adds the energy ride and turning it on. Your drift comes back as
+  it was when you take over.
+- **Scenes:** a stream's pinned Holo look is let go, so the looks meld on by themselves (32 bars or 75 s, 4-bar melds),
+  and the pin melds back in when you take over.
+- **Overlays** stay as you set them: they switch on and off at once, and the autopilot never cuts.
+- **ozo fm stations (Auto blend):** the Streams page shows ozo fm's sixteen stations (its own list, glyphs and
+  clock; maia-ui's StationGrid). Tune in makes the stream play that synced station (`POST /api/broadcast/station`,
+  a touch), joined where fm's shared clock says, crossfading on the playing station's next bar line; the stream's own
+  live tile goes back to the genre blend, and the studio songs station plays on a stream of its own. The one on the
+  stream is highlighted. The Auto blend button hands the steering to the autopilot at once
+  (`POST /api/broadcast/autopilot/engage`), which then moves to one of the three nearest stations on the genre map
+  (never one of the last four) every N of the station's sections (3 by default, `stationTune.ts`). Picking a card
+  hands control back. The tuned station is saved with the settings, so it survives a restart or a station switch.
+
+A touch is any folof line not from the autopilot (the starfield dashboard, a shell, a chat session's steer), a blend or
+card change on the dashboard, a Streams page `set` or owner line, an owner chat command, or
+`POST /api/broadcast/autopilot/touch {from}` from anything else. The station has no MIDI steering yet; a controller
+would send that touch. Changing the autopilot's own settings is not a touch, except turning it off while it steers.
+`GET /api/broadcast/autopilot` says who steers and since when (loopback pages on other ports may read it, for the
+starfield folof dashboard); `POST` changes the settings, saved in `data/broadcast/autopilot.json`. The card
+(`src/pages/command/autopilot/AutopilotCard.tsx`) sits on the Station dashboard, the Streams page and the folof
+dashboard: "Autopilot on, steering since 12:04" or "You're steering", an off switch and "Auto after N min".
+
 ## Looks
 
 Every Holo look carries a licence class:
@@ -127,6 +168,25 @@ Space is off by default.
 - **Polls** take over when the crowd grows. Winners apply at track boundaries.
 - **Off switch:** one switch turns all of it off.
 - **Logging:** the change log keeps hashes only, never names or messages.
+
+### Viewers: stations, lists and the cheat sheet
+
+- `!station <name>` asks for one of ozo fm's 14 synced stations (never the stream's own live station or the studio
+  songs one). Names, close spellings and genre words work (`garage`, `dnb`, `amen`, `footwork`, `lofi`, `techno`;
+  `chat/stations.ts`). One a minute for the whole chat. In a quiet chat it tunes the stream at once (a crossfade on a
+  bar line); in a busy one it counts toward a station poll. `!lock` stops it. A viewer's pick doesn't hand control
+  back from the autopilot: Auto blend moves on from it after its sections.
+- `!stations`, `!looks` and `!commands` (or `!help`) show a list on stream for a few seconds: the stations with their
+  glyphs and the word that picks each, the looks, or the cheat sheet (stations, looks, vibes and commands). The cheat
+  sheet also cycles in every 10 minutes (`sheetEveryMin` in the chat settings; 0 turns that off).
+- `!genre <name>` is the same gentle lean as `!more`: a vote toward a genre in the blend.
+- The bot answers the lists in chat with one short line, at most one every 15 seconds, only with a linked Twitch
+  account and `"reply": true` under `chat.twitch` in station.json (off by default). Fixed words only.
+- One source for all of it (`chat/cheatsheet.ts`): the on-stream card, the chat replies, the Twitch About panels
+  (three, ready to copy on the Streams page) and the Streams page's Viewer commands card, which also shows what viewers
+  asked for lately. Twitch can't autocomplete bot commands, so these stand in for it.
+- Now Playing names what is on air: the ozo fm station with its glyph, or the blend's genre, updated every frame, so
+  a card, Auto blend, the autopilot or a viewer's `!station` shows up on its own.
 
 ### Owner commands
 

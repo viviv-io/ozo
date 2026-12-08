@@ -7,7 +7,7 @@ import { Badge, Collapsible, CopyButton, EmptyState, GlassCard, LinkButton, Pill
 import { Page } from '../../../ui/bits';
 import Approve, { hostOf } from './Approve';
 import { Attention, CardActions, GatePrompt, SitePreview } from './SiteCards';
-import { behindText, CHECKS, grams, load, loadStatus, pollMs, stateTone, TITLES, when, type Overview, type Row, type Run, type Site, type Status } from './api';
+import { age, behindText, CHECKS, grams, load, loadStatus, pollMs, refusal, splitWaiting, stateTone, TITLES, when, type Awaiting, type Overview, type Row, type Run, type Site, type Status } from './api';
 import '../../command.css';
 import './sites.css';
 
@@ -23,18 +23,46 @@ const secs = (ms: number) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)} min ${M
 const trend = (t: number) => `${t >= 0 ? '+' : ''}${t}%`;
 /** The redeploy pipeline (deploy-pipeline): bundle and build stats, and previews waiting for the owner's yes with
  *  the exact approve command to copy (nothing here deploys). */
+/** One waiting build: when it was built, how long ago, its commit's subject, its smoke state, and (only when it can go live) Approve.
+ *  A build whose smoke did not pass, or that a newer one replaced, is greyed with the reason. */
+function WaitingRow({ a, site, address, onDone, latest }: { a: Awaiting; site: string; address: string | null; onDone?: () => void; latest: boolean }) {
+  const why = refusal(a);
+  return (
+    <div className={`si-wait-row${why ? ' is-off' : ''}${latest ? ' is-latest' : ''}`}>
+      <span className="si-row">
+        {latest ? <Badge tone="info" dot>Latest</Badge> : null}
+        <span className="si-when">{when(a.at) || 'time unknown'}</span>
+        <span className="faint">{a.at ? `built ${age(a.at)}` : ''}</span>
+        <Badge tone={stateTone(a.smoke)} dot>smoke {a.smoke || 'not run'}</Badge>
+        <a className="mono" href={a.url} target="_blank" rel="noreferrer">{a.commit}</a>
+        {a.summary ? <span className="faint">{a.summary.split(' · ').slice(1).join(' · ')}</span> : null}
+      </span>
+      {a.subject ? <span className="si-subject">{a.subject}</span> : null}
+      <span className="si-row">
+        <CopyButton text={a.approve} label="Copy approve command" doneLabel="Copied" />
+      </span>
+      <Approve site={site} host={hostOf(address, site)} address={address} a={a} onDone={onDone} />   {/* shows why when it cannot go live */}
+    </div>
+  );
+}
+function Waiting({ p, site, address, onDone }: { p: NonNullable<Site['pipeline']>; site: string; address: string | null; onDone?: () => void }) {
+  const { latest, older } = splitWaiting(p.awaiting);
+  if (!latest) return null;
+  return (
+    <Fact k="Waiting for your yes">
+      <WaitingRow a={latest} site={site} address={address} onDone={onDone} latest />
+      {older.length > 0 && <Collapsible title={`Older builds (${older.length})`} storageKey={`si-older-${site}`}>{older.map((a) => <WaitingRow key={`${a.commit}-${a.dist}`} a={a} site={site} address={address} onDone={onDone} latest={false} />)}</Collapsible>}
+    </Fact>
+  );
+}
+
 function PipelineFacts({ p, site, address, onDone }: { p: NonNullable<Site['pipeline']>; site: string; address: string | null; onDone?: () => void }) {
   return (
     <dl className="si-facts">
       {p.gzip && <Fact k="Bundle (gz)"><span className="si-row"><span className="mono">{kb(p.gzip.last)}</span><span className="faint">median {kb(p.gzip.median)}, p90 {kb(p.gzip.p90)}, trend {trend(p.gzip.trendPct)} over {p.gzip.n}</span>{p.gzip.n > 1 && p.gzip.trendPct > 10 ? <Badge tone="warn" dot>growing</Badge> : null}</span></Fact>}
       {p.build && <Fact k="Build time"><span className="si-row"><span className="mono">{secs(p.build.last)}</span><span className="faint">median {secs(p.build.median)}, p90 {secs(p.build.p90)}, trend {trend(p.build.trendPct)}</span></span></Fact>}
       {p.error && <Fact k="Pipeline"><Badge tone="error" dot>{p.error}</Badge></Fact>}
-      {p.awaiting.map((a) => (
-        <Fact key={`${a.commit}-${a.dist}`} k="Waiting for your yes">
-          <span className="si-row"><a className="mono" href={a.url} target="_blank" rel="noreferrer">{a.commit}</a><Badge tone={stateTone(a.smoke)} dot>smoke {a.smoke}</Badge>{a.summary ? <span className="faint">{a.summary.split(' · ').slice(1).join(' · ')}</span> : null}<CopyButton text={a.approve} label="Copy approve command" doneLabel="Copied" /></span>
-          <Approve site={site} host={hostOf(address, site)} address={address} a={a} onDone={onDone} />
-        </Fact>
-      ))}
+      <Waiting p={p} site={site} address={address} onDone={onDone} />
     </dl>
   );
 }

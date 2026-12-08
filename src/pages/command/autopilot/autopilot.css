@@ -1,0 +1,6 @@
+/* The autopilot card (AutopilotCard.tsx): dark, maia-ui tokens only. */
+.ap-card { display: flex; flex-direction: column; gap: var(--space-2, 8px); margin-bottom: var(--space-3, 12px); min-width: 0; }
+.ap-card h2 { margin: 0; font-size: var(--text-lg, 18px); }
+.ap-head { display: flex; align-items: center; gap: var(--space-2, 8px); flex-wrap: wrap; }
+.ap-card .dim { color: var(--ink-dim); margin: 0; }
+.ap-small { font-size: var(--text-sm, 13px); }

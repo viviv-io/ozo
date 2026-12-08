@@ -24,6 +24,14 @@ describe('attentionOf', () => {
     const older = attentionOf(ov([site({ live: { at: '2026-12-07T09:00:00Z', smoke: null } })], { 'ozo-fm': [fail] }));
     expect(older).toEqual([]);
   });
+  test('a failure is cleared by a later smoke test that passed on the same site', () => {
+    const fail = { kind: 'fail', at: '2026-12-07T05:00:00Z', commit: 'bfb8692', target: 'preview', step: 'smoke', note: 'the page did not render' };
+    const pass = { kind: 'smoke', at: '2026-12-07T06:00:00Z', commit: 'c0ffee1', target: 'preview', smoke: { result: 'pass' } };
+    const live = site({ live: { at: '2026-12-07T01:00:00Z', smoke: null } });
+    expect(attentionOf(ov([live], { 'ozo-fm': [pass, fail] }))).toEqual([]);                                  // newest first: the pass is after the fail
+    expect(attentionOf(ov([live], { 'ozo-fm': [fail, { ...pass, at: '2026-12-07T04:00:00Z' }] })).map((i) => i.kind)).toEqual(['Smoke Test']);   // a pass before it does not clear it
+    expect(attentionOf(ov([live], { 'ozo-fm': [{ ...pass, smoke: { result: 'fail' } }, fail] })).length).toBe(1);   // a failing smoke does not clear it
+  });
   test('failures come before warnings', () => {
     const items = attentionOf(ov([site({ gate: { pin: 'failed', owner: 'on' } }), site({ id: 'b', health: { state: 'down', code: null } })]));
     expect(items.map((i) => i.sev)).toEqual(['bad', 'warn']);

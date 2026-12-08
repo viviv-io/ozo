@@ -7,7 +7,7 @@
 import { body, fail, json, type Ctx } from '../../server/http';
 import { ownerHere } from '../tailnet';
 import * as sites from './index';
-import { approveArgs, checkApprove, mintNonce, runDeploy, sameOrigin, takeNonce, type Run } from './approve';
+import { approveArgs, explainRefusal, checkApprove, mintNonce, runDeploy, sameOrigin, takeNonce, type Run } from './approve';
 
 export interface Deps extends sites.Deps { owner?: (c: Ctx) => boolean; run?: Run; dryRun?: boolean }
 
@@ -27,7 +27,9 @@ export function makeRoutes(d: Deps = {}) {
         if (!chk.ok) return fail(chk.why, chk.status);
         const dry = d.dryRun ?? process.env.OZO_APPROVE_DRY_RUN === '1';
         const r = await (d.run ?? runDeploy)(approveArgs(b.site as string, b.commit as string, b.dist as string, dry));
-        return json({ ok: r.code === 0, dryRun: dry, message: r.out.split('\n').slice(-6).join('\n'), url: r.code === 0 && !dry ? chk.row.url : null }, r.code === 0 ? 200 : 502);
+        const message = r.out.split('\n').slice(-6).join('\n');
+        // A refusal comes back as plain words in `error` (the page shows it), with the tool's own text in `message`.
+        return json({ ok: r.code === 0, dryRun: dry, message, url: r.code === 0 && !dry ? chk.row.url : null, ...(r.code === 0 ? {} : { error: explainRefusal(r.out) }) }, r.code === 0 ? 200 : 502);
       }
       if (m !== 'GET') return fail('GET only', 405);
       if (p === '/api/sites/nonce') return sameOrigin(c.req, c.url) ? json({ nonce: mintNonce() }) : fail('only the Sites page itself can ask', 403);

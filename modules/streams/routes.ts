@@ -8,6 +8,7 @@ import { fail, json, type Ctx } from '../../server/http';
 import { readConfig } from '../broadcast/config';
 import { APP } from '../library';
 import { hostAllowed, originAllowed, tailnetName } from './access';
+import { pilot } from '../broadcast/pilot';
 
 export const MANAGER = `http://127.0.0.1:${Number(process.env.OZO_STREAMS_PORT ?? 5849)}`;
 const sh = (args: string[]) => { try { const r = Bun.spawnSync(args, { stdout: 'pipe', stderr: 'ignore', cwd: APP }); return r.exitCode === 0 ? new TextDecoder().decode(r.stdout) : ''; } catch { return ''; } };
@@ -53,6 +54,8 @@ export async function routes({ req, p, m, url }: Ctx): Promise<Response | null> 
   }
   // everything else goes to the manager as it is (thumbnails come back as JPEG)
   const rest = p.slice('/api/streams'.length) || '';
+  // changing what a stream shows or plays, or an owner line to it, is steering: the autopilot hands control back
+  if (m === 'POST' && /^\/[^/]+\/(set|owner)$/.test(rest)) pilot.touch('streams');
   const r = await ask(`/streams${rest}`, { method: m, headers: m === 'GET' || m === 'DELETE' ? {} : { 'content-type': 'application/json' }, body: m === 'GET' || m === 'DELETE' ? undefined : await req.text() });
   if (!r) return fail('the stream manager is not running', 503);
   return new Response(r.body, { status: r.status, headers: { 'content-type': r.headers.get('content-type') ?? 'application/json', 'cache-control': 'no-store', ...(r.headers.get('x-frame-at') ? { 'x-frame-at': r.headers.get('x-frame-at')! } : {}) } });

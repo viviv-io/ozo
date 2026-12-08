@@ -66,3 +66,14 @@ export const runDeploy: Run = async (args) => {
   const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
   return { code: await p.exited, out: `${out}${err}`.trim() };
 };
+
+/** The deploy tool's refusal, in plain words with what to do. Unknown text is shown as the tool wrote it (its last line). */
+export function explainRefusal(out: string): string {
+  const t = out.trim();
+  if (/not on main/i.test(t)) return "This build's commit is no longer on main. Use the latest row.";
+  if (/dist.*(differs|mismatch|does not match)|different dist/i.test(t)) return 'This build changed since the page loaded. Reload the page and use the latest row.';
+  if (/smoke/i.test(t) && /(fail|did not pass|partial)/i.test(t)) return "This build's smoke test did not pass, so it cannot go live.";
+  if (/already (live|approved)/i.test(t)) return 'This build is already live.';
+  const last = t.split('\n').map((l) => l.trim()).filter(Boolean).pop();
+  return last ? `The deploy tool refused: ${last.slice(0, 200)}` : 'The deploy tool refused, without saying why. Reload the page and try the latest row.';
+}

@@ -4,6 +4,7 @@ import { lazy, Suspense } from 'react';
 import { useRoute } from '../../router';
 import Command from '../Command';
 import Board from './board/Board';
+import ApproveInbox from './inbox/ApproveInbox';
 
 const Privacy = __OZO_DEV__ ? lazy(() => import('./Privacy')) : null;
 const PrivacyCard = __OZO_DEV__ ? lazy(() => import('./PrivacyCard')) : null;
@@ -82,6 +83,6 @@ export default function CommandRoot() {
   // The cards sit under the Command center's header (Command draws it), with room between them.
   // The Command Center is the Card Board (dev build); the older cards sit under it in one fold so nothing is lost.
   const more = <>{FetefCard && <Suspense fallback={null}><FetefCard /></Suspense>}{HealthCard && <Suspense fallback={null}><HealthCard /></Suspense>}{PromoCard && <Suspense fallback={null}><PromoCard /></Suspense>}{WebRailCard && <Suspense fallback={null}><WebRailCard /></Suspense>}{CloudflareCard && <Suspense fallback={null}><CloudflareCard /></Suspense>}{TimelineCard && <Suspense fallback={null}><TimelineCard /></Suspense>}{RecordsCard && <Suspense fallback={null}><RecordsCard /></Suspense>}{ScriptsCard && <Suspense fallback={null}><ScriptsCard /></Suspense>}{DocsCard && <Suspense fallback={null}><DocsCard /></Suspense>}{SizesCard && <Suspense fallback={null}><SizesCard /></Suspense>}{SitePinCard && <Suspense fallback={null}><SitePinCard /></Suspense>}{BroadcastCard && <Suspense fallback={null}><BroadcastCard /></Suspense>}{PrivacyCard && <Suspense fallback={null}><PrivacyCard /></Suspense>}</>;
-  if (__OZO_DEV__) return <Command board={<Board />} cards={more} />;
+  if (__OZO_DEV__) return <Command board={<><ApproveInbox /><Board /></>} cards={more} />;
   return <Command cards={more} />;
 }

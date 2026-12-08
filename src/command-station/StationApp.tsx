@@ -6,9 +6,11 @@ import { EffectsProvider, GlassCard, LinkButton, PillButton, Tabs, ToastStack, c
 import { on, type Job } from '../api';
 import { navigate, useRoute } from '../router';
 import { ConfirmHost, RunLog } from '../ui/bits';
+import { FindHost } from '../../modules/find/FindHost';
 import { StationSearch, StationSearchButton } from '../../modules/fetef/StationSearch';
 // The viviv mark (direction A, Signal: the pass's default; no direction picked yet), from viviv-site's favicon.
 const vivivMark = new URL('./viviv-mark.svg', import.meta.url).href;
+import { useInbox } from '../pages/command/inbox/ApproveInbox';
 import './station.css';
 
 const CommandRoot = lazy(() => import('../pages/command/Root'));
@@ -55,6 +57,13 @@ export const picksUrl = (loc: { protocol: string; hostname: string } = location)
 /** Inside the Mac, iPhone and iPad apps (their user agent says so), the app's own tabs replace this header. */
 export const inApp = (ua = typeof navigator === 'undefined' ? '' : navigator.userAgent) => ua.includes('viviv-command-station/');
 
+/** The rail's count of what waits for his yes; it opens the Approve inbox at the top of the Command center. */
+function ApproveChip() {
+  const { v } = useInbox(60_000);
+  if (!v) return null;
+  return <PillButton size="sm" onClick={() => { navigate('/command'); setTimeout(() => document.getElementById('approve')?.scrollIntoView({ block: 'start' }), 80); }}>{`Approve (${v.count})`}</PillButton>;
+}
+
 export function StationApp() {
   const { sub } = useRoute();
   const embedded = inApp();
@@ -74,17 +83,19 @@ export function StationApp() {
           <nav className="st-tabs" aria-label="Command center places">
             <Tabs label="Command center places" value={placeOf(sub)} tabs={PLACES} onChange={(v) => navigate(`/command${v}`)} />
           </nav>
+          <ApproveChip />
           <StationSearchButton />
           <LinkButton href={picksUrl()} variant="pill" size="sm" external>Design picks</LinkButton>
           <LinkButton href="/#/" variant="pill" size="sm" external>Open ozo</LinkButton>
         </header>}
-        {embedded && <div className="st-rail"><StationSearchButton /></div>}
+        {embedded && <div className="st-rail"><ApproveChip /><StationSearchButton /></div>}
         <main className="st-main">
           <Suspense fallback={<p className="faint st-loading">Loading…</p>}><CommandRoot /></Suspense>
         </main>
       </div>
       <Runs />
       <StationSearch />
+      <FindHost />
       <ConfirmHost />
       <Toasts />
     </EffectsProvider>

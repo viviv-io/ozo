@@ -114,6 +114,10 @@ if (batonRoutes) MODULES.push(batonRoutes.routes);
 // restart: the page on this Mac only, behind a confirm. A public server never imports it.
 const stationSourceRoutes: typeof import('../modules/station-source/routes') | null = DEV ? await import('../modules/station-source/routes') : null;
 if (stationSourceRoutes) MODULES.push(stationSourceRoutes.routes);
+// Approve inbox (top of the Command center): what needs the owner's yes, with a button each. Dev server only. Reads: this Mac
+// or its owner on the tailnet; agents post asks from this Mac; decide and merge need the page's own click and a nonce.
+const inboxRoutes: typeof import('../modules/inbox/routes') | null = DEV ? await import('../modules/inbox/routes') : null;
+if (inboxRoutes) MODULES.push(inboxRoutes.routes);
 const stationRoutes: typeof import('../modules/station/routes') | null = DEV ? await import('../modules/station/routes') : null;
 if (stationRoutes) MODULES.push(stationRoutes.routes);
 // fetef (#/command/fetef and the overlay): its server index (sounds, captures, fm, loves, passes, servers) and docs search;

@@ -60,8 +60,19 @@ function watchBlocked(ctx: AudioContext): void {
   setTimeout(check, 1500);
 }
 
+const HEAD_KEY = 'ozo.radio.headroom';
+type Head = 'low' | 'balanced' | 'safe';
+const readHead = (): Head => { const v = read(HEAD_KEY); return v === 'low' || v === 'safe' ? v : 'balanced'; };
+
 export const radio = {
+  /** The scheduler headroom mode (ozo-fm/headroom.ts): how far ahead the radio writes notes; remembered. */
+  headroomMode: (): Head => readHead(),
+  setHeadroom(m: Head): void { write(HEAD_KEY, m); inner.player?.setHeadroom(m); set({}); },
+  /** What the scheduler is doing now (null while the radio is off). */
+  headroom: () => inner.player?.headroom() ?? null,
   get: (): RadioState => inner.s,
+  /** The radio's AudioContext once it has played (the global transport matches it to its source). */
+  context: (): AudioContext | null => inner.ctx,
   subscribe(f: Listener): () => void { inner.subs.add(f); return () => { inner.subs.delete(f); }; },
   stations: (): Station[] => inner.stations,
   /** Load the full station list now (no sound: the picker shows every station before the first Play). */
@@ -81,6 +92,7 @@ export const radio = {
       const synced = syncedId(inner.s.station);
       const p = await start(ctx, ctx.destination, { volume: inner.s.volume, target: -16, ...(synced ? { station: synced } : {}) });
       inner.player = p;
+      p.setHeadroom(readHead());
       if (!synced) tune(p, inner.s.station);
       watchBlocked(ctx);
       p.onNow((n) => { nowKey.publish('radio', n.key); const t = syncedId(inner.s.station) ? `${titleOf(inner.s.station)} · ` : ''; set({ now: `${t}${n.genre} · ${n.key} · ${n.bpm} BPM` }); });

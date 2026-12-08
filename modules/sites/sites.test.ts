@@ -189,3 +189,24 @@ describe('rollback events', () => {
     expect(liveOf(rows)).toMatchObject({ kind: 'rollback', commit: 'aaa1111', deploymentId: 'd-a' });
   });
 });
+
+import { withSubjects } from './index';
+test('withSubjects: each waiting build gets its commit subject, one line; none without a checkout or for a bad hash', () => {
+  const p = { state: 'awaiting', error: null, gzip: null, build: null, lastSummary: null, awaiting: [
+    { commit: 'abc1234', url: '', smoke: 'pass', summary: '', approve: '', dist: '', at: '', superseded: false, subject: null, onMain: null },
+    { commit: 'not a sha', url: '', smoke: 'pass', summary: '', approve: '', dist: '', at: '', superseded: false, subject: null, onMain: null }] };
+  const run = (args: string[]) => (args[0] === 'merge-base' ? { code: args[2] === 'abc1234' ? 0 : 1, out: '' } : { code: 0, out: `${args[3]} subject line\nbody` });
+  const r = withSubjects(p, '/repo', run)!;
+  expect(r.awaiting[0]!.subject).toBe('abc1234 subject line');
+  expect(r.awaiting[0]!.onMain).toBe(true);
+  expect(r.awaiting[1]!.subject).toBeNull();
+  expect(withSubjects(p, null, run)).toBe(p);
+  expect(withSubjects(null, '/repo', run)).toBeNull();
+});
+
+test('withSubjects: a commit that is not on main (or not in the checkout) is marked off main', () => {
+  const row = (commit: string) => ({ commit, url: '', smoke: 'pass', summary: '', approve: '', dist: '', at: '', superseded: false, subject: null, onMain: null });
+  const p = { state: 'awaiting', error: null, gzip: null, build: null, lastSummary: null, awaiting: [row('a96da1d'), row('61a8a19')] };
+  const run = (args: string[]) => (args[0] === 'merge-base' ? { code: args[2] === '61a8a19' ? 0 : 128, out: '' } : { code: 128, out: '' });
+  expect(withSubjects(p, '/repo', run)!.awaiting.map((a) => a.onMain)).toEqual([false, true]);
+});

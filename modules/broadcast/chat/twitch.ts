@@ -2,7 +2,8 @@
 // "chat": { "twitch": { "enabled": true, "channel": "<channel>" } }. It reads anonymously (as justinfan<number>, no
 // PASS line) until an account is linked: an OAuth token in the Keychain (service ozo-twitch-chat-token) plus
 // "login" in station.json. The token is read at connect, kept in memory, sent only to Twitch, and redacted from every
-// error and status. Reading only: it never sends a chat message.
+// error and status. It reads; it sends a chat line only for the cheat sheet's short replies (!stations, !looks,
+// !commands), and only with a linked account and "reply": true in station.json (off by default). Fixed words only.
 //  - Tags (twitch.tv/tags) give roles: broadcaster is the owner, mod the moderators. Viewers are hashed from user-id.
 //  - Bits (a cheer) count like a Super Chat; sub, resub, subgift and submysterygift (USERNOTICE) are subscribers.
 //    Both fire a flourish. PING gets PONG; RECONNECT, a close or an error reconnects with backoff.
@@ -16,14 +17,14 @@ import { userHash, type ChatKind, type ChatMessage, type ChatRole, type ChatSour
 export const TWITCH_TOKEN_SERVICE = 'ozo-twitch-chat-token';
 export const TWITCH_IRC = 'wss://irc-ws.chat.twitch.tv:443';
 
-export interface TwitchConfig { enabled: boolean; channel: string | null; login: string | null }
+export interface TwitchConfig { enabled: boolean; channel: string | null; login: string | null; reply?: boolean }
 const NAME = /^[a-z0-9_]{3,25}$/;
 export function readTwitchConfig(file = configFile()): TwitchConfig {
   let t: Partial<TwitchConfig> = {};
   try { if (existsSync(file)) t = (JSON.parse(readFileSync(file, 'utf8')) as { chat?: { twitch?: Partial<TwitchConfig> } }).chat?.twitch ?? {}; } catch { /* defaults */ }
   const ch = typeof t.channel === 'string' ? t.channel.replace(/^#/, '').toLowerCase() : '';
   const login = typeof t.login === 'string' ? t.login.toLowerCase() : '';
-  return { enabled: t.enabled === true, channel: NAME.test(ch) ? ch : null, login: NAME.test(login) ? login : null };
+  return { enabled: t.enabled === true, channel: NAME.test(ch) ? ch : null, login: NAME.test(login) ? login : null, reply: t.reply === true };
 }
 
 // ---------- IRC lines ----------
@@ -130,6 +131,15 @@ export class TwitchSource implements ChatSource {
     }
     const m = toMessage(l, this.d.salt, this.now());
     if (m) this.on?.(m);
+  }
+  /** One line to the channel's chat: only with a linked account, "reply": true, and while joined. No newlines, no
+   *  slash or dot commands, at most 480 characters. Returns whether it went. */
+  say(text: string): boolean {
+    const c = this.cfg(), s = this.sock;
+    if (!c.reply || !this.account || !this.joined || !s || !c.channel) return false;
+    const t = text.replace(/[\r\n\u0000-\u001f]+/g, ' ').replace(/^[/.]+/, '').trim().slice(0, 480);
+    if (!t) return false;
+    try { s.send(`PRIVMSG #${c.channel} :${t}`); return true; } catch (e) { this.fail(e); return false; }
   }
   stop() { this.running = false; this.on = null; this.token = null; const s = this.sock; this.sock = null; try { s?.close(); } catch { /* closed */ } this.why = 'off'; }
   status(): SourceStatus { return { name: this.name, on: this.running && this.joined, why: this.why, lastError: this.lastError, mode: this.account ? 'account' : 'anonymous', reconnects: this.reconnects }; }

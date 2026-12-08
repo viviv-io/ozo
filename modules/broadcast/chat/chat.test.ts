@@ -341,3 +341,24 @@ test('Twitch owner: verified tags only; a Shared Chat guest (another room) is a 
   expect(role('badges=;display-name=ozofm;user-id=5;room-id=1', '@badges=broadcaster/1 !drop')).toBe('viewer'); // a body can't fake tags
   expect(role('badges=moderator/1;mod=1;user-id=5;room-id=1')).toBe('moderator');
 });
+
+test('!more votes toward a genre in the blend, by alias too; locked or unknown genres do nothing', () => {
+  expect(parseCommand('!more dnb', LOOKS)).toEqual({ kind: 'more', q: 'dnb' });
+  expect(parseCommand('!more amapiano', LOOKS)).toEqual({ kind: 'more', q: 'amapiano' });
+  expect(parseCommand('!more polka', LOOKS)).toBeNull();
+  const now = { t: 9_000_000 }, dir = mkdtempSync(join(tmpdir(), 'ozo-chat-'));
+  const votes: [string, string][] = [];
+  const c = new ChatController({ looks: () => LOOKS, songs: () => SONGS, dataDir: dir, now: () => now.t, youtube: false, twitch: false, rand: seeded(3), genreVote: (u, g) => { votes.push([u, g]); return 'counted'; } });
+  c.receive({ id: '1', at: now.t, userHash: 'aaaa1111', text: '!more jungle', kind: 'text', role: 'viewer', platform: 'twitch' });
+  expect(votes).toEqual([['aaaa1111', 'jungle']]);
+  expect(c.status().last[0]).toMatchObject({ what: '!more jungle' });
+  // poll mode counts the vote too (votes add up; they never start a poll)
+  c.setSettings({ mode: 'poll' }); c.tick();
+  now.t += 60_000;
+  c.receive({ id: '2', at: now.t, userHash: 'bbbb2222', text: '!more ambient', kind: 'text', role: 'viewer', platform: 'twitch' });
+  expect(votes.at(-1)).toEqual(['bbbb2222', 'ambient']);
+  c.receive({ id: '3', at: now.t, userHash: 'oooo0000', text: '!lock', kind: 'text', role: 'owner', platform: 'twitch' });
+  now.t += 60_000;
+  c.receive({ id: '4', at: now.t, userHash: 'cccc3333', text: '!more techno', kind: 'text', role: 'viewer', platform: 'twitch' });
+  expect(votes).toHaveLength(2);
+});
