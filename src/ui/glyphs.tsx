@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { engineByName } from '../brand/engine-icons';
 import { MonoGlyph } from '../brand/engine-icons/MonoGlyph';
+import { genGlyphPath } from '../../modules/pops/glyphGen';
 
 const P: Record<string, ReactNode> = {
   dot: <circle cx="8" cy="8" r="2.2" />,
@@ -70,10 +71,12 @@ export function Glyph({ name, size = 14, title }: { name: string; size?: number;
   // 'engine:<name>': an engine's own mono glyph (src/brand/engine-icons), for engine pages in the rail and palette.
   const eng = name.startsWith('engine:') ? engineByName(name.slice(7)) : undefined;
   if (eng) return <MonoGlyph engine={eng} size={size} title={title} />;
+  // 'gen:<motif>.<accent>.<corner>': a glyph generated for a pop with none of its own (modules/pops/glyphGen.ts), same style.
+  const gen = name.startsWith('gen:') ? genGlyphPath(name) : undefined;
   return (
     <svg className="glyph" width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden={title ? undefined : true} role={title ? 'img' : undefined}>
       {title && <title>{title}</title>}
-      {P[name] ?? P.dot}
+      {gen ? <path d={gen} /> : P[name] ?? P.dot}
     </svg>
   );
 }

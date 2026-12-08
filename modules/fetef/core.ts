@@ -42,6 +42,8 @@ export interface Entry {
   up?: boolean;
   /** What Enter does, in words (starfield actions: "Show", "Open, confirm shows"). */
   verb?: string;
+  /** Its own glyph (a src/ui/glyphs name) instead of its kind's: a pop's command shows the pop's icon. */
+  glyph?: string;
 }
 
 export interface Scope { id: string; label: string; prefix: string; words: readonly string[]; kinds: readonly Kind[] }

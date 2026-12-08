@@ -245,7 +245,7 @@ export function Fetef({ mode, profile = 'ozo' }: { mode: 'overlay' | 'page'; pro
     : null;
   const items: DeckItem[] = pickItems ?? [...waiting.map((entry) => ({ entry, score: 0, section: 'Designs waiting' })), ...found].map((f) => ({
     id: f.entry.id, label: f.entry.title, sub: f.entry.sub, section: f.section, kind: KIND_LABEL[f.entry.kind],
-    icon: <Glyph name={GLYPH[f.entry.kind]} size={13} />, chord: f.entry.chord, pinned: s.pins.includes(f.entry.id),
+    icon: <Glyph name={f.entry.glyph ?? GLYPH[f.entry.kind]} size={13} />, chord: f.entry.chord, pinned: s.pins.includes(f.entry.id),
     meta: f.entry.kind === 'server' && f.entry.up !== undefined ? <span className={`fetef-dot ${f.entry.up ? 'up' : 'down'}`} aria-label={f.entry.up ? 'running' : 'not running'} /> : undefined,
   }));
   if (!shown) return null;

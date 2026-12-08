@@ -25,11 +25,11 @@ describe('pops panel list', () => {
     expect(readPins('nope')).toEqual([]);
     expect(readPins('["a",3]')).toEqual(['a']);
   });
-  test('glyph: its own, else the engine named first in the title, else the pop glyph', () => {
+  test('glyph: its own, else the engine named first in the title, else one generated from its words', () => {
     const has = (n: string) => n === 'kuruk';
     expect(popGlyph(L[0]!, has)).toBe('radio');
     expect(popGlyph(L[2]!, has)).toBe('engine:kuruk');
-    expect(popGlyph(L[3]!, has)).toBe('pop');
+    expect(popGlyph(L[3]!, has)).toMatch(/^gen:loop\./);
   });
   test('the library reads the registry live (a pop registered later shows up), plus listings, each id once', () => {
     const off = pops.register({ id: 't-later', title: 'later', line: 'x', load: async () => ({ Body: () => null }) });
