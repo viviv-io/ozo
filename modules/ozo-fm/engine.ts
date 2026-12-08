@@ -33,6 +33,7 @@ import { ATMOS_LABELS, type AtmosLevel, type Colour } from './colour';
 import { createBalab, type Balab } from '../master/balab';
 import { SpaceStage } from '../space/stage';
 import { trackerPans } from '../space/pan';
+import { AutoBinding } from './automationAudio'; // [automation] EDM effect automation (automation.ts)
 
 const CHIP_URL = new URL('../synths/chip/processor.js', import.meta.url);
 /** Every bus's level relative to the old master's (0.4, about -8 dB): headroom into balab, so the summed buses stay under 0 dBFS. */
@@ -332,7 +333,7 @@ export class FmRadio {
     this.sendNodes = [send(chipBus, 0.5), send(padBus, 1), send(texBus, 0.8), send(this.breaksBus, 0.35)];
     // vovov (loads nothing until a phrase has a part).
     const voxBus = bus(VOX_BUS.gain, 'vox', filt('highshelf', VOX_BUS.deessHz, 0.707, VOX_BUS.deessDb), filt('lowpass', VOX_BUS.lowpassHz, 0.5));
-    this.vovov = new VoxLayer(ctx, voxBus);
+    this.vovov = new VoxLayer(ctx, this.auto.strip(ctx, 'vox', voxBus, tlp)); // [automation] strip
     this.sendNodes.push(send(voxBus, 0.6));
 
     // pipip: the chip core in its worklet, NES-like (two pulses, triangle, noise), set up as pipip's own player does.
@@ -343,12 +344,12 @@ export class FmRadio {
     const song = songOf(this.slots[0], this.slots[1]);
     song.instruments.forEach((i, id) => { if (i.table) node.port.postMessage({ type: 'table', id, table: tableFrom(i.table) }); });
     node.port.postMessage({ type: 'output', pans: trackerPans(2, chip.channels.length), bits: chip.bits, rate: chip.rate });
-    node.connect(chipBus);
+    node.connect(this.auto.strip(ctx, 'chip', chipBus, tlp)); // [automation] strip
     this.seq = new Sequencer(song);
 
     // wubuw twice: the meld's two voices (see meld.ts), on Rubber Acid with their filters set by the meld.
     for (let v = 0; v < 2; v++) {
-      const g = ctx.createGain(); g.gain.value = v === 0 ? 1 : 0; g.connect(bassBus);
+      const g = ctx.createGain(); g.gain.value = v === 0 ? 1 : 0; g.connect(this.auto.strip(ctx, 'bass', bassBus, tlp)); // [automation] strip
       const s = new Sub37Synth();
       s.hostIn(ctx, g);
       s.loadPreset('Rubber Acid');
@@ -360,10 +361,11 @@ export class FmRadio {
       this.acid.push(s);
       this.meldGain.push(g);
     }
-    this.drums = new Drums(ctx, drumBus);
-    this.pads = new Pads(ctx, padBus);
-    this.leads = new Leads(ctx, leadBus);
-    this.texture = new Texture(ctx, texBus);
+    // [automation] each layer through its automation strip
+    this.drums = new Drums(ctx, this.auto.strip(ctx, 'drums', drumBus, tlp));
+    this.pads = new Pads(ctx, this.auto.strip(ctx, 'pad', padBus, tlp));
+    this.leads = new Leads(ctx, this.auto.strip(ctx, 'lead', leadBus, tlp));
+    this.texture = new Texture(ctx, this.auto.strip(ctx, 'tex', texBus, tlp));
     await Promise.all([...this.acid.map((a) => a.ready), this.drums.ready()]);
     this.pads.prepare(this.slots[0].padEngine);
     for (const s of this.slots) this.leads.prepare(s.lead);
@@ -481,6 +483,14 @@ export class FmRadio {
     seq.setSong(songOf(this.slots[0], this.slots[1]));
   }
 
+  // [automation] EDM-style effect automation (automation.ts plans it from the sections, automationAudio.ts plays it).
+  private auto = new AutoBinding();
+  /** The stream's automation settings (sound.ts `automation`): heard from the next phrase. */
+  setAutomation(a: import('./automation').AutomationSound): void { this.auto.settings = { ...a, moves: { ...a.moves } }; }
+  /** A deck handing over (the page's crossfade): the outro move (bass cut, filters closing, echo-out) over `bars`. */
+  automationOut(bars = 2): void { const p = this.shown.phrase; this.auto.outro(bars, p.tempo, p.genre); }
+  // [/automation]
+
   /** Lite: fewer engines from the next phrase (vovov, the breaks layer and the atmosphere return stop). */
   setLite(on: boolean): void {
     this.lite = on;
@@ -536,6 +546,7 @@ export class FmRadio {
       if (p.genre !== this.lastGenre) { this.startTransition(p.tempo, this.slots[1 - slot]!.tempo, p.meld ? planMeld(p.meld.from, p.meld.to)?.fx : undefined); this.lastGenre = p.genre; this.onGenre?.(p.genre); }
       this.colourPhrase(p, this.slots[1 - slot]!, t, ROWS * d);
     }
+    this.auto.row(p, this.slots[1 - slot]!, r, t, d, this.drums); // [automation] plan at the phrase start, events per row
     this.fresh = false;
     this.rowsPlayed++;
     this.now.push({ phrase: p, slot, row: r, call: this.slotCall[slot], next: this.slotCall[1 - slot], rows: this.slotRows[slot], gen: this.slotGen[slot], at: t });
@@ -584,7 +595,7 @@ export class FmRadio {
       this.colourLayers = import('./colourLayers');
       void this.colourLayers.then((m) => {
         if (!this.ctx || !this.breaksBus || !this.atmosBus) return;
-        this.breaks = new m.BreaksLayer(this.ctx, this.breaksBus);
+        this.breaks = new m.BreaksLayer(this.ctx, this.auto.strip(this.ctx, 'breaks', this.breaksBus, this.tlp!)); // [automation] strip
         this.atmosReturn = new m.AtmosReturn(this.ctx, this.tlp!);
         this.atmosBus.connect(this.atmosReturn.input);
         const f = this.slots.map((s) => s.fx?.brk).filter((b): b is NonNullable<typeof b> => !!b);
