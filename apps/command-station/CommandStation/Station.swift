@@ -38,6 +38,7 @@ final class Station: ObservableObject {
         // A relaunch (devhot rebuilds on every Swift save) opens where he was; a first launch opens on Command.
         launch = LaunchState.load()
         place = Place(rawValue: LaunchState.place(launch.place, valid: Place.allCases.map(\.rawValue), fallback: Place.command.rawValue)) ?? .command
+        WidgetBridge.share(host: Station.clean(host))
         #if os(macOS)
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
@@ -72,6 +73,8 @@ final class Station: ObservableObject {
     @Published var place: Place = .command { didSet { if place != oldValue { launch.place = place.rawValue; launch.save() } } }
     /** Design passes waiting on a pick (no pick yet, or changed since), for the tab's badge. */
     @Published var pendingPicks = 0
+    /** The Site PIN sheet (starfield://open?page=pin, from the Site PIN widget). iPhone and iPad only. */
+    @Published var showPin = false
     /** Focus mode: the design queue asked for the app's chrome to go gray. Never saved: the queue owns the setting. */
     @Published var focusGray = false
     let browser = Browser()
@@ -154,6 +157,14 @@ final class Station: ObservableObject {
         }
         guard let raw = value("page")?.lowercased() else { return false }
         if raw == "newtab" || raw == "start" { browser.bar = nil; browser.newTab(nil); place = .browser; return true }
+        // The Site PIN widget: Command (its Site PIN card on the Mac); on an iPhone or iPad, the PIN sheet for this device.
+        if raw == "pin" {
+            place = .command
+            #if os(iOS)
+            showPin = true
+            #endif
+            return true
+        }
         let p = raw == "designs" ? Place.picks : Place(rawValue: raw)
         guard let p else { return false }
         place = p
@@ -174,6 +185,7 @@ final class Station: ObservableObject {
         guard !h.isEmpty else { return false }
         host = h
         recentRaw = ([h] + recent.filter { $0 != h }).prefix(5).joined(separator: "\n")
+        WidgetBridge.share(host: h)
         Task { await refresh() }
         return true
     }
