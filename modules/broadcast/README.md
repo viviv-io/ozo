@@ -169,6 +169,25 @@ Space is off by default.
 - **Off switch:** one switch turns all of it off.
 - **Logging:** the change log keeps hashes only, never names or messages.
 
+### Viewers: stations, lists and the cheat sheet
+
+- `!station <name>` asks for one of ozo fm's 14 synced stations (never the stream's own live station or the studio
+  songs one). Names, close spellings and genre words work (`garage`, `dnb`, `amen`, `footwork`, `lofi`, `techno`;
+  `chat/stations.ts`). One a minute for the whole chat. In a quiet chat it tunes the stream at once (a crossfade on a
+  bar line); in a busy one it counts toward a station poll. `!lock` stops it. A viewer's pick doesn't hand control
+  back from the autopilot: Auto blend moves on from it after its sections.
+- `!stations`, `!looks` and `!commands` (or `!help`) show a list on stream for a few seconds: the stations with their
+  glyphs and the word that picks each, the looks, or the cheat sheet (stations, looks, vibes and commands). The cheat
+  sheet also cycles in every 10 minutes (`sheetEveryMin` in the chat settings; 0 turns that off).
+- `!genre <name>` is the same gentle lean as `!more`: a vote toward a genre in the blend.
+- The bot answers the lists in chat with one short line, at most one every 15 seconds, only with a linked Twitch
+  account and `"reply": true` under `chat.twitch` in station.json (off by default). Fixed words only.
+- One source for all of it (`chat/cheatsheet.ts`): the on-stream card, the chat replies, the Twitch About panels
+  (three, ready to copy on the Streams page) and the Streams page's Viewer commands card, which also shows what viewers
+  asked for lately. Twitch can't autocomplete bot commands, so these stand in for it.
+- Now Playing names what is on air: the ozo fm station with its glyph, or the blend's genre, updated every frame, so
+  a card, Auto blend, the autopilot or a viewer's `!station` shows up on its own.
+
 ### Owner commands
 
 The channel owner steers from chat at once: genre, look, theme, drops, builds, tempo, key, rewind, and fun visuals (hyperspace, confetti, emoji rain, spotlight, blackout). Who the owner is comes from the platform (Twitch broadcaster tags, YouTube isChatOwner), never a name; moderators only with `"chat": { "ownerMods": true }` in station.json. Every command is in `chat/registry.ts`, which also makes the cheat sheets: the dashboard's "Your commands" card (`!help` opens it), the private stream-commands Parcel and the Twitch Commands panel (`bun tools/stream-commands.ts --parcels <folder>`). Flashes are capped at 3 a second.

@@ -29,7 +29,7 @@ export class Autopilot {
     this.settings = cleanSettings(saved);
     // the station it was tuned to comes back after a restart (a station switch keeps the stream's music)
     const t = (saved as { tuned?: Partial<Tuned> } | null)?.tuned;
-    if (t && typeof t.id === 'string' && tunable(t.id)) this.tuned = { id: t.id, at: now(), by: t.by === 'autopilot' ? 'autopilot' : 'you' };
+    if (t && typeof t.id === 'string' && tunable(t.id)) this.tuned = { id: t.id, at: now(), by: t.by === 'autopilot' || t.by === 'chat' ? t.by : 'you' };
   }
   private save(): void {
     if (!this.file) return;

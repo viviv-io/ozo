@@ -15,7 +15,7 @@ import type { FeedSettings } from '../../../modules/broadcast/feed';
 import { OVERLAY_DEFAULTS } from '../../../modules/broadcast/layout';
 import type { LookRow } from '../../../modules/broadcast/looks';
 import type { NextSlot, PageReport } from '../../../modules/broadcast/types';
-import { bugAlpha, Bursts, drawOverlay, H, NO_OWNER, W, type OverlayState, type OwnerVisuals } from './overlay';
+import { bugAlpha, Bursts, drawOverlay, H, NO_OWNER, W, type ListCard, type OverlayGlyph, type OverlayState, type OwnerVisuals } from './overlay';
 import { OwnerFx, TAPE_WORKLET, type GenLike, type VoicesApi } from './ownerfx';
 import { driftFirst } from '../../../modules/folof/drift';
 import { ingestUrl, parseFolof, parseVirtual, seedFor, virtualSet, type VirtualOpts } from './virtual';
@@ -209,6 +209,8 @@ export class BroadcastEngine {
     this.timers.push(setInterval(() => void this.refresh(), 10_000));
     this.timers.push(setInterval(() => void this.pollChat(), 1000));
     this.timers.push(setInterval(() => void this.pollBlend(), 1000));
+    // ozo fm's stations and glyphs and the viewers' cheat sheet, for Now Playing and the list cards (small, loaded once)
+    void Promise.all([import('../../../modules/ozo-fm/stations'), import('../../../modules/ozo-fm/glyphs'), import('../../../modules/broadcast/chat/cheatsheet')]).then(([a, b, c]) => { this.stationsMod = a; this.glyphsMod = b; this.sheetMod = c; }).catch(() => {});
     // a hidden tab gets no animation frames: keep drawing on a timer (slowed, but the capture doesn't freeze outright)
     this.timers.push(setInterval(() => { if (document.hidden) this.frame(performance.now()); }, 1000 / FPS));
     this.connect();
@@ -614,6 +616,30 @@ export class BroadcastEngine {
     const base = this.settings?.overlay ?? OVERLAY_DEFAULTS, v = this.virtual;
     return v ? applyHide({ ...base, theme: v.theme ?? base.theme, lockup: v.lockup ?? base.lockup }, v.hide) : base;
   }
+  /** What Now Playing names while the music is made live: the ozo fm station (with its glyph), else the blend's genre.
+   *  Read every frame, so a card, Auto blend, the autopilot or a viewer's !station shows up with no step of its own. */
+  private onAirLabel(d: Deck): { label?: string; by?: 'station' | 'genre'; glyph?: OverlayGlyph | null } {
+    if (d.station) { const i = this.stationsMod?.STATIONS.findIndex((x) => x.id === d.station!.id) ?? -1; return { label: d.slot.title, by: 'station', glyph: i >= 0 && this.glyphsMod ? this.glyphsMod.stationGlyph(d.station.id, 'A', i) : null }; }
+    const cur = this.blend?.settings.on ? this.evolver.state.current : null;
+    return d.slot.kind === 'generate' && cur ? { label: genreName(cur), by: 'genre' } : {};
+  }
+  /** The list card chat asked for (or the cheat sheet cycling in), built from the same sheet as the chat replies. */
+  private listCard(): ListCard | null {
+    const l = this.fx?.list; if (!l || l.until < Date.now() || !this.sheetMod) return null;
+    const sh = this.sheetMod.sheet(this.looks.filter((x) => x.onAir)), m = this.stationsMod, gm = this.glyphsMod;
+    const glyph = (id: string) => { const i = m?.STATIONS.findIndex((x) => x.id === id) ?? -1; return i >= 0 && gm ? gm.stationGlyph(id, 'A', i) : null; };
+    if (l.kind === 'stations') return { title: 'stations', rows: sh.stations.map((x) => ({ label: x.title, hint: `!station ${x.word}`, glyph: glyph(x.id) })), foot: ['type !station and a name or a genre word'] };
+    if (l.kind === 'looks') return { title: 'looks', rows: sh.looks.slice(0, 30).map((x) => ({ label: x })), foot: [sh.looks.length > 30 ? `and ${sh.looks.length - 30} more · type !look and a name` : 'type !look and a name'] };
+    return { title: 'chat commands', rows: [
+      ...sh.stations.slice(0, 14).map((x) => ({ label: x.title, hint: x.word, glyph: glyph(x.id) })),
+    ], foot: [
+      `looks: ${sh.looks.slice(0, 8).join(', ') || 'type !looks'}${sh.looks.length > 8 ? ', …' : ''} · vibes: ${sh.vibes.join(', ')}`,
+      `!station <name> · !stations · !look <name> · !looks · !vibe <vibe> · !genre <name> · !vote <n> · !commands`,
+    ] };
+  }
+  private stationsMod: typeof import('../../../modules/ozo-fm/stations') | null = null;
+  private glyphsMod: typeof import('../../../modules/ozo-fm/glyphs') | null = null;
+  private sheetMod: typeof import('../../../modules/broadcast/chat/cheatsheet') | null = null;
   overlayState(): OverlayState {
     const d = this.decks.find((x) => !x.ending) ?? this.decks[this.decks.length - 1];
     const id = this.seq?.current, row = id ? this.looks.find((l) => l.id === id) : null;
@@ -621,7 +647,8 @@ export class BroadcastEngine {
     const t = new Date();
     const m = this.meter, level = Math.max(0, Math.min(1, (m.rms + 48) / 42));
     return {
-      now: d ? { title: d.slot.title, kind: d.slot.kind, progress } : null,
+      now: d ? { title: d.slot.title, kind: d.slot.kind, progress, ...this.onAirLabel(d) } : null,
+      list: this.listCard(),
       // an opaque folof preset over most of the frame is the look (ours); a see-through one keeps Holo's credit on screen
       look: this.folof && this.folof.mix >= 0.5 && !this.folof.seeThrough ? { name: this.folof.name, original: true, credit: null }
         : row ? { name: row.name, original: row.cls === 'original', credit: row.cls === 'original' ? null : row.credit } : id ? { name: getLook(id)?.name ?? id, original: false, credit: null } : null,

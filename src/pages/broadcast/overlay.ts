@@ -13,6 +13,7 @@ import { takesSpectrum, VIVIV_SHEEN, VIVIV_WORD_ASPECT, vivivWordSvg } from '../
 import { vaporCalm, vaporGlyphs, vaporPose } from '../../brand/vapor';
 import { CARDS, type CardMotion, type Corner, type LockId, type OverlayLayout, type ScreenCard, type ThemeId } from '../../../modules/broadcast/layout';
 import type { PollView } from '../../../modules/broadcast/chat/poll';
+import type { GlyphPart } from 'maia-ui';
 import { AMBER, colour, ECTO, MONO, PINK, SANS, themed, VIO, withAlpha, type ThemeSpec } from './themes';
 
 export { ECTO };
@@ -46,7 +47,11 @@ export interface OwnerVisuals {
 export const NO_OWNER: OwnerVisuals = { toast: null, blackout: 0, spotlight: null, keygen: null, term: null, hyperspace: null, genres: null, spin: 0, frozen: false };
 
 export interface OverlayState {
-  now: { title: string; kind: 'song' | 'generate'; progress: number } | null;
+  now: { title: string; kind: 'song' | 'generate'; progress: number;
+    /** What is on air when it is made live: an ozo fm station (with its glyph) or the blend's genre. */
+    label?: string; by?: 'station' | 'genre'; glyph?: OverlayGlyph | null } | null;
+  /** A list card (!stations, !looks, !commands, or the cheat sheet cycling in). */
+  list?: ListCard | null;
   look: { name: string; original: boolean; credit: string | null } | null;
   poll: PollView | null;
   steering: string | null;
@@ -69,6 +74,10 @@ export interface OverlayState {
   t: number;
   owner: OwnerVisuals;
 }
+
+/** A station glyph as data (ozo fm's glyphs.ts, drawn here on the canvas instead of by maia-ui's GlyphMark). */
+export interface OverlayGlyph { parts: readonly GlyphPart[]; grid: number; tint: string; ink: string }
+export interface ListCard { title: string; rows: { label: string; hint?: string; glyph?: OverlayGlyph | null }[]; foot?: string[] }
 
 export function bugAlpha(sinceChange: number): number {
   if (sinceChange < BUG_BRIGHT_S) return 1;
@@ -238,19 +247,22 @@ function ident(p: Painter, st: OverlayState, viewersOn: boolean): Box {
 
 function nowPlaying(p: Painter, st: NonNullable<OverlayState['now']>, extra: { level: number; wave: Float32Array | null }): Box {
   const { g, s } = p, ts = s.title;
-  const raw = st.kind === 'generate' ? 'Generate' : st.title, title = fit(g, ts.upper ? raw.toUpperCase() : raw, ts.size, 760, ts.weight);
-  const artist = s.cap === 'prompt' ? (st.kind === 'generate' ? '-- viviv, made live' : '-- viviv') : st.kind === 'generate' ? 'viviv, made live as it plays' : 'viviv';
+  const raw = st.kind === 'generate' ? st.label ?? 'Generate' : st.title, title = fit(g, ts.upper ? raw.toUpperCase() : raw, ts.size, 760 - (st.glyph ? ts.size + 14 : 0), ts.weight);
+  const made = st.by === 'station' ? 'ozo fm station, made live' : st.by === 'genre' ? 'genre blend, made live' : 'viviv, made live';
+  const artist = s.cap === 'prompt' ? (st.kind === 'generate' ? `-- ${made}` : '-- viviv') : st.kind === 'generate' ? `${made} as it plays` : 'viviv';
+  const gw = st.kind === 'generate' && st.glyph ? ts.size + 14 : 0;
   const aSize = ts.upper ? 22 : 26, aW = ts.upper ? 700 : s.body, aTr = ts.upper ? 22 * 0.14 : 0, artistText = ts.upper ? artist.toUpperCase() : artist;
   const lock = p.lockup(20), [cw, ch] = p.cap('now playing', 0, 0, false);
   const eqW = s.nowExtra === 'eq' ? 56 : 0, extraH = s.nowExtra === 'scope' ? 50 : s.nowExtra === 'vu' ? 54 : 0;
-  const inner = Math.max(cw, measure(g, title, ts.size, ts.weight), measure(g, artistText, aSize, aW, aTr), lock.w, s.nowExtra === 'scope' || s.nowExtra === 'vu' ? 420 : 0, 240);
+  const inner = Math.max(cw, gw + measure(g, title, ts.size, ts.weight), measure(g, artistText, aSize, aW, aTr), lock.w, s.nowExtra === 'scope' || s.nowExtra === 'vu' ? 420 : 0, 240);
   const titleH = ts.size * 1.15, w = p.padL + eqW + inner + p.padR, h = p.padY + ch + titleH + aSize * 1.2 + extraH + 14 + lock.h + p.padY;
   return { w, h, draw: (x, y) => {
     p.panel(x, y, w, h);
     const lx = x + p.padL + eqW; let cy = y + p.padY;
     if (s.nowExtra === 'eq') for (let i = 0; i < 4; i++) { const bh = 10 + 34 * Math.min(1, extra.level * (0.7 + 0.6 * Math.abs(Math.sin(Date.now() / (180 + i * 70) + i)))); g.fillStyle = s.accent; g.beginPath(); g.roundRect(x + p.padL + i * 11, cy + ch + titleH - bh, 7, bh, 2); g.fill(); }
     p.cap('now playing', lx, cy); cy += ch;
-    text(g, title, lx, cy + ts.size * 0.92, ts.size, ts.weight, s.ink); cy += titleH;
+    if (gw && st.glyph) drawGlyph(g, st.glyph, lx, cy + ts.size * 0.05, ts.size);
+    text(g, title, lx + gw, cy + ts.size * 0.92, ts.size, ts.weight, s.ink); cy += titleH;
     text(g, artistText, lx, cy + aSize * 0.95, aSize, aW, s.ink2, aTr); cy += aSize * 1.2;
     if (s.nowExtra === 'scope') {
       // D's scope: the real waveform of the output, in phosphor
@@ -536,6 +548,45 @@ function spotlightCard(p: Painter, sp: { name: string; line: string; t: number }
   g.restore();
 }
 
+/** One station glyph: SVG primitives on a `grid` box, stroked (or filled) in its tint at `size` px. */
+export function drawGlyph(g: G, gl: OverlayGlyph, x: number, y: number, size: number) {
+  const k = size / gl.grid;
+  g.save(); g.translate(x, y); g.scale(k, k);
+  g.lineWidth = Math.max(2.2, 3 / Math.max(0.5, k * 0.6)); g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const pt of gl.parts) {
+    const a = pt.a as Record<string, number & string>, c = pt.dim ? gl.ink : gl.tint;
+    g.globalAlpha = pt.dim ? Math.max(0.35, pt.dim) : 1; g.strokeStyle = c; g.fillStyle = c;
+    let path: Path2D | null = null;
+    if (pt.el === 'path') path = new Path2D(String(a.d));
+    else { path = new Path2D();
+      if (pt.el === 'circle') path.arc(+a.cx, +a.cy, +a.r, 0, Math.PI * 2);
+      else if (pt.el === 'ellipse') path.ellipse(+a.cx, +a.cy, +a.rx, +a.ry, 0, 0, Math.PI * 2);
+      else if (pt.el === 'rect') path.roundRect(+a.x, +a.y, +a.width, +a.height, +(a.rx ?? 0));
+      else if (pt.el === 'line') { path.moveTo(+a.x1, +a.y1); path.lineTo(+a.x2, +a.y2); }
+      else if (pt.el === 'polyline') { const n = String(a.points).trim().split(/[\s,]+/).map(Number); for (let i = 0; i + 1 < n.length; i += 2) { if (i) path.lineTo(n[i]!, n[i + 1]!); else path.moveTo(n[i]!, n[i + 1]!); } }
+    }
+    if (pt.fill) g.fill(path); else g.stroke(path);
+  }
+  g.restore();
+}
+
+/** The list card: stations with their glyphs and the word that picks them, the looks, or the cheat sheet. */
+function listCard(p: Painter, c: ListCard) {
+  const { g, s } = p, prompt = s.cap === 'prompt', n = c.rows.length, many = n > 12, size = many ? 24 : 28, rowH = many ? 40 : 46, icon = c.rows.some((r) => r.glyph) ? size + 12 : 0;
+  const cols = n > 16 ? 3 : n > 7 ? 2 : 1, per = Math.ceil(n / cols);
+  const cw = Math.max(...c.rows.map((r) => icon + measure(g, r.label, size, 650) + (r.hint ? measure(g, `  ${r.hint}`, size - 6, s.body) : 0))) + 56;
+  const foot = c.foot ?? [], w = Math.min(W - 2 * MX, Math.max(cols * cw, ...foot.map((f) => measure(g, f, 20, s.body))) + 80), h = 116 + per * rowH + foot.length * 32 + 14, x = MX, y = Math.max(MY + 60, Math.round(H * 0.5 - h / 2));
+  p.panel(x, y, w, h);
+  text(g, prompt ? `$ ${c.title}` : c.title.toUpperCase(), x + 40, y + 58, prompt ? 28 : 20, 700, p.light ? s.ink : s.accent, prompt ? 0 : 3);
+  c.rows.forEach((r, i) => {
+    const cx = x + 40 + Math.floor(i / per) * cw, cy = y + 112 + (i % per) * rowH;
+    if (r.glyph) drawGlyph(g, r.glyph, cx, cy - size * 0.95, size + 4);
+    text(g, r.label, cx + icon, cy, size, 650, s.ink);
+    if (r.hint) text(g, `  ${r.hint}`, cx + icon + measure(g, r.label, size, 650), cy, size - 6, s.body, s.ink2);
+  });
+  foot.forEach((f, i) => text(g, fit(g, f, 20, w - 80, s.body), x + 40, y + h - 20 - (foot.length - 1 - i) * 32, 20, s.body, s.ink2));
+}
+
 function genresCard(p: Painter, list: string[]) {
   const { g, s } = p, head = s.cap === 'prompt' ? '$ ls genres/' : 'genres', many = list.length > 12, size = many ? 25 : 30, rowH = many ? 36 : 44;
   const cols = list.length > 24 ? 4 : many ? 3 : 2, per = Math.ceil(list.length / cols), cw = Math.max(...list.map((l) => measure(g, l, size, 600))) + 60, w = cols * cw + 80, h = 110 + per * rowH + 30, x = MX, y = Math.round(H * 0.42);
@@ -677,6 +728,7 @@ export function drawOverlay(g: G, st: OverlayState, layout: OverlayLayout, burst
     }
     if (s.ticker) ticker(p, st, creditLine);
     if (o.genres) genresCard(p, o.genres);
+    else if (st.list) listCard(p, st.list);
     if (o.spotlight) spotlightCard(p, o.spotlight);
     if (bursts) bursts.origin = s.rail ? dot : nowRect ? { x: nowRect.x + nowRect.w / 2, y: nowRect.y } : { x: W / 2, y: H - MY - 120 };
     if (cp?.leaving && cp.alpha > 0.01) { g.save(); g.globalAlpha = cp.alpha; card(p, cp.card, cp.twitch, cp.vapor); g.restore(); }

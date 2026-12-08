@@ -5,6 +5,7 @@ import { loopback } from '../../mode';
 import { ChatController, SIM_EMOJI, type ControllerDeps } from './controller';
 import type { PollKind } from './poll';
 import { cleanName } from './owner';
+import { aboutPanels, reply, sheet } from './cheatsheet';
 
 export const makeController = (deps: ControllerDeps) => new ChatController(deps);
 
@@ -18,6 +19,16 @@ export async function chatRoutes({ req, p, m, url }: Ctx, c: ChatController): Pr
   }
   if (p === '/api/broadcast/chat' && m === 'GET') return json(c.status());
   if (p === '/api/broadcast/chat/effects' && m === 'GET') return json(c.effects());
+  // the viewers' cheat sheet (Streams page): the sheet, the Twitch About panels, the chat replies, what viewers asked
+  if (p === '/api/broadcast/chat/cheatsheet' && m === 'GET') {
+    const sh = sheet(c.looks());
+    return json({ sheet: sh, panels: aboutPanels(sh), replies: { stations: reply('stations', sh), looks: reply('looks', sh), commands: reply('commands', sh) }, asks: c.status().asks, everyMin: c.settings.sheetEveryMin });
+  }
+  if (p === '/api/broadcast/chat/show' && m === 'POST') {
+    const k = String((await body(req)).kind);
+    if (k !== 'stations' && k !== 'looks' && k !== 'commands') return fail('kind: stations, looks or commands');
+    c.showList(k); return json({ ok: true });
+  }
   if (p === '/api/broadcast/chat/settings' && m === 'POST') { c.setSettings((await body(req)) as never); return json(c.status()); }
   if (p === '/api/broadcast/chat/sim' && m === 'POST') {
     const b = await body(req);
@@ -35,7 +46,7 @@ export async function chatRoutes({ req, p, m, url }: Ctx, c: ChatController): Pr
   }
   if (p === '/api/broadcast/chat/poll' && m === 'POST') {
     const k = String((await body(req)).kind) as PollKind;
-    if (!['song', 'look', 'vibe', 'theme'].includes(k)) return fail('kind: song, look, vibe or theme');
+    if (!['song', 'look', 'vibe', 'theme', 'station'].includes(k)) return fail('kind: song, look, vibe, theme or station');
     const v = c.startPoll(k);
     return v ? json(v) : fail(k === 'theme' && c.themePollIn() > 0 ? `the theme poll cools down for ${Math.ceil(c.themePollIn() / 60)} more min` : c.locked ? 'chat is locked (!unlock)' : 'a poll is already running, or there are fewer than two choices', 409);
   }

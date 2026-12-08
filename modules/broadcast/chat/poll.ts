@@ -1,7 +1,7 @@
 // Polls: three choices on screen for 60-90 s, one vote per viewer hash, live percentages and a countdown. The winner
 // waits as "pending" until the station reaches a musical boundary (the end of a phrase or track) and applies it.
 
-export type PollKind = 'song' | 'look' | 'vibe' | 'theme' | 'owner';
+export type PollKind = 'song' | 'look' | 'vibe' | 'theme' | 'station' | 'owner';
 export interface PollOption { id: string; label: string }
 export interface PollView { id: number; kind: PollKind; options: (PollOption & { votes: number; pct: number })[]; endsIn: number; total: number; winner: PollOption | null; state: 'open' | 'pending' | 'applied' | 'empty' | 'cancelled'; note?: string }
 export interface PollRecord { id: number; kind: PollKind; started: number; ended: number; total: number; winner: string | null; applied: boolean }

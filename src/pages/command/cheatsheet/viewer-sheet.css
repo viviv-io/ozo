@@ -1,0 +1,15 @@
+/* The viewers' cheat sheet on the Streams page (ViewerSheet.tsx): dark, maia-ui tokens only. */
+.vs-card { display: flex; flex-direction: column; gap: var(--space-3, 12px); margin-bottom: var(--space-3, 12px); min-width: 0; }
+.vs-card h2 { margin: 0; font-size: var(--text-lg, 18px); }
+.vs-card h3 { margin: var(--space-2, 8px) 0 var(--space-1, 4px); font-size: var(--text-sm, 13px); color: var(--ink-dim); text-transform: uppercase; letter-spacing: 0.08em; }
+.vs-card .dim { color: var(--ink-dim); }
+.vs-card p { margin: 0; }
+.vs-head { display: flex; justify-content: space-between; gap: var(--space-3, 12px); flex-wrap: wrap; }
+.vs-acts { display: flex; gap: var(--space-2, 8px); flex-wrap: wrap; align-items: flex-start; }
+.vs-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4, 16px); }
+.vs-stations, .vs-cmds, .vs-asks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--text-sm, 13px); }
+.vs-stations li { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: var(--space-2, 8px); }
+.vs-stations code, .vs-cmds code { color: var(--accent, currentColor); }
+.vs-panel { margin: var(--space-2, 8px) 0; }
+.vs-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2, 8px); }
+.vs-card pre { white-space: pre-wrap; font-size: var(--text-sm, 13px); margin: var(--space-1, 4px) 0; padding: var(--space-2, 8px); border-radius: 8px; background: rgba(255, 255, 255, 0.04); }

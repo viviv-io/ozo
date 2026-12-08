@@ -68,6 +68,11 @@ export const COMMANDS: readonly CommandDef[] = [
   { name: 'next', args: '', who: 'viewer', group: 'Viewers', does: 'Starts a poll for the next song.', example: '!next', cooldown: 60 },
   { name: 'theme', args: '', who: 'viewer', group: 'Viewers', does: 'Starts a poll for the overlay theme.', example: '!theme', cooldown: 900, limits: 'one theme poll every 15 minutes' },
   { name: 'more', args: '<genre>', who: 'viewer', group: 'Viewers', does: 'Leans the genre blend toward a genre (a vote that fades over a few minutes).', example: '!more jungle', cooldown: 0, limits: 'only genres in the blend, while the blend is on; one vote each, your latest counts' },
+  { name: 'station', args: '<name>', who: 'viewer', group: 'Viewers', does: 'Asks for an ozo fm station: the stream crossfades into it on a bar line.', example: '!station garage', cooldown: 60, limits: 'one of the 14 stations in !stations; close spellings and genre words work (garage, dnb, amen, footwork, lofi, techno); in a busy chat it counts toward the next station poll' },
+  { name: 'stations', args: '', who: 'viewer', group: 'Viewers', does: 'Shows the station list on stream for a few seconds.', example: '!stations', cooldown: 30 },
+  { name: 'looks', args: '', who: 'viewer', group: 'Viewers', does: 'Shows the looks you can ask for on stream for a few seconds.', example: '!looks', cooldown: 30 },
+  { name: 'genre', args: '<name>', who: 'viewer', group: 'Viewers', does: 'Leans the genre blend toward a genre, like !more.', example: '!genre jungle', cooldown: 0, limits: 'only genres in the blend, while the blend is on; one vote each, your latest counts' },
+  { name: 'commands', args: '', who: 'viewer', group: 'Viewers', does: 'Shows the cheat sheet on stream: stations, looks, vibes and commands.', example: '!commands', cooldown: 60, limits: '!help works too' },
   { name: 'nospotlight', args: '', who: 'viewer', group: 'Viewers', does: 'Keeps your name out of shout-outs.', example: '!nospotlight', cooldown: 0 },
   { name: 'spotlightok', args: '', who: 'viewer', group: 'Viewers', does: 'Allows shout-outs again after !nospotlight.', example: '!spotlightok', cooldown: 0 },
   // ---------- polls ----------

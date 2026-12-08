@@ -14,6 +14,8 @@ import { describe, findLook, parseCommand, triggers, VIBES, type Command, type L
 import { Bucket, Limits } from './limits';
 import { cleanName, GENRES_ON_AIR, ownerToast, parseOwner, QUIET, type OwnerCommand } from './owner';
 import { def, OWNER_RATE } from './registry';
+import { reply, sheet } from './cheatsheet';
+import { SYNCED } from '../../ozo-fm/stations';
 import { THEMES, type ThemeId } from '../layout';
 import { seeded, MockSource } from './mock';
 import { Polls, three, type PollKind, type PollOption, type PollRecord, type PollView } from './poll';
@@ -42,8 +44,10 @@ export interface ChatSettings {
   calm: number;
   /** Minutes between theme polls (a viewer's !theme, or the dashboard). */
   themeCooldownMin: number;
+  /** Minutes between the cheat sheet cycling in on stream (0: only on !commands). */
+  sheetEveryMin: number;
 }
-export const CHAT_DEFAULTS: ChatSettings = { enabled: true, commands: true, reactions: true, mode: 'auto', pollUp: { chatters: 25, rate: 60 }, pollDown: { chatters: 15, rate: 35 }, pollEveryMin: 4, pollPile: 8, pollSeconds: 75, ollama: false, calm: 0, themeCooldownMin: 15 };
+export const CHAT_DEFAULTS: ChatSettings = { enabled: true, commands: true, reactions: true, mode: 'auto', pollUp: { chatters: 25, rate: 60 }, pollDown: { chatters: 15, rate: 35 }, pollEveryMin: 4, pollPile: 8, pollSeconds: 75, ollama: false, calm: 0, themeCooldownMin: 15, sheetEveryMin: 10 };
 
 export interface Effects {
   /** Bumps whenever anything changes, so the page can skip a repaint. */
@@ -67,6 +71,8 @@ export interface Effects {
   /** A genre the owner queued: plays when the next Generate starts. */
   queue: { id: string; name: string } | null;
   locked: boolean;
+  /** A list card on stream (!stations, !looks, !commands, or the cheat sheet cycling in), its counter and end (ms). */
+  list: { kind: 'stations' | 'looks' | 'commands'; seq: number; until: number } | null;
 }
 export interface OwnerEvent { seq: number; at: number; cmd: OwnerCommand }
 export interface OwnerLogLine { t: number; what: string; ok: boolean; platform: ChatPlatform }
@@ -76,6 +82,8 @@ export interface ChatStatus {
   /** Owner commands (and refusals) for the dashboard; markers; whether "Your commands" is open (!help). */
   owner: OwnerLogLine[]; markers: { t: number; note: string }[]; help: boolean; helpSeq: number; locked: boolean;
   themePollIn: number;
+  /** What viewers asked for lately (stations, looks, vibes, genres), newest first: fixed words and names only. */
+  asks: { t: number; what: string; platform: ChatPlatform | null; done: boolean }[];
 }
 export interface ControllerDeps {
   looks: () => Look[]; songs: () => { id: string; title: string }[]; dataDir: string; now?: () => number; youtube?: boolean; twitch?: boolean; ws?: WsFactory; fetch?: typeof fetch; rand?: () => number;
@@ -85,6 +93,12 @@ export interface ControllerDeps {
   theme?: () => ThemeId;
   /** A viewer's `!more <genre>`: a vote for the genre blend (blend.ts). Answers whether it counted. */
   genreVote?: (user: string, words: string) => 'counted' | 'off' | 'not-in-blend';
+  /** A viewer's station (a direct pick or a poll winner): the stream tunes to it. Returns whether it did. */
+  stationPick?: (id: string) => boolean;
+  /** The station the stream plays now (null: its own mix), so a station poll offers others. */
+  tuned?: () => string | null;
+  /** Sends one line to the platform's chat (only when a linked account allows it); fixed words only. */
+  reply?: (platform: ChatPlatform, text: string) => void;
   /** An owner command was taken (the autopilot hands control back). */
   onOwner?: (kind: string) => void;
 }
@@ -105,7 +119,9 @@ export class ChatController {
   private mode: 'direct' | 'poll' = 'direct';
   private modeSince = 0;
   private users = new Map<string, number>();
-  private requests: Record<PollKind, number> = { song: 0, look: 0, vibe: 0, theme: 0, owner: 0 };
+  private requests: Record<PollKind, number> = { song: 0, look: 0, vibe: 0, theme: 0, station: 0, owner: 0 };
+  private asks: ChatStatus['asks'] = [];
+  private lastSheet = 0; private lastReply = -Infinity;
   private ownerBucket: Bucket;
   private ownerLast = new Map<string, number>();
   private ownerSeq = 0;
@@ -120,7 +136,7 @@ export class ChatController {
   private lastModel = 0;
   private log: { t: number; what: string; platform: ChatPlatform | null }[] = [];
   private overlayText: { text: string; until: number } | null = null;
-  private fx: Effects = { seq: 0, mode: 'direct', look: null, lookSeq: 0, vibe: 'steady', intensity: 0, speed: 0, energy: 0, hue: 0, bursts: 0, flourishes: 0, vowel: null, overlay: null, theme: null, themeSeq: 0, owner: [], toast: null, queue: null, locked: false };
+  private fx: Effects = { seq: 0, mode: 'direct', look: null, lookSeq: 0, vibe: 'steady', intensity: 0, speed: 0, energy: 0, hue: 0, bursts: 0, flourishes: 0, vowel: null, overlay: null, theme: null, themeSeq: 0, owner: [], toast: null, queue: null, locked: false, list: null };
   private song: string | null = null;
   private logFile: string;
 
@@ -139,6 +155,8 @@ export class ChatController {
     this.twitch?.start((m) => this.receive(m));
     this.modeSince = this.now();
   }
+  /** The looks viewers may ask for now. */
+  looks(): Look[] { return this.d.looks(); }
   get sources(): ChatSource[] { return [this.sim, ...(this.youtube ? [this.youtube] : []), ...(this.twitch ? [this.twitch] : [])]; }
 
   private note(what: string, user?: string, platform: ChatPlatform | null = null) {
@@ -146,6 +164,11 @@ export class ChatController {
     this.log.unshift(e); if (this.log.length > 50) this.log.pop();
     try { mkdirSync(dirname(this.logFile), { recursive: true }); appendFileSync(this.logFile, JSON.stringify({ ...e, user: user ?? null }) + '\n'); } catch { /* never stops chat */ }
   }
+  private ask(what: string, platform: ChatPlatform | null, done: boolean) { this.asks.unshift({ t: this.now(), what, platform, done }); if (this.asks.length > 30) this.asks.pop(); }
+  /** A list card on stream for a few seconds (the cheat sheet a little longer). */
+  showList(kind: 'stations' | 'looks' | 'commands', ms = kind === 'commands' ? 14_000 : 9_000) { this.fx.list = { kind, seq: (this.fx.list?.seq ?? 0) + 1, until: this.now() + ms }; this.fx.seq++; if (kind === 'commands') this.lastSheet = this.now(); }
+  /** The bot's reply, at most one every 15 s (Twitch's limits are far above this). */
+  private say(platform: ChatPlatform, text: string) { const now = this.now(); if (!this.d.reply || now - this.lastReply < 15_000) return; this.lastReply = now; this.d.reply(platform, text); }
   private flash(text: string, ms = 8000) { this.overlayText = { text, until: this.now() + ms }; this.fx.seq++; }
 
   /** One chat message from any source. */
@@ -170,13 +193,14 @@ export class ChatController {
     if (kind === 'vibe') return VIBES.map((v) => ({ id: v, label: v }));
     if (kind === 'theme') { const cur = this.fx.theme ?? this.d.theme?.() ?? 'D'; return three(THEMES.filter((t) => t.id !== cur), this.rand).map((t) => ({ id: t.id, label: t.name })); }
     if (kind === 'owner') return [];
+    if (kind === 'station') { const cur = this.d.tuned?.() ?? null; return three(SYNCED.filter((x) => x.id !== cur), this.rand).map((x) => ({ id: x.id, label: x.title })); }
     if (kind === 'look') return three(this.d.looks(), this.rand).map((l) => ({ id: l.id, label: l.name }));
     return three(this.d.songs(), this.rand).map((s) => ({ id: s.id, label: s.title }));
   }
   /** Start a poll now (the dashboard's button, or the schedule). */
   startPoll(kind: PollKind, options?: PollOption[]): PollView | null {
     if (kind === 'theme' && this.themePollIn() > 0) return null;
-    if (this.fx.locked && (kind === 'look' || kind === 'vibe' || kind === 'theme')) return null;
+    if (this.fx.locked && (kind === 'look' || kind === 'vibe' || kind === 'theme' || kind === 'station')) return null;
     const p = this.polls.start(kind, options ?? this.pollOptions(kind), this.now(), this.settings.pollSeconds * 1000);
     if (!p) return null;
     if (kind === 'theme') this.lastThemePoll = this.now();
@@ -193,6 +217,7 @@ export class ChatController {
       let choice = c.kind === 'vote' ? c.choice : 0;
       if (c.kind === 'vibe' && p.kind === 'vibe') choice = p.options.findIndex((o) => o.id === c.vibe) + 1;
       if (c.kind === 'look' && p.kind === 'look') choice = p.options.findIndex((o) => o.id === c.id) + 1;
+      if (c.kind === 'station' && p.kind === 'station') choice = p.options.findIndex((o) => o.id === c.id) + 1;
       if (choice > 0) { if (p.vote(m.userHash, choice, now)) this.fx.seq++; return; }
     }
     if (c.kind === 'vote') return;
@@ -200,13 +225,20 @@ export class ChatController {
     if (c.kind === 'nospotlight') { this.optOut.add(m.userHash); this.note('a viewer opted out of shout-outs', m.userHash, m.platform); return; }
     if (c.kind === 'spotlightok') { this.optOut.delete(m.userHash); this.note('a viewer allowed shout-outs again', m.userHash, m.platform); return; }
     // !lock: viewers don't change the look, vibe or theme (votes in a running owner poll still count)
-    if (this.fx.locked && (c.kind === 'look' || c.kind === 'vibe' || c.kind === 'theme')) return;
+    if (this.fx.locked && (c.kind === 'look' || c.kind === 'vibe' || c.kind === 'theme' || c.kind === 'station')) return;
     if (c.kind === 'theme') { if (this.startPoll('theme')) this.note('!theme', m.userHash, m.platform); return; }
+    // the lists: on stream for a few seconds and a short reply in chat (one cooldown each, for everyone)
+    if (c.kind === 'stations' || c.kind === 'looks' || c.kind === 'commands') {
+      if (!this.limits.check(m.userHash, 'viewer', c.kind, now).ok) return;
+      this.showList(c.kind); this.say(m.platform, reply(c.kind, sheet(looks))); this.note(describe(c, looks), m.userHash, m.platform);
+      return;
+    }
     // !more: a vote toward a genre in the blend, in direct and poll mode alike (votes add up; they never switch outright)
-    if (c.kind === 'more') {
+    if (c.kind === 'more' || c.kind === 'genre') {
       if (this.fx.locked || !this.limits.check(m.userHash, 'viewer', 'more', now).ok) return;
       const r = this.d.genreVote?.(m.userHash, c.q) ?? 'off';
       if (r === 'counted') { this.fx.seq++; this.note(describe(c, looks), m.userHash, m.platform); }
+      this.ask(`!genre ${c.q}`, m.platform, r === 'counted');
       return;
     }
     // moderators skip viewer limits and polls only when they are trusted with owner commands too (ownerMods)
@@ -214,14 +246,20 @@ export class ChatController {
     const lim = this.limits.check(m.userHash, boss ? m.role : 'viewer', c.kind, now);
     if (this.mode === 'poll' && !boss) {
       // many viewers: a request towards the next poll of that kind
-      const kind: PollKind | null = c.kind === 'look' ? 'look' : c.kind === 'vibe' ? 'vibe' : c.kind === 'next' ? 'song' : null;
-      if (kind && lim.ok) this.requests[kind]++;
+      const kind: PollKind | null = c.kind === 'look' ? 'look' : c.kind === 'vibe' ? 'vibe' : c.kind === 'next' ? 'song' : c.kind === 'station' ? 'station' : null;
+      if (kind && lim.ok) { this.requests[kind]++; if (kind !== 'song') this.ask(`${describe(c, looks)} (a vote toward the next poll)`, m.platform, false); }
       return;
     }
     if (!lim.ok) return;
     switch (c.kind) {
-      case 'look': this.fx.look = c.id; this.fx.lookSeq++; this.flash(`chat picked the look: ${looks.find((l) => l.id === c.id)?.name ?? c.id}`); break;
-      case 'vibe': this.fx.vibe = c.vibe; this.flash(`chat set the vibe: ${c.vibe}`); break;
+      case 'look': this.fx.look = c.id; this.fx.lookSeq++; this.flash(`chat picked the look: ${looks.find((l) => l.id === c.id)?.name ?? c.id}`); this.ask(describe(c, looks), m.platform, true); break;
+      case 'vibe': this.fx.vibe = c.vibe; this.flash(`chat set the vibe: ${c.vibe}`); this.ask(describe(c, looks), m.platform, true); break;
+      case 'station': {
+        const name = SYNCED.find((x) => x.id === c.id)?.title ?? c.id, done = this.d.stationPick?.(c.id) ?? false;
+        this.ask(`!station ${name}`, m.platform, done);
+        if (!done) return;
+        this.flash(`chat picked the station: ${name}`); break;
+      }
       case 'vowel': this.fx.vowel = c.vowel; this.fx.seq++; break;
       case 'next': if (!this.startPoll('song')) return; break;
     }
@@ -235,11 +273,12 @@ export class ChatController {
     if (!p || p.state !== 'pending' || (p.kind === 'song' && at !== 'track')) return null;
     const w = this.polls.applyAtBoundary();
     if (!w) return null;
-    if (this.fx.locked && (w.kind === 'look' || w.kind === 'vibe' || w.kind === 'theme')) { this.note(`poll winner not applied (locked): ${w.option.label}`); return null; }
+    if (this.fx.locked && (w.kind === 'look' || w.kind === 'vibe' || w.kind === 'theme' || w.kind === 'station')) { this.note(`poll winner not applied (locked): ${w.option.label}`); return null; }
     if (w.kind === 'look') { this.fx.look = w.option.id; this.fx.lookSeq++; }
     else if (w.kind === 'vibe') this.fx.vibe = w.option.id as Vibe;
     else if (w.kind === 'theme') { this.fx.theme = w.option.id as ThemeId; this.fx.themeSeq++; }
     else if (w.kind === 'song') this.song = w.option.id;
+    else if (w.kind === 'station') this.d.stationPick?.(w.option.id);
     this.flash(`chat chose: ${w.option.label}`);
     this.note(`poll winner applied: ${w.kind} ${w.option.label}`);
     return { kind: w.kind, id: w.option.id, label: w.option.label };
@@ -266,8 +305,12 @@ export class ChatController {
     if (this.mode === 'poll' && s.enabled && s.commands && !this.polls.current) {
       const kinds = (Object.keys(this.requests) as PollKind[]).sort((a, b) => this.requests[b] - this.requests[a]);
       const top = kinds[0];
-      const auto = (this.fx.locked ? ['song'] : ['vibe', 'look', 'song']) as PollKind[];
+      const auto = (this.fx.locked ? ['song'] : ['vibe', 'look', 'song', ...(this.d.stationPick ? ['station'] : [])]) as PollKind[];
       if (this.requests[top] >= s.pollPile || now - this.lastPoll >= s.pollEveryMin * 60_000) this.startPoll(this.requests[top] && auto.includes(top) ? top : auto[Math.floor(this.rand() * auto.length)]);
+    }
+    // the cheat sheet cycles in now and then (not over a poll or another list)
+    if (s.enabled && s.commands && s.sheetEveryMin > 0 && now - this.lastSheet >= s.sheetEveryMin * 60_000 && !this.polls.current && !(this.fx.list && this.fx.list.until > now)) {
+      if (this.lastSheet === 0) this.lastSheet = now; else this.showList('commands');
     }
     if (s.ollama && now - this.lastModel >= 60_000 && this.texts.length) {
       this.lastModel = now;
@@ -294,6 +337,7 @@ export class ChatController {
       intensity: cap((on ? nd.intensity : 0) + 0.12 * v, 0.3), speed: cap((on ? nd.speed : 0) + 0.15 * v, 0.35), energy: cap((on ? nd.energy : 0) + 0.1 * v, 0.25),
       hue: on ? nd.hue : 0, bursts: on ? nd.bursts : this.fx.bursts, flourishes: on ? nd.flourishes : this.fx.flourishes, overlay,
       owner: [...this.fx.owner], toast, queue: this.fx.queue ? { ...this.fx.queue } : null,
+      list: s.enabled && this.fx.list && this.fx.list.until > now ? { ...this.fx.list } : null,
     };
   }
 
@@ -301,8 +345,8 @@ export class ChatController {
     const s = this.settings;
     for (const k of ['enabled', 'commands', 'reactions', 'ollama'] as const) if (typeof patch[k] === 'boolean') s[k] = patch[k]!;
     if (patch.mode && ['auto', 'direct', 'poll'].includes(patch.mode)) s.mode = patch.mode;
-    for (const k of ['pollEveryMin', 'pollPile', 'pollSeconds', 'calm', 'themeCooldownMin'] as const) if (typeof patch[k] === 'number' && isFinite(patch[k]!)) s[k] = patch[k]!;
-    s.themeCooldownMin = Math.max(1, Math.min(120, s.themeCooldownMin));
+    for (const k of ['pollEveryMin', 'pollPile', 'pollSeconds', 'calm', 'themeCooldownMin', 'sheetEveryMin'] as const) if (typeof patch[k] === 'number' && isFinite(patch[k]!)) s[k] = patch[k]!;
+    s.themeCooldownMin = Math.max(1, Math.min(120, s.themeCooldownMin)); s.sheetEveryMin = Math.max(0, Math.min(120, s.sheetEveryMin));
     s.pollSeconds = Math.max(60, Math.min(90, s.pollSeconds)); s.calm = Math.max(0, Math.min(1, s.calm)); s.pollEveryMin = Math.max(1, s.pollEveryMin); s.pollPile = Math.max(1, s.pollPile);
     for (const k of ['pollUp', 'pollDown'] as const) if (patch[k]) s[k] = { chatters: Math.max(1, Number(patch[k]!.chatters ?? s[k].chatters)), rate: Math.max(1, Number(patch[k]!.rate ?? s[k].rate)) };
     // keep the hysteresis gap: down below up
@@ -315,7 +359,7 @@ export class ChatController {
     const now = this.now(), p = this.polls.current;
     return { settings: this.settings, mode: this.mode, rate: this.reactions.rate, chatters: this.chatters(), mood: moodWord(this.reactions.mood), moodValue: this.reactions.mood,
       last: this.log.slice(0, 12), poll: p ? p.view(now) : null, history: this.polls.history.slice(0, 12), sources: this.sources.map((s) => s.status()), requests: { ...this.requests }, effects: this.effects(),
-      owner: this.ownerLog.slice(0, 30), markers: this.markers.slice(0, 30), help: this.help, helpSeq: this.helpSeq, locked: this.fx.locked, themePollIn: this.themePollIn() };
+      owner: this.ownerLog.slice(0, 30), markers: this.markers.slice(0, 30), help: this.help, helpSeq: this.helpSeq, locked: this.fx.locked, themePollIn: this.themePollIn(), asks: this.asks.slice(0, 20) };
   }
   /** Seconds until a theme poll may start again (0: now). */
   themePollIn() { return Math.max(0, Math.ceil((this.lastThemePoll + this.settings.themeCooldownMin * 60_000 - this.now()) / 1000)); }

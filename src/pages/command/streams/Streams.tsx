@@ -21,6 +21,7 @@ import { audioShare, capInfo, DESTS, destInfo, fmtUptime, ingestUrlProblem, keyc
 import './streams.css';
 import AutopilotCard from '../autopilot/AutopilotCard';
 import StationsCard from '../stations/StationsCard';
+import ViewerSheet from '../cheatsheet/ViewerSheet';
 import BlendPanel from '../blend/BlendPanel';
 
 const AUTO = '';
@@ -54,6 +55,7 @@ export default function Streams() {
       {d?.ready && <GlassCard variant="panel" className="st-banner"><p>{d.ready}</p></GlassCard>}
       {d && d.problems.length > 0 && <GlassCard variant="panel" className="st-banner"><p>Config: {d.problems.join(' · ')}</p></GlassCard>}
       <StationsCard onAir={Boolean(d?.rows.some((r) => r.status?.mode === 'live' && r.status.state === 'recording'))} />
+      <ViewerSheet />
       <AutopilotCard />
       <BlendPanel />
       <div className="st-grid">

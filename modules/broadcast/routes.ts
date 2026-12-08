@@ -32,7 +32,7 @@ const onAirLooks = () => [...(feed ? lookRows(feed.cat).filter((r) => r.onAir).m
 const BLEND_FILE = join(DATA, 'blend.json');
 const readJson = (f: string): unknown => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 export const blend = (G.__ozoBlend ??= new BlendStore(readJson(BLEND_FILE), (s) => { try { mkdirSync(DATA, { recursive: true }); writeFileSync(BLEND_FILE, JSON.stringify(s, null, 2) + '\n'); } catch (e) { station.log.add('warn', `blend: could not save (${(e as Error).message})`); } }));
-export const chat = (G.__ozoChat ??= makeController({ genreVote: (u, g) => blend.vote(u, g), looks: onAirLooks, songs: () => (feed?.onAir() ?? []).map((t) => ({ id: t.id, title: t.title })), dataDir: DATA, ownerMods: () => readConfig().chat.ownerMods, onOwner: (kind) => pilot.touch(`chat !${kind}`), theme: () => feed?.cat.settings.overlay.theme ?? 'D' }));
+export const chat = (G.__ozoChat ??= makeController({ genreVote: (u, g) => blend.vote(u, g), looks: onAirLooks, songs: () => (feed?.onAir() ?? []).map((t) => ({ id: t.id, title: t.title })), dataDir: DATA, ownerMods: () => readConfig().chat.ownerMods, onOwner: (kind) => pilot.touch(`chat !${kind}`), stationPick: (id) => pilot.tune(id, 'chat'), tuned: () => pilot.tuned?.id ?? null, reply: (platform, text) => { if (platform === 'twitch') chat.twitch?.say(text); }, theme: () => feed?.cat.settings.overlay.theme ?? 'D' }));
 export const station = (G.__ozoStation ??= new Station({ dataDir: DATA, config: () => readConfig(), feed, secret: (s) => readSecret(s), ffmpeg: () => tool('ffmpeg'), chat }));
 
 let lastScan = 0;
