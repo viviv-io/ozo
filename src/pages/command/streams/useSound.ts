@@ -114,7 +114,7 @@ export function useSoundLikes() {
     } catch { return null; }
   }, [load]);
   const remove = useCallback(async (id: string) => {
-    try { await fetch(`${BASE}/likes/${encodeURIComponent(id)}`, { method: 'DELETE' }); } catch { /* shown as it was */ }
+    try { await fetch(`${BASE}/likes/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch { /* shown as it was */ }
     void load();
   }, [load]);
   return { likes, like, remove, reload: load };
