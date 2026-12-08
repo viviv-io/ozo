@@ -2,6 +2,13 @@
 
 ozo is a local music program: a Bun server (127.0.0.1, port in `brand.json`) and a React UI built with Vite. Name, tagline and mission live only in `brand.json`. The project's root `../../AGENTS.md` holds the house rules. Read it first.
 
+## Baton first
+
+Before starting work here, check baton (`viviv-io/baton`), the agents' job queue, for a job, brief or hand-off about
+the task: its issues (`gh issue list --repo viviv-io/baton --state all --search "<words>"`) and its `briefs/` and
+`handoffs/` folders. If there is one, work from its brief and newest hand-off, under baton's `AGENTS.md`. If there
+isn't and the work is more than a quick fix, say so. When you stop, leave a hand-off in baton's format.
+
 ## Commands
 
 | Step | Command |
