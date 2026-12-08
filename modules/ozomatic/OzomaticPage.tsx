@@ -14,6 +14,7 @@ import { MOTOR_KINDS } from './motors';
 import {
   activeLayers, addLayer, BLENDS, emptyStack, layer, layerOpacity, layerTransform, removeLayer, reorderLayer, setCut, setLayerEffect, setLayerMotor, type Blend, type Layer, type Stack,
 } from './stack';
+import { loadGenerateIndex, releaseInfiniteSongDrive, songPlaying, toggleInfiniteSong } from './infiniteSong';
 import { creditParts, CURATED_QUERIES, type PhotoCredit } from './unsplash';
 import './ozomatic.css';
 
@@ -40,12 +41,40 @@ export default function OzomaticPage() {
   const [demoPlaying, setDemoPlaying] = useState(() => bus.playing);
   const [demoNote, setDemoNote] = useState('');
   const [dragId, setDragId] = useState<string | null>(null);
+  const [songOn, setSongOn] = useState(() => songPlaying());
+  const [songBusy, setSongBusy] = useState(false);
+  const [songReady, setSongReady] = useState(false);
+  const [songError, setSongError] = useState('');
 
   useEffect(() => bus.subscribe(() => setDemoPlaying(bus.playing)), []);
+  useEffect(() => {
+    void loadGenerateIndex().then(
+      () => { setSongReady(true); setSongOn(songPlaying()); },
+      (e) => setSongError(e instanceof Error ? e.message : 'Generate index unavailable'),
+    );
+    return () => { releaseInfiniteSongDrive(); };
+  }, []);
   useEffect(() => {
     if (sel && !stack.layers.some((l) => l.id === sel)) setSel(stack.layers[0]?.id ?? null);
     else if (!sel && stack.layers[0]) setSel(stack.layers[0].id);
   }, [stack, sel]);
+
+  async function onInfiniteSong() {
+    if (songBusy) return;
+    setSongBusy(true);
+    setSongError('');
+    try {
+      const r = await toggleInfiniteSong();
+      setSongOn(r.playing);
+      setDemoNote(r.note);
+      setDemoPlaying(bus.playing || r.playing);
+    } catch (e) {
+      setSongError(e instanceof Error ? e.message : 'Could not start the song');
+      setSongOn(songPlaying());
+    } finally {
+      setSongBusy(false);
+    }
+  }
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const images = useRef(new Map<string, HTMLImageElement>());
@@ -180,9 +209,21 @@ export default function OzomaticPage() {
   return (
     <div className="ozo-matic">
       <header className="ozo-matic-top">
-        <div>
-          <h1>Ozomatic</h1>
-          <p className="ozo-matic-line">Look mixer — stack Holo looks, folof, and stills. Strips show what sits on the stage.</p>
+        <div className="ozo-matic-brand">
+          <div className="ozo-matic-brand-row">
+            <h1>Ozomatic</h1>
+            <PillButton
+              className="ozo-matic-infinite"
+              pressed={songOn}
+              disabled={!songReady || songBusy}
+              onClick={() => { void onInfiniteSong(); }}
+              title={songOn ? 'Stop the endless Generate song' : 'Start endless music from your library — keeps generating and drives the looks'}
+            >
+              {songBusy ? 'Starting…' : songOn ? 'Song on' : 'Infinite song'}
+            </PillButton>
+          </div>
+          <p className="ozo-matic-line">Look mixer — stack Holo looks, folof, and stills. Infinite song keeps a real Generate track going.</p>
+          {songError ? <p className="ozo-matic-note" role="status">{songError}</p> : null}
         </div>
         <div className="ozo-matic-top-actions">
           {starters.map((s) => (
@@ -193,15 +234,24 @@ export default function OzomaticPage() {
       </header>
 
       <div className="ozo-matic-demo">
-        <PillButton size="sm" onClick={() => { bus.startBeat(140); setDemoNote('Test beat 140 — drives look / folof reactivity.'); }}>Demo beat 140</PillButton>
         <PillButton size="sm" onClick={() => {
+          if (songOn) void toggleInfiniteSong().then((r) => { setSongOn(r.playing); });
+          bus.startBeat(140);
+          setDemoNote('Test beat 140 — drives look / folof reactivity.');
+        }}>Demo beat 140</PillButton>
+        <PillButton size="sm" onClick={() => {
+          if (songOn) void toggleInfiniteSong().then((r) => { setSongOn(r.playing); });
           void bus.play(audioUrl(DEMO_AMEN), 'amen 170').then(
             () => setDemoNote('Amen break · Staging/Sounds/stg-0002 · 170 BPM'),
             (err) => setDemoNote(err instanceof Error ? err.message : 'Could not play amen'),
           );
         }}>Demo amen</PillButton>
-        <PillButton size="sm" onClick={() => { bus.pause(); setDemoNote(''); }}>{demoPlaying ? 'Stop demo' : 'Stop'}</PillButton>
-        <span className="ozo-matic-note">{demoNote || (demoPlaying ? `Playing · ${bus.title || 'audio'}` : 'Start a demo to push the look.')}</span>
+        <PillButton size="sm" onClick={() => {
+          if (songOn) void toggleInfiniteSong().then((r) => { setSongOn(r.playing); setDemoNote(r.note); });
+          else { bus.pause(); setDemoNote(''); }
+          setDemoPlaying(false);
+        }}>{songOn || demoPlaying ? 'Stop' : 'Stop'}</PillButton>
+        <span className="ozo-matic-note">{demoNote || (songOn ? 'Infinite song playing' : demoPlaying ? `Playing · ${bus.title || 'audio'}` : 'Infinite song keeps generating; demos are short loops.')}</span>
       </div>
 
       <div className="ozo-matic-desk">

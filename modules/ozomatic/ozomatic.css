@@ -36,6 +36,18 @@
   align-items: end;
   justify-content: space-between;
 }
+.ozo-matic-brand { display: grid; gap: 0.35rem; min-width: min(100%, 28rem); }
+.ozo-matic-brand-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 0.85rem;
+  align-items: center;
+}
+.ozo-matic-infinite {
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  border-color: color-mix(in oklab, var(--ozo-matic-glow) 70%, transparent) !important;
+}
 .ozo-matic h1 {
   font-family: "Space Grotesk", "Avenir Next", "Segoe UI", sans-serif;
   font-weight: 650;
