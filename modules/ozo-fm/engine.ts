@@ -20,6 +20,8 @@ import { Sub37Synth } from '../synths/sub37/engine';
 import { SignalReader } from '../generate/signal';
 import type { HoloSignal } from '../holo/signal';
 import { Composer, ROWS, songOf, type Phrase, type Sweep } from './compose';
+import { gatePhrase } from './gate';
+import { LEAD_BUS_GAIN } from './leadPick';
 import { blendAt, lead, travel } from './genres';
 import { Strain } from './tier';
 import { setActiveTune, type StationTune } from './leadTune';
@@ -143,10 +145,28 @@ export class FmRadio {
    * composer from the next phrase written; the macros and the mix are applied now, glided over a tenth of a second.
    */
   setTune(t: StationTune | null): void {
+    const prev = this.tune;
     this.tune = t;
     setActiveTune(t);
     this.applyTune();
-    if (this.seq) this.rewriteNext();
+    if (!this.seq) return;
+    // A new lead or new verdicts rewrite the next phrase (the pick is the composer's); a mix change only re-gates the
+    // two phrases already written (gate.ts), so an off layer stops at once and the composer stays where it was.
+    const pick = (x: StationTune | null) => (x && x.on ? JSON.stringify([x.lead, Object.entries(x.voices).map(([id, v]) => [id, v.verdict])]) : '');
+    if (pick(prev) !== pick(t)) this.rewriteNext();
+    else this.seq.setSong(this.song());
+  }
+  /** The mix in force (null: as written): a layer at 0 is gated off (gate.ts). */
+  private mixNow(): StationTune['mix'] | null { return this.tune && this.tune.on ? this.tune.mix : null; }
+  /** A phrase as it sounds under the mix. */
+  private gated(p: Phrase): Phrase { return gatePhrase(p, this.mixNow()); }
+  /** pipip's song: the two slots, gated. */
+  private song() { return songOf(this.gated(this.slots[0]), this.gated(this.slots[1])); }
+  /** Warm the next phrase's engines, never those of a layer that is off. */
+  private prepareNext(raw: Phrase): void {
+    const p = this.gated(raw), m = this.mixNow();
+    if (!m || m.pad > 0) this.pads?.prepare(p.padEngine);
+    this.leads?.prepare(p.lead);
   }
   private applyTune(): void {
     const t = this.tune && this.tune.on ? this.tune : null, ctx = this.ctx;
@@ -321,8 +341,9 @@ export class FmRadio {
     const bassBus = bus(1.24, 'sub37', filt('lowpass', 5000, 0.6)); this.trims.bass = this.lastTrim!;
     const drumBus = (this.busGain.drums = bus(0.7, 'drums', filt('highshelf', 6000, 0.707, -6), filt('lowpass', 11000, 0.5))); this.trims.drums = this.lastTrim!;
     const padBus = bus(0.62, 'additive', filt('lowpass', 6000, 0.5)); this.trims.pad = this.lastTrim!;
-    // The lead bus (leadPick.ts): the same gentle top as the chip bus, so a swapped-in lead never gets brighter than pipip.
-    const leadBus = bus(0.62, 'additive', filt('highshelf', 4500, 0.707, -6), filt('lowpass', 7500, 0.5)); this.trims.lead = this.lastTrim!;
+    // The lead bus (leadPick.ts): the same gentle top as the chip bus, so a swapped-in lead never gets brighter than pipip;
+    // LEAD_BUS_GAIN sits about 2 dB under the chip bus (8 Dec 2026: the lead and arps overpowered the music).
+    const leadBus = bus(LEAD_BUS_GAIN, 'additive', filt('highshelf', 4500, 0.707, -6), filt('lowpass', 7500, 0.5)); this.trims.lead = this.lastTrim!;
     const texBus = (this.busGain.tex = bus(0.5, 'texture', filt('lowpass', 7000, 0.5)));
     // The colour pass's buses: breaks (into the drum Space profile) and the atmosphere return (no Space: already
     // diffuse), both made now but their engines load only when a phrase first wants them.
@@ -340,7 +361,7 @@ export class FmRadio {
     const chip = CHIPS.nes;
     const node = (this.chip = new AudioWorkletNode(ctx, 'chip-core', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { channels: chip.channels.length } }));
     node.port.postMessage({ type: 'samples', samples: SAMPLES.map((s) => ({ kind: s.kind, data: s.data, rate: s.rate })) });
-    const song = songOf(this.slots[0], this.slots[1]);
+    const song = this.song();
     song.instruments.forEach((i, id) => { if (i.table) node.port.postMessage({ type: 'table', id, table: tableFrom(i.table) }); });
     node.port.postMessage({ type: 'output', pans: trackerPans(2, chip.channels.length), bits: chip.bits, rate: chip.rate });
     node.connect(chipBus);
@@ -365,8 +386,7 @@ export class FmRadio {
     this.leads = new Leads(ctx, leadBus);
     this.texture = new Texture(ctx, texBus);
     await Promise.all([...this.acid.map((a) => a.ready), this.drums.ready()]);
-    this.pads.prepare(this.slots[0].padEngine);
-    for (const s of this.slots) this.leads.prepare(s.lead);
+    for (const s of this.slots) this.prepareNext(s);
     this.applyTune();
     this.vovov.prepare(this.slots[0].vox ?? null);
   }
@@ -478,7 +498,7 @@ export class FmRadio {
     if (!seq) { this.slotCall = [this.path.length, this.path.length + 1]; this.slots = [this.compose(), this.compose()]; return; }
     this.slotCall[1 - seq.order] = this.path.length;
     this.slots[1 - seq.order] = this.compose();
-    seq.setSong(songOf(this.slots[0], this.slots[1]));
+    seq.setSong(this.song());
   }
 
   /** Lite: fewer engines from the next phrase (vovov, the breaks layer and the atmosphere return stop). */
@@ -513,7 +533,8 @@ export class FmRadio {
 
   /** A row starts at `t`: drums, wubuw, pads, the meld and, at a phrase's start, the next phrase written. */
   private row(slot: number, r: number, t: number, d: number): void {
-    const p = this.slots[slot]!;
+    // `raw` as the composer wrote it (what is shown and kept), `p` as it sounds under the mix (gate.ts)
+    const raw = this.slots[slot]!, p = this.gated(raw);
     if (r === 0) {
       this.slotRows[slot] = this.rowsPlayed;
       if (!this.fresh) {
@@ -524,9 +545,8 @@ export class FmRadio {
         this.slotCall[1 - slot] = this.path.length;
         this.slots[1 - slot] = this.compose();
         this.slotGen[1 - slot] = this.gen;
-        this.seq!.setSong(songOf(this.slots[0], this.slots[1]));
-        this.pads?.prepare(this.slots[1 - slot]!.padEngine);
-        this.leads?.prepare(this.slots[1 - slot]!.lead);
+        this.seq!.setSong(this.song());
+        this.prepareNext(this.slots[1 - slot]!);
         this.vovov?.prepare(this.slots[1 - slot]!.vox ?? null);
       }
       this.seq!.groove = p.groove ? [...p.groove] : null;
@@ -534,18 +554,18 @@ export class FmRadio {
       void this.texture?.set(p.texture, t);
       for (const st of this.spaces) st.setTempo(p.tempo);
       if (p.genre !== this.lastGenre) { this.startTransition(p.tempo, this.slots[1 - slot]!.tempo, p.meld ? planMeld(p.meld.from, p.meld.to)?.fx : undefined); this.lastGenre = p.genre; this.onGenre?.(p.genre); }
-      this.colourPhrase(p, this.slots[1 - slot]!, t, ROWS * d);
+      this.colourPhrase(p, this.gated(this.slots[1 - slot]!), t, ROWS * d);
     }
     this.fresh = false;
     this.rowsPlayed++;
-    this.now.push({ phrase: p, slot, row: r, call: this.slotCall[slot], next: this.slotCall[1 - slot], rows: this.slotRows[slot], gen: this.slotGen[slot], at: t });
+    this.now.push({ phrase: raw, slot, row: r, call: this.slotCall[slot], next: this.slotCall[1 - slot], rows: this.slotRows[slot], gen: this.slotGen[slot], at: t });
     if (r % 16 === 0) this.pads?.chord(p.padEngine, p.pad[r / 16] ?? [], t);
     this.leads?.row(p.lead, r, t, d);
     for (const h of p.drums[r] ?? []) this.drums?.hit(h, t);
     if (!this.lite) this.vovov?.row(p.vox ?? null, r, t, p.tempo);
     this.transitionStep(t);
 
-    const nextP = r + 1 < ROWS ? p : this.slots[1 - slot]!;
+    const nextP = r + 1 < ROWS ? p : this.gated(this.slots[1 - slot]!);
     const step = p.acid[r], next = nextP.acid[(r + 1) % ROWS];
     const f = r / ROWS;
     const sw: Sweep = { cutoff: lerp(p.sweepFrom.cutoff, p.sweepTo.cutoff, f), res: lerp(p.sweepFrom.res, p.sweepTo.res, f), env: lerp(p.sweepFrom.env, p.sweepTo.env, f) };
@@ -746,7 +766,7 @@ export class FmRadio {
     if (this.tlp && this.ctx) this.tlp.frequency.setValueAtTime(18000, this.ctx.currentTime);
     this.shown = { phrase: r.sounding, slot: 0, row: 0, call: m.sounding, next: m.next, rows: m.rows };
     if (this.seq) {
-      this.seq = new Sequencer(songOf(this.slots[0], this.slots[1]));
+      this.seq = new Sequencer(this.song());
       this.chip?.port.postMessage({ type: 'flush' });
       this.drums?.clear();
       await this.pads?.ready(r.sounding.padEngine);

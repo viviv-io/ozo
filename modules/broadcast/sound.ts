@@ -1,8 +1,8 @@
 // The stream's sound (the stream cockpit, 8 Dec 2026): which instruments may play on the stream, how loud each layer
 // is, and murum's nature bed under the music. One settings file for every stream page, like the blend: the Streams
 // page writes it (POST /api/broadcast/sound), each stream page reads it and applies it at once. Pure data, tested.
-import { MIX_LAYERS, type MixLayer } from '../ozo-fm/leadTune';
-import { LAYERS as MURUM_LAYERS, type LayerId as MurumLayer } from '../synths/nature/params';
+import { defaultTune, MIX_LAYERS, type MixLayer, type StationTune } from '../ozo-fm/leadTune';
+import { LAYERS as MURUM_LAYERS, PRESETS as MURUM_PRESETS, type LayerId as MurumLayer } from '../synths/nature/params';
 
 export { MIX_LAYERS, MURUM_LAYERS };
 export type { MixLayer, MurumLayer };
@@ -113,3 +113,34 @@ export function mergeSound(cur: StreamSound, patch: unknown): StreamSound {
 export function fmMix(s: StreamSound): Record<MixLayer, number> {
   return Object.fromEntries(MIX_LAYERS.map((l) => [l, s.layers[l].on ? s.layers[l].level : 0])) as Record<MixLayer, number>;
 }
+
+/** The fm engine's tune for this sound (FmRadio.setTune): the mix (an off layer is 0, which the engine gates to no
+ *  notes at all), the forced lead unless it is blocked, and every blocked voice dropped from the genre pools
+ *  ('pipip' blocked: chip genres pick from their pool too). */
+export function stationTune(s: StreamSound): StationTune {
+  const blocked = new Set(s.leadBlocked);
+  return {
+    ...defaultTune(),
+    lead: s.lead && !blocked.has(s.lead) ? s.lead : null,
+    mix: fmMix(s),
+    voices: Object.fromEntries([...blocked].map((id) => [id, { note: '', verdict: 'drop' as const }])),
+  };
+}
+
+/** The scene names murum knows (its presets), for the cockpit's list. */
+export const MURUM_SCENES: readonly string[] = MURUM_PRESETS.map((p) => p.name);
+
+/** murum's params for this sound: a named scene sets its preset's values, else the pad and layer levels here; its
+ *  fader is out.level. */
+export function murumParams(m: MurumSound): Record<string, number> {
+  const preset = m.scene ? MURUM_PRESETS.find((p) => p.name === m.scene) : undefined;
+  if (preset) return { ...preset.values, 'out.level': m.level };
+  return {
+    'scene.time': m.time, 'scene.near': m.near, 'scene.weather': m.weather, 'scene.warmth': m.warmth,
+    ...Object.fromEntries(MURUM_LAYERS.map((l) => [`${l}.level`, m.layers[l]])),
+    'out.level': m.level,
+  };
+}
+
+/** Whether two sounds are the same (the stream page applies a sound only when it changed). */
+export const sameSound = (a: StreamSound | null, b: StreamSound | null): boolean => JSON.stringify(a) === JSON.stringify(b);
