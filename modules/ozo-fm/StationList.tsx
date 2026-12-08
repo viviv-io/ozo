@@ -34,7 +34,9 @@ export const stationHref = (s: StationDef): string => (s.kind === 'synced' ? `/s
 /** What a tile says is on now (synced: the stop and bar from the clock; live: on air or off, and where to go instead). */
 export function tileNow(s: StationDef, now: number, air: Air | undefined): { state: 'synced' | 'live' | 'off'; stateLabel: string; now: string } {
   if (s.kind === 'synced') {
-    const p = positionAt(stationSchedule(s.id)!, now);
+    const sc = stationSchedule(s.id)!, p = positionAt(sc, now);
+    // a generated station: the song on the line and its section (its type shown, the cheap place for it)
+    if (s.type === 'generated') return { state: 'synced', stateLabel: 'Generated · playing now', now: `${sc.title?.(p.loop) ?? ''} · ${p.slot.label.split(' · ')[0]}` };
     // The lead genre only (the player shows the whole blend): calm, and short enough for two columns on a phone.
     const lead = p.slot.label.split(' · ')[0]!.replace(/^\d+% /, '');
     return { state: 'synced', stateLabel: 'Playing now', now: `${lead} · bar ${p.bar} of ${p.slot.bars}` };

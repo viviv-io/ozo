@@ -48,7 +48,7 @@ describe('lead picking', () => {
     expect(JSON.stringify(phrases(9, at('techno')))).toBe(JSON.stringify(phrases(9, at('techno'))));
   });
   test('no station except the chip ones leads with pipip on non-chip stops', () => {
-    for (const s of STATIONS.filter((x) => x.kind === 'synced')) {
+    for (const s of STATIONS.filter((x) => x.type === 'curated')) {
       const pl = SHIPPED_PLAYLISTS.find((p) => p.id === s.playlist)!;
       for (const stop of pl.stops) {
         const b = blendAt(stopPoint(stop) ?? { x: 0.5, y: 0.5 });

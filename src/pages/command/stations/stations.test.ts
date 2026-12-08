@@ -4,7 +4,10 @@ import { autoLine, OWN_MIX, tileView } from './model';
 
 const T = Date.UTC(2026, 11, 7, 20);
 test('the tiles: every synced station tunes in, the stream\'s own mix is current when nothing is tuned', () => {
-  expect(STATIONS).toHaveLength(16);
+  expect(STATIONS).toHaveLength(17);
+  const f = tileView(stationById('ozo-factory')!, T, null, false);
+  expect(f).toMatchObject({ state: 'synced', tunable: true });
+  expect(f.now).toContain(' · ');
   const own = tileView(stationById(OWN_MIX)!, T, null, true);
   expect(own).toMatchObject({ current: true, state: 'live', tunable: true });
   const g = tileView(stationById('garage-nights')!, T, 'garage-nights', false);

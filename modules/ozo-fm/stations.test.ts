@@ -11,12 +11,14 @@ import { airWords, playlistUrl, readPlaylist, staleAfter } from './live';
 const H = 3600_000;
 
 describe('stations', () => {
-  it('has sixteen stations: fourteen synced on the shipped playlists, two live', () => {
-    expect(STATIONS.map((s) => s.id)).toEqual(['garage-nights', 'deep-and-dubby', 'warp-field', 'hyper-bloom', 'amen-rinse', 'footwork-circle', 'slow-tide', 'dust-and-tape', 'sunday-house', 'night-shift', 'broken-glass', 'pixel-pop', 'low-pressure', 'neon-dusk', 'ozo-live', 'void-token']);
-    expect(STATIONS.filter((s) => s.kind === 'synced').length).toBe(14);
-    expect(new Set(STATIONS.map((s) => s.title)).size).toBe(16);
-    expect(new Set(STATIONS.filter((s) => s.seed !== undefined).map((s) => s.seed)).size).toBe(14);
-    for (const s of STATIONS.filter((x) => x.kind === 'synced')) {
+  it('has seventeen stations: fourteen curated on the shipped playlists, one generated, two live', () => {
+    expect(STATIONS.map((s) => s.id)).toEqual(['garage-nights', 'deep-and-dubby', 'warp-field', 'hyper-bloom', 'amen-rinse', 'footwork-circle', 'slow-tide', 'dust-and-tape', 'sunday-house', 'night-shift', 'broken-glass', 'pixel-pop', 'low-pressure', 'neon-dusk', 'ozo-factory', 'ozo-live', 'void-token']);
+    expect(STATIONS.filter((s) => s.type === 'generated').map((s) => s.id)).toEqual(['ozo-factory']);
+    expect(STATIONS.filter((s) => s.type === 'live').every((s) => s.kind === 'live')).toBe(true);
+    expect(STATIONS.filter((s) => s.type === 'curated').length).toBe(14);
+    expect(new Set(STATIONS.map((s) => s.title)).size).toBe(17);
+    expect(new Set(STATIONS.filter((s) => s.seed !== undefined).map((s) => s.seed)).size).toBe(15);
+    for (const s of STATIONS.filter((x) => x.type === 'curated')) {
       expect(SHIPPED_PLAYLISTS.some((p) => p.id === s.playlist)).toBe(true);
       expect(Number.isInteger(s.seed)).toBe(true);
     }

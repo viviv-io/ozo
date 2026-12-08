@@ -109,3 +109,11 @@
 .cr-liblist li { display: flex; align-items: center; gap: 10px; padding: 5px 4px; border-bottom: 1px solid var(--hairline-soft); }
 .cr-liblist li .cr-grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .cr-big:active { transform: none; } }
+
+/* experiment/spark-station: the whole song's Play/Stop and its length, at the top of Arrange it */
+.cr-arrhead { justify-content: flex-start; align-items: center; }
+.cr-arrhead > .cr-dim { flex-basis: 100%; }
+.cr-playsong { min-width: 11em; }
+/* a full song has a dozen sections or more: they wrap onto more rows instead of running off the card */
+.cr-secs { flex-wrap: wrap; }
+.cr-sec { min-width: 118px; }

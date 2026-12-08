@@ -39,6 +39,7 @@ Every phrase's puck goes into the moment path, so **Keep this** still rebuilds a
 | `stops[].meld` | Filter meld held at 0 to 4, or `null` to let it move with the music. |
 | `stops[].look` | The picture: Holo look id, overlay theme A to F, lockup L1 to L4. Auto looks is turned off while a playlist sets a look. |
 | `stops[].vox` | vovov's boost from this stop on. 1 is the matrix's own weight. |
+| `stops[].energy` | How hard the section plays, 0 to 1 (an intro about 0.3, a drop 1), as the composer's density. Unset: as the genres play. Generated stations (ozo factory, `spark.ts`) set it per section. |
 
 A stop needs at least one of `moment`, `zone` or `genres`.
 
