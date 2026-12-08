@@ -119,12 +119,14 @@ final class ServerKeeper: ObservableObject {
     func ensure() async {
         let api = await Self.answers(Station.apiPort, "/api/health"), ui = await Self.answers(Station.uiPort, "/command.html")
         if api && ui { state = "Running"; return }
-        guard autoStart else { state = "Not running. Start it: cd ozo && bun run dev"; return }
+        guard autoStart else { state = "Not running. Start it: devhot up (or cd ozo && bun run dev)"; return }
         start()
         for _ in 0..<40 { try? await Task.sleep(for: .seconds(1.5)); if await Self.answers(Station.uiPort, "/command.html") { state = "Running (started by the app)"; return } }
         state = "Started, not answering yet. Log: ~/Library/Logs/viviv-command-station/dev.log"
     }
-    /** `bun run dev` in the ozo folder, through a login shell so bun is on the PATH; output to a log file. */
+    /** Through a login shell so devhot and bun are on the PATH; output to a log file. When devhot has ozo's dev server
+     *  registered (ozo-dev), `devhot up` starts its watcher, so there is still only one running copy and it is the
+     *  supervised one; otherwise `bun run dev` in the ozo folder. */
     func start() {
         let logs = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/viviv-command-station")
         try? FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
@@ -132,7 +134,7 @@ final class ServerKeeper: ObservableObject {
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        p.arguments = ["-lc", "cd \(Self.quote(folder)) && exec bun run dev"]
+        p.arguments = ["-lc", "if command -v devhot >/dev/null && devhot ls | grep -q '^ozo-dev '; then exec devhot up; fi; cd \(Self.quote(folder)) && exec bun run dev"]
         if let h = try? FileHandle(forWritingTo: log) { p.standardOutput = h; p.standardError = h }
         do { try p.run(); state = "Starting ozo's dev server…" } catch { state = "Could not start: \(error.localizedDescription)" }
     }
