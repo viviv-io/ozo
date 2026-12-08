@@ -1,5 +1,5 @@
 // Ozomatic (#/ozomatic): mix Holo looks, folof presets and Unsplash stills with motion hosts and image effects.
-import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { list as arsenalList } from 'holo-arsenal';
 import { EmptyState, Note, PillButton, SearchField, Select, Slider, Toggle, useComfort } from 'maia-ui';
 import { audioUrl } from '../../src/api';
@@ -15,8 +15,10 @@ import {
   activeLayers, addLayer, BLENDS, emptyStack, layer, layerOpacity, layerTransform, removeLayer, reorderLayer, setCut, setLayerEffect, setLayerMotor, type Blend, type Layer, type Stack,
 } from './stack';
 import { BeatMosaic } from './BeatMosaic';
+import { armCutShow, disarmCutShow, emptyCutShow, stepCutShow, type CutShowState } from './cutShow';
 import { loadGenerateIndex, releaseInfiniteSongDrive, songPlaying, toggleInfiniteSong } from './infiniteSong';
 import { creditParts, CURATED_QUERIES, type PhotoCredit } from './unsplash';
+import { holoSignalNow } from '../../src/ui/holoSignal';
 import './ozomatic.css';
 
 /** Staging amen break — demo track for the Ozomatic page (starfield project). */
@@ -47,6 +49,12 @@ export default function OzomaticPage() {
   const [songReady, setSongReady] = useState(false);
   const [songError, setSongError] = useState('');
   const [stageMode, setStageMode] = useState<'stack' | 'mosaic'>('mosaic');
+  const [autoCut, setAutoCut] = useState(true);
+  const [cutShow, setCutShow] = useState<CutShowState>(() => emptyCutShow());
+  const cutRef = useRef(cutShow);
+  cutRef.current = cutShow;
+  const stackRef = useRef(stack);
+  stackRef.current = stack;
 
   useEffect(() => bus.subscribe(() => setDemoPlaying(bus.playing)), []);
   useEffect(() => {
@@ -61,6 +69,44 @@ export default function OzomaticPage() {
     else if (!sel && stack.layers[0]) setSel(stack.layers[0].id);
   }, [stack, sel]);
 
+  const armCuts = useCallback(() => {
+    if (!autoCut) return;
+    setStack((s) => {
+      const { show, stack: next } = armCutShow(cutRef.current, s);
+      setCutShow(show);
+      if (show.slots[0]) setSel(show.slots[0]);
+      return next;
+    });
+  }, [autoCut]);
+
+  // Beat-synced auto cut / stutter / split while music plays (layer stack).
+  useEffect(() => {
+    const playing = songOn || demoPlaying;
+    if (!playing || !autoCut || stageMode !== 'stack') {
+      if (!playing) setCutShow((c) => disarmCutShow(c));
+      return;
+    }
+    let raf = 0, last = performance.now();
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      if (document.hidden) return;
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const sig = holoSignalNow();
+      const { show, stack: next } = stepCutShow(cutRef.current, stackRef.current, {
+        onset: sig.onset, level: sig.level, playing: true, dt, reduceMotion,
+      });
+      if (show !== cutRef.current) setCutShow(show);
+      if (next !== stackRef.current) {
+        setStack(next);
+        const focus = show.slots[show.focus] ?? show.slots[0];
+        if (focus) setSel(focus);
+      }
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [songOn, demoPlaying, autoCut, stageMode, reduceMotion]);
+
   async function onInfiniteSong() {
     if (songBusy) return;
     setSongBusy(true);
@@ -70,6 +116,10 @@ export default function OzomaticPage() {
       setSongOn(r.playing);
       setDemoNote(r.note);
       setDemoPlaying(bus.playing || r.playing);
+      if (r.playing) {
+        setStageMode('stack');
+        armCuts();
+      }
     } catch (e) {
       setSongError(e instanceof Error ? e.message : 'Could not start the song');
       setSongOn(songPlaying());
@@ -242,11 +292,13 @@ export default function OzomaticPage() {
           if (songOn) void toggleInfiniteSong().then((r) => { setSongOn(r.playing); });
           bus.startBeat(140);
           setDemoNote('Test beat 140 — drives look / folof reactivity.');
+          setStageMode('stack');
+          armCuts();
         }}>Demo beat 140</PillButton>
         <PillButton size="sm" onClick={() => {
           if (songOn) void toggleInfiniteSong().then((r) => { setSongOn(r.playing); });
           void bus.play(audioUrl(DEMO_AMEN), 'amen 170').then(
-            () => setDemoNote('Amen break · Staging/Sounds/stg-0002 · 170 BPM'),
+            () => { setDemoNote('Amen break · Staging/Sounds/stg-0002 · 170 BPM'); setStageMode('stack'); armCuts(); },
             (err) => setDemoNote(err instanceof Error ? err.message : 'Could not play amen'),
           );
         }}>Demo amen</PillButton>
@@ -362,7 +414,20 @@ export default function OzomaticPage() {
       {stageMode === 'stack' && <section className="ozo-matic-mixer" aria-label="Layer mixer" onDragOver={onDragOver} onDrop={onFileDrop}>
         <div className="ozo-matic-mixer-head">
           <h2>Mixer</h2>
-          <span className="ozo-matic-note">{stack.layers.length} strip{stack.layers.length === 1 ? '' : 's'} · drag to reorder · select a strip to put it on stage · drop a local image here</span>
+          <Toggle
+            label="Auto cut"
+            checked={autoCut}
+            onChange={(on) => {
+              setAutoCut(on);
+              if (on && (songOn || demoPlaying)) armCuts();
+              else setCutShow((c) => disarmCutShow(c));
+            }}
+          />
+          <span className="ozo-matic-note">
+            {stack.layers.length} strip{stack.layers.length === 1 ? '' : 's'}
+            {cutShow.armed ? ` · ${cutShow.mode}${cutShow.layout !== 'solo' ? `/${cutShow.layout}` : ''}` : ''}
+            {' · '}beat cuts · occasional stutter / split
+          </span>
         </div>
         <div className="ozo-matic-strips" role="list">
           {stack.layers.length === 0 && (

@@ -2,8 +2,10 @@ import { describe, expect, test } from 'bun:test';
 // Re-export existing pure tests by importing the original file's suites via side paths used in CI.
 // Mosaic choreography tests (OZO-16).
 import { emptyMosaic, mosaicCells, setCellEffect, stepMosaic } from './mosaic';
+import { armCutShow, emptyCutShow, stepCutShow } from './cutShow';
 import { effect } from './effects';
 import { defaultStacks, pickFolof, pickLooks, PREFERRED_LOOK_IDS } from './inventory';
+import { CHANGE_OFTEN_AUTOPILOT, emptyVisualPilot, stepVisualPilot } from './visualPilot';
 import { DEFAULT_MOTORS, IDENTITY, motor, motorAt, MOTOR_KINDS } from './motors';
 import {
   activeLayers, addLayer, creditLines, emptyStack, layer, layerOpacity, layerTransform, removeLayer, resolveLayer, setCut, setLayerEffect, setLayerMotor,
@@ -132,5 +134,42 @@ describe('beat mosaic', () => {
   test('setCellEffect updates one cell', () => {
     const s = setCellEffect(emptyMosaic(mosaicCells([{ id: 'a', name: 'A' }])), 'm0', 'kaleido', 8);
     expect(s.cells[0]!.effect).toEqual({ kind: 'kaleido', amount: 8 });
+  });
+});
+
+describe('cut show', () => {
+  test('arm solos first on-layer; beat advances cut', () => {
+    let stack = emptyStack();
+    stack = addLayer(stack, layer({ id: 'a', kind: 'look', ref: 'foil-smear', label: 'A' }));
+    stack = addLayer(stack, layer({ id: 'b', kind: 'look', ref: 'fold-churn', label: 'B' }));
+    const armed = armCutShow(emptyCutShow(), stack);
+    expect(armed.show.mode).toBe('solo');
+    expect(armed.stack.cutId).toBe('a');
+    const stepped = stepCutShow(armed.show, armed.stack, { onset: 0.5, level: 0.6, playing: true, dt: 0.016, roll: 0.9 });
+    expect(stepped.stack.cutId).toBe('b');
+  });
+  test('slam can enter stutter', () => {
+    let stack = emptyStack();
+    stack = addLayer(stack, layer({ id: 'a', kind: 'look', ref: 'a', label: 'A' }));
+    stack = addLayer(stack, layer({ id: 'b', kind: 'look', ref: 'b', label: 'B' }));
+    let show = armCutShow(emptyCutShow(), stack).show;
+    show = { ...show, sinceLayout: 3 };
+    const r = stepCutShow(show, stack, { onset: 0.9, level: 0.9, playing: true, dt: 0.016, roll: 0.1 });
+    expect(r.show.mode).toBe('stutter');
+    expect(r.show.stutterLeft).toBeGreaterThan(0);
+  });
+});
+
+describe('visual pilot', () => {
+  test('change-often patch turns everything on', () => {
+    expect(CHANGE_OFTEN_AUTOPILOT.on).toBe(true);
+    expect(CHANGE_OFTEN_AUTOPILOT.scenes).toBe(true);
+    expect(CHANGE_OFTEN_AUTOPILOT.every).toBe(2);
+  });
+  test('cut advances after everySec', () => {
+    let s = { ...emptyVisualPilot(['a', 'b'], 'a'), on: true, everySec: 2, since: 1.9 };
+    let r = stepVisualPilot(s, { dt: 0.2, roll: 0.9 });
+    expect(r.changed).toBe(true);
+    expect(r.look).toBe('b');
   });
 });

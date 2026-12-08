@@ -9,7 +9,11 @@ Ozomatic is ozo's look mixer: stack Holo looks, folof presets and still images, 
 3. The stage draws the active **Holo look** (WebGL) and **folof** layer without needing Experimental. Stills draw on the canvas on top.
 4. The **Mixer** band under the stage is one strip per layer (look / folof / image): on/off, level, effect + motor chips, drag to reorder. Select a strip to edit blend / effect / motor.
 5. **Infinite song** (by the Ozomatic title): starts Generate — endless music from your library. Keeps playing; drives looks / mosaic.
-6. **Beat mosaic** (default stage mode): 2×2 live looks (shared Thumbs WebGL). Auto-on-music flips focus on the beat; a slam takes one cell fullscreen with a 3D flip, then returns. Per-cell look + **real** effect (mirror / kaleido / tile remapped onto each cell). Switch back to **Layer stack** for the mixer. Starfield automation handoff: Staging `Handoffs/ozo-16-beat-mosaic-starfield.md` → Local agent → Copilot.
+6. **Beat mosaic** (default stage mode): 2×2 live looks (shared Thumbs WebGL). Auto-on-music flips focus on the beat; a slam takes one cell fullscreen with a 3D flip, then returns. Per-cell look + **real** effect (mirror / kaleido / tile remapped onto each cell).
+7. **Layer stack + Auto cut**: on Infinite song / demo play, cuts advance on the beat; occasional **stutter** bursts and **split** dissect layouts. Shade fold looks (`fold-churn` / `nebula` / `ribbon` / `bulb`) prefer first when the linked arsenal has them.
+8. **Streams Visuals** (`#/command/streams`): compact auto-cut / stutter / Change often (engages autopilot). Full mixer stays on Ozomatic.
+
+Lab arsenal link (Shade folds): `ln -sfn ../../holo-arsenal-preview-shader-2 node_modules/holo-arsenal` from this worktree.
 7. **Demo audio** still there for short loops. Unsplash is optional.
 
 ## What it mixes

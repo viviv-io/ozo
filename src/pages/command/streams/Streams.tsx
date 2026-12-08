@@ -72,7 +72,12 @@ export default function Streams() {
           </div>
         </section>
         <aside className="ck-side" aria-label="Live controls">
-          <LiveControls jam={jam} running={running} />
+          <LiveControls
+            jam={jam}
+            running={running}
+            streamId={live[0]?.spec.id ?? d?.rows.find((r) => r.status)?.spec.id ?? d?.rows[0]?.spec.id ?? null}
+            currentLook={live[0]?.spec.look ?? d?.rows.find((r) => r.status)?.spec.look ?? null}
+          />
         </aside>
       </div>
       <TuneSound snd={snd} />

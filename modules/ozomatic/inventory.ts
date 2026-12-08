@@ -8,17 +8,19 @@ import { emptyStack, layer, type Stack } from './stack';
 export interface LookPick { id: string; name: string; family?: string }
 export interface FolofPick { id: string; name: string }
 
-/** Look ids Ozomatic prefers when present (preview-shader fold field and classic Holo / iris / lab favourites). */
+/** Look ids Ozomatic prefers when present (Shade fold field + classic Holo / iris / lab favourites). */
 export const PREFERRED_LOOK_IDS = [
-  'fold-churn', 'fold-nebula', 'fold-ribbon',
+  'fold-churn', 'fold-nebula', 'fold-ribbon', 'fold-bulb',
   'foil-smear', 'rosette', 'prism-beam', 'iridescent-fluid',
-  'dichroic-wall', 'interference', 'aberration-shards',
+  'dichroic-wall', 'interference', 'aberration-shards', 'gluon-strings',
 ] as const;
 
-/** Folof presets that already carry kaleido / mirror / tile energy. */
+/** Folof presets Ozomatic floats first (Shade stream favourites + fold energy). */
 export const PREFERRED_FOLOF_IDS = [
   'prism-breathe', 'prism-drift', 'foil-highs', 'iris-kicks',
-  'mandala-nebula', 'sacred-seed-mandala', 'star-drift', 'voxel-shell',
+  'mandala-nebula', 'curl-smoke', 'cell-foam', 'spectrum-glass',
+  'vapor-onsets', 'star-drift', 'starfield-classic',
+  'sacred-seed-mandala', 'voxel-chrome', 'voxel-shell', 'ridge-lightning',
 ] as const;
 
 /** Sort available looks with preferred ids first; unknown preferred ids are simply absent until linked. */
@@ -83,6 +85,16 @@ export function defaultStacks(looks: readonly LookPick[], folof: readonly FolofP
     blend: 'add', opacity: 0.55, effect: effect('tile', 4), motorId: 'pulse-host', on: false,
   }));
   stacks.push(kaleidoStack);
+
+  const bulb = look('fold-bulb') ?? look('fold-nebula') ?? looks[0];
+  const smoke = fo('curl-smoke') ?? fo('cell-foam') ?? folof[0];
+  if (bulb || smoke) {
+    const foldStack = emptyStack('Fold field', 'Shade fold looks with a reactive folof veil — stream visual control.');
+    foldStack.motors = DEFAULT_MOTORS.map((m) => ({ ...m }));
+    if (bulb) foldStack.layers.push(layer({ kind: 'look', ref: bulb.id, label: bulb.name, blend: 'stack' }));
+    if (smoke) foldStack.layers.push(layer({ kind: 'folof', ref: smoke.id, label: smoke.name, blend: 'mix', opacity: 0.7, motorId: 'orbit-host' }));
+    stacks.push(foldStack);
+  }
 
   return stacks;
 }

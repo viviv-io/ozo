@@ -106,6 +106,7 @@ export const PANELS: readonly Named[] = [
   { id: 'automation', name: 'Automation', note: 'Risers, pumps, throws, rides' },
   { id: 'murum', name: 'Murum', note: 'The nature bed under the music' },
   { id: 'pops', name: 'Pops', note: 'Floating tools' },
+  { id: 'visuals', name: 'Visuals', note: 'Auto-cut / stutter looks, Ozomatic link' },
   { id: 'autopilot', name: 'Autopilot', note: 'What plays when nobody touches it' },
   { id: 'genre-blend', name: 'Genre blend', note: 'Which genres the station drifts through' },
   { id: 'stations', name: 'Stations', note: 'ozo fm stations: tune in' },

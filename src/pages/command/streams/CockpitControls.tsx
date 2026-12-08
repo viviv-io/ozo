@@ -12,6 +12,7 @@ import { AutomationPanel, LikedMixes, MixerPanel, NotConnected, SoundPanel } fro
 import { MurumPanel } from './MurumPanel';
 import { PopsLauncher } from './PopsLauncher';
 import { JamSection } from './JamPanel';
+import { VisualsPanel } from './VisualsPanel';
 import type { JamSender } from '../../../../modules/kekek/airTx';
 import { useEngineMeters, useLeadVoices, useSoundLikes, useStreamSound } from './useSound';
 import { ENGINES } from '../../../../modules/broadcast/sound';
@@ -28,12 +29,17 @@ export function PopOutButton() {
   return <PillButton onClick={openCockpitWindow} title="Open the cockpit's controls in a window of their own">Pop out</PillButton>;
 }
 
-/** Beside the stream: Pops, Autopilot and the Genre blend (its genre grid folded). */
-export function LiveControls({ pops = true, jam, running = 0 }: { pops?: boolean; jam?: JamSender; running?: number }) {
+/** Beside the stream: Pops, Visuals, Autopilot and the Genre blend (its genre grid folded). */
+export function LiveControls({
+  pops = true, jam, running = 0, streamId = null, currentLook = null,
+}: {
+  pops?: boolean; jam?: JamSender; running?: number; streamId?: string | null; currentLook?: string | null;
+}) {
   return (
     <>
       {pops && <CockpitSection id="pops" title="Pops" meta="punup, capture, folof look…" defaultOpen><PopsLauncher /></CockpitSection>}
       {jam && <JamSection sender={jam} running={running} />}
+      <VisualsPanel streamId={streamId} currentLook={currentLook} />
       <AutopilotCard section />
       <BlendPanel section />
     </>
