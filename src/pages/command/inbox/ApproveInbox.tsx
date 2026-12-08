@@ -14,11 +14,20 @@ export function useInbox(everyMs = 30_000) {
   return { v, err, reload };
 }
 
-const KIND: Record<Item['kind'], string> = { deploy: 'Site', station: 'Nova', pr: 'Merge', decision: 'Decision' };
-interface Ask { item: Item; choice?: string }
+const KIND: Record<Item['kind'], string> = { deploy: 'Site', station: 'Nova', pr: 'Merge', decision: 'Decision', promote: 'Promote' };
+interface Ask { item: Item; choice?: string; dry?: boolean }
 
-function confirmFor(item: Item, choice?: string): { title: string; summary: ReactNode; rows: { label: string; to: ReactNode }[]; label: string } {
+function confirmFor(item: Item, choice?: string, dry = false): { title: string; summary: ReactNode; rows: { label: string; to: ReactNode }[]; label: string } {
   const a = item.action as Record<string, any>, h = <span className="mono">{shortHash(item.hash)}</span>;
+  if (a.type === 'promote') {
+    const name = String(a.repo).split('/')[1], list = a.commits as { hash: string; subject: string }[];
+    return { title: dry ? `Dry run: promote ${name}` : `Promote dev to main: ${name}`,
+      summary: dry ? 'Every check a real press makes (fresh fetch, fast-forward, viviv-io and UTC on every commit), then it stops. Nothing changes.'
+        : 'main fast-forwards to dev’s tip and is pushed through Umbra. Stable apps rebuild from it, and the deploy pipeline builds main; each site still waits for its own Go live here.',
+      label: dry ? 'Run the checks' : `Yes, promote ${shortHash(item.hash)}`,
+      rows: [{ label: 'main now', to: <span className="mono">{shortHash(a.from)}</span> }, { label: 'main after', to: h },
+        { label: `${a.total} commit${a.total === 1 ? '' : 's'}`, to: <ul className="ai-commits">{list.map((c) => <li key={c.hash}><span className="mono">{c.hash.slice(0, 7)}</span> {c.subject}</li>)}{a.total > list.length ? <li className="faint">and {a.total - list.length} older</li> : null}</ul> }] };
+  }
   if (a.type === 'deploy') return { title: `Say yes before ${a.site} goes live`, summary: 'Only this press says yes, to exactly this build.', label: `Yes, go live at ${shortHash(item.hash)}`, rows: [{ label: 'Site', to: a.site }, { label: 'Commit', to: h }, { label: 'Dist', to: <span className="mono">{a.dist}</span> }, { label: 'Smoke', to: a.smoke }] };
   if (a.type === 'station') return a.op === 'switch'
     ? { title: 'Switch the Nova station', summary: <>The station goes off air for about 1 to 2 minutes while it moves.{a.live?.length ? <> It stops the live stream ({a.live.join(', ')}), which comes back only when you go live again.</> : null}</>, label: `Yes, switch at ${shortHash(item.hash)}`, rows: [{ label: 'Runs now', to: a.from ?? '?' }, { label: 'Will run', to: <>{a.to ?? '?'} · main {h}</> }] }
@@ -30,8 +39,8 @@ function confirmFor(item: Item, choice?: string): { title: string; summary: Reac
 
 function Row({ item, onAsk }: { item: Item; onAsk: (a: Ask) => void }) {
   const a = item.action as Record<string, any>;
-  const phone = a.type === 'station' && !onThisMac();
-  const off = item.blocked ?? (phone ? 'Moving the station works only from this Mac (the server allows it from this Mac’s own page only).' : undefined);
+  const phone = (a.type === 'station' || a.type === 'promote') && !onThisMac();
+  const off = item.blocked ?? (phone ? `${a.type === 'promote' ? 'Promote dev' : 'Moving the station'} works only from this Mac (the server allows it from this Mac’s own page only).` : undefined);
   return (
     <li className="ai-row">
       <div className="ai-main">
@@ -43,7 +52,9 @@ function Row({ item, onAsk }: { item: Item; onAsk: (a: Ask) => void }) {
       <div className="ai-act">
         {a.type === 'decision'
           ? (a.choices as { id: string; label: string }[]).map((c, i) => (i === 0 ? <PrimaryButton key={c.id} size="sm" onClick={() => onAsk({ item, choice: c.id })}>{c.label}</PrimaryButton> : <PillButton key={c.id} size="sm" onClick={() => onAsk({ item, choice: c.id })}>{c.label}</PillButton>))
-          : <PrimaryButton size="sm" disabled={!!off} title={off} onClick={() => onAsk({ item })}>{a.type === 'deploy' ? 'Approve and Go Live' : a.type === 'pr' ? 'Merge' : a.op === 'switch' ? 'Switch' : 'Prepare'}</PrimaryButton>}
+          : a.type === 'promote'
+            ? <><PillButton size="sm" disabled={!!off} title={off} onClick={() => onAsk({ item, dry: true })}>Dry run</PillButton><PrimaryButton size="sm" disabled={!!off} title={off} onClick={() => onAsk({ item })}>Promote dev</PrimaryButton></>
+            : <PrimaryButton size="sm" disabled={!!off} title={off} onClick={() => onAsk({ item })}>{a.type === 'deploy' ? 'Approve and Go Live' : a.type === 'pr' ? 'Merge' : a.op === 'switch' ? 'Switch' : 'Prepare'}</PrimaryButton>}
       </div>
     </li>
   );
@@ -55,11 +66,11 @@ export default function ApproveInbox() {
   const go = async () => {
     if (!ask) return;
     setBusy(true); setCErr(null);
-    const r = await press(ask.item, ask.choice);
+    const r = await press(ask.item, ask.choice, ask.dry);
     setBusy(false);
     if (r.ok) { setAsk(null); setNote(r.message); void reload(); } else { setCErr(r.message); void reload(); }
   };
-  const c = ask ? confirmFor(ask.item, ask.choice) : null;
+  const c = ask ? confirmFor(ask.item, ask.choice, ask.dry) : null;
   const n = v?.count ?? 0;
   return (
     <section className="ai-bar" aria-label="Approve inbox" id="approve">

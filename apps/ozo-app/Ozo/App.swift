@@ -193,8 +193,11 @@ enum Menus {
     }
 }
 
-/// Debug only: starts ozo's dev server (Vite on 5847, the API on 47137) when it isn't answering. It never stops it.
+/// Debug only: when ozo's server isn't answering, asks devhot to start every registered watcher (`devhot up`), which
+/// runs the stable pair (5847, 47137, main checkout) and the dev pair (5857, 47147, dev checkout) once each; without
+/// devhot it starts `bun run dev` in the folder as before. It never stops anything.
 enum DevServer {
+    static let devhot = NSHomeDirectory() + "/singularity/quasar/devhot/devhot"
     static var folder: String { UserDefaults.standard.string(forKey: "ozoFolder") ?? NSHomeDirectory() + "/singularity/viviv/open-source/ozo" }
     static func ensure() {
         var r = URLRequest(url: Origin.base, timeoutInterval: 2); r.httpMethod = "HEAD"
@@ -206,7 +209,8 @@ enum DevServer {
             FileManager.default.createFile(atPath: log.path, contents: nil)
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/bin/zsh")
-            p.arguments = ["-lc", "cd '\(folder.replacingOccurrences(of: "'", with: "'\\''"))' && exec bun run dev"]
+            p.arguments = FileManager.default.isExecutableFile(atPath: devhot) ? ["-lc", "exec '\(devhot)' up"]
+                : ["-lc", "cd '\(folder.replacingOccurrences(of: "'", with: "'\\''"))' && exec bun run dev"]
             if let h = try? FileHandle(forWritingTo: log) { p.standardOutput = h; p.standardError = h }
             try? p.run()
         }.resume()

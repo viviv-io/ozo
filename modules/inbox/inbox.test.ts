@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { append, checkAsk, deployItems, inbox, mergePr, NOREPLY, UMBRA, PR_REPOS, prInfo, readRecords, resetCache, stationItems, type Ask, type Sh } from './index';
+import { append, checkAsk, devAhead, promoteDev, promoteItems, PROMOTE_REPOS, deployItems, inbox, mergePr, NOREPLY, UMBRA, PR_REPOS, prInfo, readRecords, resetCache, stationItems, type Ask, type Sh } from './index';
 import { makeRoutes } from './routes';
 import { clearNonces, mintNonce } from '../sites/approve';
 import type { Status } from '../sites/index';
@@ -142,5 +142,81 @@ describe('routes', () => {
   test('the list is for the owner only', async () => {
     const r = makeRoutes({ file, dir, owner: () => false, station: async () => null });
     expect((await r(ctx('/api/inbox', 'GET')))!.status).toBe(403);
+  });
+});
+
+describe('promote dev', () => {
+  const DEV = 'd'.repeat(40), MAIN = 'a'.repeat(40);
+  const repo = 'viviv-io/starfield';
+  const fakeGit = (o: { ff?: boolean; branch?: string; author?: string; push?: number; local?: string } = {}) => {
+    const calls: string[][] = [];
+    const run: Sh = async (cmd) => {
+      calls.push(cmd); const c = cmd.join(' ');
+      if (c.startsWith('git fetch')) return { code: 0, out: '' };
+      if (c === 'git rev-parse origin/dev') return { code: 0, out: DEV };
+      if (c === 'git rev-parse origin/main') return { code: 0, out: MAIN };
+      if (c === 'git rev-parse main') return { code: 0, out: o.local ?? MAIN };
+      if (c.startsWith('git rev-list --count')) return { code: 0, out: '2' };
+      if (c.startsWith('git log --format=%H')) return { code: 0, out: `${'1'.repeat(40)}\tstarfield: the stamp\n${'2'.repeat(40)}\tozo: Dev variant` };
+      if (c.startsWith('git log --format=%ae')) return { code: 0, out: `${o.author ?? NOREPLY}|${NOREPLY}|2026-12-08T05:00:00Z|2026-12-08T05:00:00Z` };
+      if (c === 'git merge-base --is-ancestor origin/main origin/dev') return { code: o.ff === false ? 1 : 0, out: '' };
+      if (c.startsWith('git merge-base --is-ancestor main')) return { code: 0, out: '' };
+      if (c === 'git rev-parse --abbrev-ref HEAD') return { code: 0, out: o.branch ?? 'main' };
+      if (c.startsWith('git merge --ff-only')) return { code: 0, out: '' };
+      if (cmd[1] === UMBRA) return { code: o.push ?? 0, out: o.push ? 'umbra: blocked' : '' };
+      if (c.startsWith('git reset')) return { code: 0, out: '' };
+      return { code: 1, out: '' };
+    };
+    return { run, calls };
+  };
+  const has = () => require('node:fs').existsSync(require('node:path').join(PROMOTE_REPOS[repo]!, '.git'));
+
+  test('a row per repo with dev ahead; none when level; blocked when main diverged', () => {
+    const a = { repo, devTip: DEV, mainTip: MAIN, commits: [{ hash: '1', subject: 'one' }], total: 1, fastForward: true };
+    expect(promoteItems([a, { ...a, repo: 'viviv-io/ozo', total: 0, commits: [] }, null]).map((i) => i.title)).toEqual(['Promote dev: starfield (1 commit)']);
+    expect(promoteItems([{ ...a, fastForward: false }])[0]!.blocked).toContain('main has commits dev does not');
+  });
+  test('dry run checks everything and changes nothing', async () => {
+    if (!has()) return;
+    const { run, calls } = fakeGit();
+    const r = await promoteDev(repo, DEV.slice(0, 9), run, true);
+    expect(r).toMatchObject({ ok: true, dry: true });
+    expect(r.message).toContain('aaaaaaaaa..ddddddddd (2 commits)');
+    expect(calls.some((c) => c.includes('merge') && c.includes('--ff-only') || c[1] === UMBRA)).toBe(false);
+  });
+  test('the real press: ff-only merge then push through Umbra', async () => {
+    if (!has()) return;
+    const { run, calls } = fakeGit();
+    expect((await promoteDev(repo, DEV, run)).ok).toBe(true);
+    expect(calls.map((c) => c.join(' '))).toContain(`git merge --ff-only ${DEV}`);
+    expect(calls.at(-1)).toEqual(['python3', UMBRA, 'git', 'push', 'origin', 'main']);
+  });
+  test('refusals: moved dev, diverged main, wrong branch, wrong author, push refused (main put back)', async () => {
+    if (!has()) return;
+    expect((await promoteDev(repo, 'eeeeeee', fakeGit().run)).message).toContain('dev moved');
+    expect((await promoteDev(repo, DEV, fakeGit({ ff: false }).run)).message).toContain('cannot fast-forward');
+    expect((await promoteDev(repo, DEV, fakeGit({ branch: 'dev' }).run)).message).toContain('not main');
+    expect((await promoteDev(repo, DEV, fakeGit({ author: 'x@y' }).run)).message).toContain('viviv-io');
+    const f = fakeGit({ push: 1 });
+    expect((await promoteDev(repo, DEV, f.run)).message).toContain('main was put back');
+    expect(f.calls.at(-1)).toEqual(['git', 'reset', '--keep', MAIN]);
+    expect((await promoteDev('viviv-io/other', DEV, fakeGit().run)).ok).toBe(false);
+  });
+  test('devAhead lists dev commits after a fetch', async () => {
+    if (!has()) return;
+    const a = await devAhead(repo, fakeGit().run, Date.now(), true);
+    expect(a).toMatchObject({ total: 2, fastForward: true, devTip: DEV });
+    expect(a!.commits[1]!.subject).toBe('ozo: Dev variant');
+  });
+  test('the route: only from this Mac, with the confirm header and a nonce', async () => {
+    const r = makeRoutes({ file, dir, owner: () => true, station: async () => null, run: fakeGit().run });
+    const mk = (h: Record<string, string>, ip = '127.0.0.1', body: Record<string, unknown> = {}) => ({ req: new Request('http://127.0.0.1:5857/api/inbox/promote', { method: 'POST', headers: { Origin: 'http://127.0.0.1:5857', 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json', ...h }, body: JSON.stringify({ repo, hash: DEV, ...body }) }), url: new URL('http://127.0.0.1:5857/api/inbox/promote'), p: '/api/inbox/promote', q: new URLSearchParams(), m: 'POST', ip });
+    expect((await r(mk({}, '100.64.0.2')))!.status).toBe(403);
+    expect((await r(mk({})))!.status).toBe(403);
+    expect((await r(mk({ 'X-Starfield-Confirm': '1' }, '127.0.0.1', { nonce: 'stale' })))!.status).toBe(403);
+    if (!has()) return;
+    const ok = await r(mk({ 'X-Starfield-Confirm': '1' }, '127.0.0.1', { nonce: mintNonce(), dry: true }));
+    expect(ok!.status).toBe(200);
+    expect(await ok!.json()).toMatchObject({ ok: true, dry: true });
   });
 });

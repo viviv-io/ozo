@@ -3,6 +3,8 @@
 //   POST /api/inbox/ask      an agent posts a decision or a pull request to approve (this Mac only; it adds a row, presses nothing)
 //   POST /api/inbox/decide   {id, choice, nonce}   the owner's pick for a decision; written to the records file for the agent
 //   POST /api/inbox/merge    {id, hash, nonce}     fast-forward merge of a pull request through Umbra
+//   POST /api/inbox/promote  {repo, hash, nonce, dry}   Promote dev: fast-forward main to dev's tip through Umbra. This Mac's
+//                            own page only (loopback and X-Starfield-Confirm, besides the checks every press gets); dry: checks only
 // Deploys use /api/sites/approve and the station uses /api/station-source/<action>: the same presses as their own pages.
 // decide and merge come only from the page itself: owner, same-origin browser request, single-use nonce (sites/approve.ts).
 import { body, fail, json, type Ctx } from '../../server/http';
@@ -36,6 +38,14 @@ export function makeRoutes(d: inb.Deps & { owner?: (c: Ctx) => boolean } = {}) {
       if (!owner(c)) return fail('this Mac or its owner on the tailnet only', 403);
       if (!sameOrigin(req, url)) return fail('only the Approve inbox itself can press this', 403);
       const b = await body(req);
+      if (p === '/api/inbox/promote') {
+        if (!loopback(url.hostname) || !ip || !LOOP_IP.test(ip)) return fail('Promote dev works only from this Mac', 403);
+        if (req.headers.get('X-Starfield-Confirm') !== '1') return fail('missing X-Starfield-Confirm header', 403);
+        if (!takeNonce(b.nonce)) return fail('this page load is out of date: reload the page and press again', 403);
+        if (typeof b.repo !== 'string' || typeof b.hash !== 'string') return fail('a repository and dev\'s commit are needed', 400);
+        const r = await inb.promoteDev(b.repo, b.hash, d.run, b.dry === true);
+        return json(r, r.ok ? 200 : 409);
+      }
       if (!takeNonce(b.nonce)) return fail('this page load is out of date: reload the page and press again', 403);
       const file = d.file ?? inb.inboxFile();
       const rec = inb.readRecords(file);

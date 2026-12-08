@@ -38,6 +38,7 @@ import { routes as livelink, ensure as startLiveLink } from '../modules/livelink
 import { routes as sampler } from '../modules/synths/sampler/server/routes';
 import { routes as pipip } from '../modules/pipip/routes';
 import { routes as push2 } from '../modules/push2/routes';
+import { cachedCheckout } from '../modules/checkout';
 import type * as BroadcastRoutes from '../modules/broadcast/routes';
 
 const PORT = Number(process.env.OZO_PORT ?? BRAND.port);
@@ -165,6 +166,7 @@ function overview() {
 async function route(c: Ctx): Promise<Response> {
   if (c.p === '/api/health') return json({ ok: true, name: BRAND.name, project: SANDBOX || null, port: PORT, build: build() });
   if (c.p === '/api/brand') return json(BRAND);
+  if (DEV && c.p === '/api/checkout') return json(cachedCheckout(c.q.get('commit')));   // the apps' branch@commit stamp
   if (c.p === '/api/plugin') return json({ name: plugin.name ?? null, links: links(), batch: Boolean(plugin.batch) && allows('paid') && NET, fileIndex: fileIndex.available() });
   if (c.p === '/api/mode') return json({ mode: MODE, ceiling: CEILING, net: NET, ai: AI, features: features.map((f) => ({ ...f, in: !leftOut().includes(f) })), leftOut: leftOut() });
   if (!SANDBOX && c.p !== '/api/settings' && !c.p.startsWith('/api/livelink')) return fail('no project yet: open Setup', 409);

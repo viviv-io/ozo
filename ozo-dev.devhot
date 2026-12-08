@@ -1,20 +1,30 @@
-# devhot config for ozo's web dev server: the one running copy that serves starfield and the ozo pages (Vite on 5847,
-# the Bun API server on 47137), always from this checkout, which stays on main (baton context/starfield.md, "One
-# running copy"). Vite and `bun --watch` already hot-reload the pages and the server code, so devhot only keeps the
-# pair running (it restarts them if they exit) and restarts them when something they read only at start changes:
-# the dependencies, the Vite config, the brand file or tools/dev.ts.
-# A copy started by hand (in a terminal tab, from a worktree) holding 5847 or 47137 is stopped and replaced.
-# For a branch preview use a temporary port of its own (OZO_VITE_PORT), never these two.
-name=ozo-dev
+# devhot config for ozo's web server: Vite and the Bun API server together (tools/dev.ts), the copy starfield and the
+# ozo app show. There are two running copies, one per checkout, and the checkout's branch picks which this is:
+#   main  ozo-server      Vite 5847, API 47137   ~/singularity/viviv/open-source/ozo       the stable pair
+#   dev   ozo-server-dev  Vite 5857, API 47147   ~/singularity/viviv/open-source/dev/ozo   the dev pair
+# Each follows its branch on GitHub (devhot `follow`: fetch and fast-forward every minute), so a merge into dev reaches
+# the dev pair (and, through ozo-app.devhot and starfield-dev, the Dev apps) within a minute, and main moves only when
+# dev is promoted. Vite and `bun --watch` hot-reload the pages and the server code; devhot keeps the pair running and
+# restarts it when something read only at start changes (dependencies, Vite config, brand file, tools/dev.ts).
+# A copy started by hand holding this pair's ports is stopped and replaced. Branch previews use a temporary port of
+# their own (OZO_VITE_PORT, e.g. 5189), never these four.
+OZO_BRANCH=$(git branch --show-current 2>/dev/null)
 kind=server
 watch=(package.json bun.lock vite.config.ts brand.json tools/dev.ts)
-port=(5847 47137)
+if [[ $OZO_BRANCH == dev ]]; then
+  name=ozo-server-dev; port=(5857 47147); follow=dev
+  export OZO_VITE_PORT=5857 OZO_PORT=47147
+else
+  name=ozo-server; port=(5847 47137); follow=main
+  # Before 8 Dec 2026 this config ran as "ozo-dev": while that older watcher is still up, `devhot up` leaves it be.
+  external="devhot watch $cfg"
+  [[ $OZO_BRANCH == main ]] || follow=''
+fi
 takeover='(node_modules/.bin/vite|bun --bun vite|server/index.ts)'
 
-ozo_dev() {
-  local b=$(git branch --show-current 2>/dev/null)
-  [[ $b == main ]] || log "warning: this checkout is on '${b:-detached}', not main; starfield will show that branch"
-  log "serving $(git log -1 --format='%h %s' 2>/dev/null | cut -c1-70)"
+ozo_server() {
+  [[ $OZO_BRANCH == (main|dev) ]] || log "warning: this checkout is on '${OZO_BRANCH:-detached}', not main or dev"
+  log "serving $OZO_BRANCH $(git log -1 --format='%h %s' 2>/dev/null | cut -c1-70) on ${(j:, :)port}"
   exec bun tools/dev.ts
 }
-serve=ozo_dev
+serve=ozo_server

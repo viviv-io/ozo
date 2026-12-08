@@ -3,5 +3,5 @@
 set -e
 cd "${0:A:h}/.."
 out=${TMPDIR:-/tmp}/ozo-test-logic
-swiftc -O Ozo/MIDIParse.swift Ozo/Origin.swift tools/main.swift -o $out -framework AppKit -framework WebKit
+swiftc -O -D OZO_LOGIC_TEST Ozo/MIDIParse.swift Ozo/Origin.swift Ozo/BuildStamp.swift tools/main.swift -o $out -framework AppKit -framework WebKit
 $out

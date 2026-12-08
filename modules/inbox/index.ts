@@ -4,6 +4,8 @@
 //   station   Prepare / Switch of the station Mac's source at a hash (modules/station-source)
 //   pr        a pull request waiting for him; Merge is `git merge --ff-only` then `umbra.py git push`, never gh pr merge
 //   decision  an ask an agent posted with exact choices (records file below); his pick is written back for the agent
+//   promote   dev is ahead of main in a repo whose default branch is dev: Promote dev fast-forwards main to dev and
+//             pushes it through Umbra (this Mac only); the deploy pipeline then builds main, and its Go live rows follow
 // Reading is silent. Agents can post asks (loopback only) but cannot press anything: every change needs the page's
 // click, a same-origin browser request and a single-use nonce (modules/sites/approve.ts).
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -65,7 +67,7 @@ export function readRecords(file = inboxFile()): { asks: Ask[]; answers: Record<
 export function append(rec: Record<string, unknown>, file = inboxFile()) { mkdirSync(dirname(file), { recursive: true }); appendFileSync(file, `${JSON.stringify(rec)}\n`, { mode: 0o600 }); }
 
 export interface Item {
-  id: string; kind: 'deploy' | 'station' | 'pr' | 'decision'; title: string; detail: string; hash: string | null; at: string | null;
+  id: string; kind: 'deploy' | 'station' | 'pr' | 'decision' | 'promote'; title: string; detail: string; hash: string | null; at: string | null;
   /** Older builds of the same site folded under this row. */
   older?: number;
   /** Why the button is off (the row still shows). */
@@ -178,7 +180,83 @@ export async function mergePr(a: Ask, hash: string, run: Sh = sh): Promise<{ ok:
   return { ok: true, message: `merged ${a.repo}#${n} at ${tip.slice(0, 9)} (fast-forward, pushed through Umbra)` };
 }
 
-export interface Deps { dir?: string; file?: string; station?: () => Promise<Overview | null>; run?: Sh }
+// ---- Promote dev -----------------------------------------------------------------------------------------------------
+/** Repos whose default branch is dev (main = released): GitHub name to the stable clone on this Mac, which stays on
+ *  main (devhot follows it). Promote dev moves main there. */
+export const PROMOTE_REPOS: Record<string, string> = {
+  'viviv-io/ozo': join(homedir(), 'singularity/viviv/open-source/ozo'),
+  'viviv-io/starfield': join(homedir(), 'singularity/viviv/open-source/starfield'),
+  'viviv-io/maia-ui': join(homedir(), 'singularity/quasar/maia-ui'),
+};
+export interface DevCommit { hash: string; subject: string }
+export interface DevAhead { repo: string; devTip: string; mainTip: string; commits: DevCommit[]; total: number; fastForward: boolean }
+
+const aheadCache = new Map<string, { at: number; v: DevAhead | null }>();
+/** dev's commits not on main yet (newest first, the first 30), after a fetch; cached 60 s. null: not a dev repo here. */
+export async function devAhead(repo: string, run: Sh = sh, now = Date.now(), fresh = false): Promise<DevAhead | null> {
+  const dir = PROMOTE_REPOS[repo], hit = aheadCache.get(repo);
+  if (!dir || !existsSync(join(dir, '.git'))) return null;
+  if (!fresh && hit && now - hit.at < 60_000) return hit.v;
+  let v: DevAhead | null = null;
+  const f = await run(['git', 'fetch', '-q', 'origin', 'main', 'dev'], dir);
+  if (f.code === 0) {
+    const devTip = (await run(['git', 'rev-parse', 'origin/dev'], dir)).out, mainTip = (await run(['git', 'rev-parse', 'origin/main'], dir)).out;
+    if (HASH.test(devTip) && HASH.test(mainTip)) {
+      const total = Number((await run(['git', 'rev-list', '--count', 'origin/main..origin/dev'], dir)).out) || 0;
+      const log = total ? (await run(['git', 'log', '--format=%H%x09%s', '-n', '30', 'origin/main..origin/dev'], dir)).out : '';
+      const commits = log.split('\n').filter(Boolean).map((l) => { const [hash, ...s] = l.split('\t'); return { hash: hash!, subject: s.join('\t').slice(0, 140) }; });
+      const fastForward = (await run(['git', 'merge-base', '--is-ancestor', 'origin/main', 'origin/dev'], dir)).code === 0;
+      v = { repo, devTip, mainTip, commits, total, fastForward };
+    }
+  }
+  aheadCache.set(repo, { at: now, v });
+  return v;
+}
+
+export function promoteItems(list: (DevAhead | null)[]): Item[] {
+  return list.filter((a): a is DevAhead => !!a && a.total > 0).map((a) => {
+    const name = a.repo.split('/')[1];
+    const blocked = a.fastForward ? undefined : 'main has commits dev does not: bring them into dev first (no fast-forward possible)';
+    return { id: `promote-${name}-${a.devTip.slice(0, 9)}`, kind: 'promote', title: `Promote dev: ${name} (${a.total} commit${a.total === 1 ? '' : 's'})`,
+      detail: `${a.commits.slice(0, 3).map((c) => c.subject).join(' · ')}${a.total > 3 ? ` · and ${a.total - 3} more` : ''}. main moves to dev's tip; production deploys follow through the deploy pipeline.`,
+      hash: a.devTip, at: null, ...(blocked ? { blocked } : {}), action: { type: 'promote', repo: a.repo, from: a.mainTip, commits: a.commits, total: a.total } };
+  });
+}
+
+/** Fast-forward main to dev, step by step, like mergePr: every refusal says why, and nothing changes before the last
+ *  step. dry: every check, then stop and say what would happen. */
+export async function promoteDev(repo: string, hash: string, run: Sh = sh, dry = false): Promise<{ ok: boolean; message: string; dry?: boolean }> {
+  const dir = PROMOTE_REPOS[repo];
+  if (!dir) return { ok: false, message: 'that repository is not one the inbox promotes' };
+  if (!HASH.test(hash)) return { ok: false, message: 'the commit you confirmed is not a hash' };
+  const a = await devAhead(repo, run, Date.now(), true);   // fresh fetch, never the cache
+  if (!a) return { ok: false, message: 'could not fetch dev and main from GitHub; nothing changed' };
+  if (!a.devTip.startsWith(hash)) return { ok: false, message: `dev moved to ${a.devTip.slice(0, 9)}; reload and look again` };
+  if (!a.total) return { ok: false, message: 'main already has everything on dev' };
+  if (!a.fastForward) return { ok: false, message: 'main has commits dev does not, so it cannot fast-forward; nothing changed' };
+  const head = (await run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], dir)).out;
+  if (head !== 'main') return { ok: false, message: `the clone is on ${head}, not main; nothing changed` };
+  const local = (await run(['git', 'rev-parse', 'main'], dir)).out;
+  if (local !== a.mainTip) {   // devhot's follow may not have caught up yet: only ever forward
+    if ((await run(['git', 'merge-base', '--is-ancestor', 'main', a.mainTip], dir)).code !== 0) return { ok: false, message: 'local main has commits origin/main does not; nothing changed' };
+  }
+  const log = await run(['git', 'log', '--format=%ae|%ce|%aI|%cI', `${a.mainTip}..${a.devTip}`], dir);
+  for (const l of log.out.split('\n').filter(Boolean)) {
+    const [ae, ce, ad, cd] = l.split('|');
+    if (ae !== NOREPLY || ce !== NOREPLY) return { ok: false, message: 'a commit on dev is not authored and committed as viviv-io; nothing changed' };
+    if (!/(\+00:00|Z)$/.test(ad ?? '') || !/(\+00:00|Z)$/.test(cd ?? '')) return { ok: false, message: 'a commit time on dev is not UTC (Umbra would block the push); nothing changed' };
+  }
+  const span = `${a.mainTip.slice(0, 9)}..${a.devTip.slice(0, 9)} (${a.total} commit${a.total === 1 ? '' : 's'})`;
+  if (dry) return { ok: true, dry: true, message: `Dry run: main would fast-forward ${span} and be pushed through Umbra. Nothing changed.` };
+  const m = await run(['git', 'merge', '--ff-only', a.devTip], dir);
+  if (m.code !== 0) return { ok: false, message: `git would not fast-forward: ${m.out.split('\n').pop()}` };
+  const p = await run(['python3', UMBRA, 'git', 'push', 'origin', 'main'], dir);
+  if (p.code !== 0) { await run(['git', 'reset', '--keep', local], dir); return { ok: false, message: `Umbra or GitHub refused the push; main was put back (${p.out.split('\n').pop()?.slice(0, 160)})` }; }
+  aheadCache.delete(repo);
+  return { ok: true, message: `Promoted ${repo.split('/')[1]}: main moved ${span}, pushed through Umbra. Stable rebuilds next; Go live rows follow from the deploy pipeline.` };
+}
+
+export interface Deps { dir?: string; file?: string; station?: () => Promise<Overview | null>; run?: Sh; promote?: string[] }
 /** The whole inbox. The station read gets 6 s: a slow ssh must not hold the page. */
 export async function inbox(d: Deps = {}): Promise<{ count: number; items: Item[]; stationNote: string | null }> {
   const items: Item[] = deployItems(readStatus(d.dir ?? deploysDir()));
@@ -186,5 +264,6 @@ export async function inbox(d: Deps = {}): Promise<{ count: number; items: Item[
   const so = await Promise.race([(d.station ?? (() => station.overview()))().catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 6000))]);
   if (so === null) stationNote = 'The station Mac did not answer in time.'; else items.push(...stationItems(so, (await sh(['git', 'rev-parse', '--short=9', 'origin/main'], PR_REPOS['viviv-io/ozo'])).out.match(/^[0-9a-f]{7,40}$/)?.[0] ?? null));
   items.push(...(await askItems(readRecords(d.file ?? inboxFile()), (a) => prInfo(a, d.run))));
+  items.push(...promoteItems(await Promise.all((d.promote ?? Object.keys(PROMOTE_REPOS)).map((r) => devAhead(r, d.run).catch(() => null)))));
   return { count: items.filter((i) => !i.blocked).length, items, stationNote };
 }

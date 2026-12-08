@@ -6,6 +6,8 @@
 // server (5847), Release the offline build (47138). The host is never written in the repo: it is typed once on the
 // device, or handed over at launch (`-ozoHost <name>.ts.net`, which devhot and the install script pass), and kept.
 // `OzoBase` (a full URL) overrides either on both.
+// ozo Dev (Dev.xcconfig, OZO_DEV) is the same, on the dev server's own pair: Vite on 5857, the API on 47147, served from
+// the dev checkout. The stable ozo stays on 5847 and 47137, served from the main checkout.
 #if os(macOS)
 import AppKit
 #else
@@ -28,7 +30,7 @@ enum Origin {
     static var base: URL {
         if let s = UserDefaults.standard.string(forKey: "OzoBase"), let u = URL(string: s), u.scheme?.hasPrefix("http") == true { return u }
         #if DEBUG
-        return URL(string: "http://127.0.0.1:5847/")!
+        return URL(string: "http://127.0.0.1:\(devPort)/")!
         #else
         return URL(string: "http://127.0.0.1:47138/")!
         #endif
@@ -63,7 +65,11 @@ enum Origin {
         return ok ? h : ""
     }
 
+    #if OZO_DEV
+    static let devPort = 5857, apiPort = 47147, offlinePort = 47138
+    #else
     static let devPort = 5847, apiPort = 47137, offlinePort = 47138
+    #endif
     #if OZO_ISLAND
     static var isDev: Bool { false }
     #elseif os(macOS)

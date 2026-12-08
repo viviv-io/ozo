@@ -1,0 +1,12 @@
+// ozo Dev: the same target and code as ozo, built from the dev checkout and pointed at the dev server (Vite on 5857,
+// the API on 47147) instead of the stable one (5847, 47137). Its own bundle id, name and icon, so it sits next to the
+// stable ozo on the Mac and on every device. Used only on the command line (never set on the target):
+//   xcodebuild -project Ozo.xcodeproj -scheme Ozo -xcconfig Dev.xcconfig …   (ozo-app.devhot on the dev checkout,
+//   tools/install-ios.sh --dev)
+PRODUCT_BUNDLE_IDENTIFIER = io.viviv.ozo.dev
+PRODUCT_NAME = ozo Dev
+INFOPLIST_KEY_CFBundleDisplayName = ozo Dev
+// The dev icon slot. A placeholder (the stable icon, inverted) until the dev-icons design pass is picked: swap the
+// images in Assets.xcassets/AppIconDev.appiconset and nothing else changes.
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIconDev
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) OZO_DEV
