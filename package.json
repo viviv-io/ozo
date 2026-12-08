@@ -32,6 +32,8 @@
     "./modules/sites": "./modules/sites/index.ts",
     "./modules/sites/attention": "./modules/sites/attention.ts",
     "./modules/sizes/sizes": "./modules/sizes/sizes.ts",
+    "./modules/starfield-auth": "./modules/starfield-auth/index.ts",
+    "./modules/starfield-auth/edge": "./modules/starfield-auth/edge.ts",
     "./modules/sky-classic/classic": "./modules/sky-classic/classic.ts",
     "./modules/sky-classic/gravity": "./modules/sky-classic/gravity.ts",
     "./modules/sky-classic/shader": "./modules/sky-classic/shader.ts",
@@ -83,6 +85,7 @@
     "command-md": "bun tools/command.ts md",
     "command-verify": "bun tools/command.ts verify",
     "wasm": "asc modules/holo/wasm/shards.ts -o public/holo-shards.wasm -O3 --runtime stub --noAssert",
+    "auth:starfield": "bun modules/starfield-auth/build.ts",
     "check": "bun --bun tsc -b && bun test",
     "tauri": "bun --bun ./node_modules/.bin/tauri"
   },

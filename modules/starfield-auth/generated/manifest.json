@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "version": "v1-d251a1adb2da876d",
+  "artifact": "edge-v1-d251a1adb2da876d.js",
+  "declaration": "edge-v1-d251a1adb2da876d.d.ts",
+  "sha256": "d251a1adb2da876de6bf618f389f2f603780769c8a8ddc34eb5f051369121be2",
+  "bytes": 12536,
+  "declarationsSha256": "29f77b15d1efcafe137923d2ff8acd6b5ad33645d04e2c00ffcf5ba2435871e5",
+  "runtime": "ESM, Web Crypto, fetch, Request and Response; no imports",
+  "source": "ozo/modules/starfield-auth/edge.ts"
+}
