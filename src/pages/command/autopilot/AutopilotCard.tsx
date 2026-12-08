@@ -2,10 +2,11 @@
 // the starfield folof dashboard: who steers now ("Autopilot on, steering since 12:04" / "You're steering"), an off
 // switch, "auto after N min", and what it may steer. Changing these settings is not a steering touch; turning it off
 // while it steers hands control back at once. `base` is the ozo server (the folof dashboard may point at another one).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Badge, GlassCard, Stepper, Toggle } from 'maia-ui';
 import type { AutopilotSettings, Steering } from '../../../../modules/broadcast/autopilot';
 import './autopilot.css';
+import { CockpitSection } from '../streams/Section';
 
 interface View { settings: AutopilotSettings; steering: Steering; now: number }
 const hm = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -20,7 +21,8 @@ export function pilotLine(v: Pick<View, 'settings' | 'steering' | 'now'>, at: (t
   return { tone: 'info', badge: "You're steering", line: `The autopilot takes over at ${at(s.takesOverAt)} (in ${mins} min) if nothing is touched. ${last}`.trim() };
 }
 
-export default function AutopilotCard({ base = '' }: { base?: string }) {
+/** `section`: drawn as the Streams cockpit's Autopilot section (open by default; its badge in the fold's line). */
+export default function AutopilotCard({ base = '', section = false }: { base?: string; section?: boolean }) {
   const [v, setV] = useState<View | null>(null);
   const [err, setErr] = useState('');
   const load = useCallback(async () => {
@@ -32,11 +34,11 @@ export default function AutopilotCard({ base = '' }: { base?: string }) {
     setV((x) => (x ? { ...x, settings: { ...x.settings, ...patch } } : x));
     try { const r = await fetch(`${base}/api/broadcast/autopilot`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) }); if (r.ok) setV(await r.json()); } catch { void load(); }
   };
-  if (!v) return <GlassCard variant="panel" className="ap-card"><h2>Autopilot</h2><p className="dim">{err || 'Loading…'}</p></GlassCard>;
+  if (!v) return <Shell section={section} meta={err ? 'not answering' : 'loading…'}>{!section && <h2>Autopilot</h2>}<p className="dim">{err || 'Loading…'}</p></Shell>;
   const l = pilotLine(v), s = v.settings;
   return (
-    <GlassCard variant="panel" className="ap-card">
-      <div className="ap-head"><h2>Autopilot</h2><Badge tone={l.tone} dot={v.steering.who === 'autopilot'}>{l.badge}</Badge></div>
+    <Shell section={section} meta={l.badge}>
+      {section ? null : <div className="ap-head"><h2>Autopilot</h2><Badge tone={l.tone} dot={v.steering.who === 'autopilot'}>{l.badge}</Badge></div>}
       <p className="dim">{l.line}</p>
       <Toggle label="Autopilot" description="Steers the stream when nothing has been touched for a while" checked={s.on} onChange={(on) => void set({ on })} />
       <Stepper label="Auto after" unit="min" value={s.afterMin} min={0.5} max={60} step={0.5} onChange={(afterMin) => void set({ afterMin })} disabled={!s.on} />
@@ -45,6 +47,13 @@ export default function AutopilotCard({ base = '' }: { base?: string }) {
       <Toggle label="ozo fm stations" description="While the stream plays a station, moves to a neighbouring one every few sections" checked={s.stations} onChange={(stations) => void set({ stations })} />
       <Toggle label="Scenes" description="Lets a pinned look go, so the looks meld on by themselves" checked={s.scenes} onChange={(scenes) => void set({ scenes })} />
       <p className="dim ap-small">Overlays stay as you set them: they switch at once, and the autopilot never cuts.</p>
-    </GlassCard>
+    </Shell>
   );
+}
+
+/** The card, or (on the Streams cockpit) its folded section with the summary in the fold's line. */
+function Shell({ section, meta, children }: { section: boolean; meta: string; children: ReactNode }) {
+  return section
+    ? <CockpitSection id="autopilot" title="Autopilot" meta={meta} defaultOpen><div className="ap-card ck-bare">{children}</div></CockpitSection>
+    : <GlassCard variant="panel" className="ap-card">{children}</GlassCard>;
 }

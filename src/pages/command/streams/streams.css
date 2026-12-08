@@ -52,3 +52,139 @@
 .st-live p { margin: 0; }
 /* ozo's app.css has an older .meter (a tall level bar); maia-ui's Meter here is the thin horizontal one */
 .st-health .meter { width: auto; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); }
+
+/* ---- The stream cockpit (8 Dec 2026) ---- */
+/* The section bar sticks to the top of the page's scroller; sections scroll in under it. */
+.ck-nav { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 0 0 var(--space-3, 12px); padding-top: 4px; }
+.ck-nav .context-rail { position: static; margin: 0; }
+.ck-nav-actions { display: flex; gap: 6px; align-items: center; }
+.ck-section { scroll-margin-top: 72px; min-width: 0; }
+.ck-section > .collapsible { border: 1px solid var(--hairline-soft); border-radius: 12px; background: var(--glass, rgb(255 255 255 / 0.03)); padding: 2px 12px 10px; }
+.ck-section .collapsible-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; color: var(--ink-faint); font-size: 12px; }
+.ck-bare { display: flex; flex-direction: column; gap: var(--space-2, 8px); min-width: 0; margin: 0; }
+.ck-note { margin: 0; font-size: 12px; }
+.ck-offline { margin: 0; font-size: 12px; color: var(--warn, #f0b35a); }
+
+/* The live picture first, the live controls beside it; stacked under on a narrower window. */
+.ck-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); gap: var(--space-4, 16px); align-items: start; margin-bottom: var(--space-3, 12px); }
+.ck-top .st-grid { grid-template-columns: minmax(0, 1fr); }
+.ck-side { display: flex; flex-direction: column; gap: var(--space-3, 12px); min-width: 0; }
+@media (max-width: 1180px) { .ck-top { grid-template-columns: minmax(0, 1fr); } }
+.ck-tune + .ck-section, .ck-section + .ck-section { margin-top: var(--space-3, 12px); }
+
+/* Tune the sound: layers, the mixer and the automation side by side on a wide window. */
+.ck-tune { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr) minmax(260px, 320px); gap: var(--space-3, 12px); align-items: start; }
+@media (max-width: 1280px) { .ck-tune { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ck-tune-mixer { grid-column: 1 / -1; grid-row: 1; } }
+@media (max-width: 760px) { .ck-tune { grid-template-columns: minmax(0, 1fr); } }
+.ck-sound, .ck-auto, .ck-murum, .ck-mixer-wrap, .ck-pops { display: flex; flex-direction: column; gap: var(--space-2, 8px); min-width: 0; }
+.ck-layers { display: flex; flex-direction: column; gap: 2px; }
+.ck-layer { display: grid; grid-template-columns: minmax(0, 1fr); padding-bottom: 4px; border-bottom: 1px solid var(--hairline-soft); }
+.ck-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; }
+.ck-checks-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ck-parts, .ck-vovov { margin: 0; padding: 6px 0 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ck-parts legend, .ck-vovov legend { padding: 0; font-size: var(--text-sm, 13px); color: var(--ink-dim); }
+.ck-vovov .select-row.stack { padding: 0; }
+.ck-sound .select-row.stack { padding: 0; }
+.ck-moves { display: flex; flex-direction: column; }
+
+/* The mixer: one maia-ui ChannelStrip per engine, scrolling sideways when the window is narrow. The unity line (x1)
+   sits halfway up every fader (0..2). With no meters from the server the strips show none. */
+.ck-mixer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.ck-mixer-head > p { margin: 0; flex: 1 1 220px; font-size: 12px; }
+.ck-mixer { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
+.ck-strip { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.ck-strip .channel-strip { width: 78px; padding: 8px 4px; }
+.ck-strip[data-off] .channel-strip { opacity: 0.55; }
+.ck-strip-what { width: 78px; font-size: 10.5px; line-height: 1.25; color: var(--ink-faint); text-align: center; }
+.ck-mixer[data-meters="off"] .channel-strip-body > .meter, .ck-mixer[data-meters="off"] .channel-strip-still { display: none; }
+.ck-mixer .fader-track { position: relative; }
+.ck-mixer .fader-track::after { content: ''; position: absolute; left: -5px; right: -5px; top: 50%; height: 1px; background: var(--ink-faint); opacity: 0.7; pointer-events: none; }
+
+/* Engine colours (engineColor.ts hands each strip, layer and panel its --engine): the name chip, the fader's fill and
+   cap, the meter, the "what" line's accent; the Sound layers, vovov and murum wear their engine's colour too. maia-ui's
+   ChannelStrip has no colour prop yet, so this reaches into its parts. */
+[data-engine] .channel-strip-head { border-top: 2px solid var(--engine); padding-top: 4px; }
+[data-engine] .channel-strip-name { display: inline-block; padding: 1px 6px; border-radius: var(--radius-pill, 999px); background: color-mix(in oklab, var(--engine) 20%, transparent); color: color-mix(in oklab, var(--engine), var(--ink) 45%); }
+[data-engine] .fader-fill { background: color-mix(in oklab, var(--engine) 70%, transparent); }
+[data-engine] .fader-cap { border-color: var(--engine); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--engine) 35%, transparent); }
+[data-engine] .meter-fill { background: var(--engine); }
+.ck-strip[data-engine] .ck-strip-what { border-top: 1px solid color-mix(in oklab, var(--engine) 55%, transparent); padding-top: 3px; }
+.ck-layer[data-engine] { border-left: 3px solid var(--engine); padding-left: 8px; }
+:is(.ck-layer, .ck-vovov, .ck-murum)[data-engine] input[type="range"]::-webkit-slider-thumb { background: color-mix(in oklab, var(--engine), #f4f4f0 35%); box-shadow: 0 0 0 4px color-mix(in oklab, var(--engine) 30%, transparent), 0 1px 4px rgba(0, 0, 0, 0.4); }
+:is(.ck-layer, .ck-vovov, .ck-murum)[data-engine] input[type="range"]::-moz-range-thumb { background: color-mix(in oklab, var(--engine), #f4f4f0 35%); }
+.ck-vovov[data-engine] legend { border-left: 3px solid var(--engine); padding-left: 6px; color: var(--ink); }
+.ck-murum[data-engine] { border-left: 3px solid var(--engine); padding-left: 10px; }
+
+/* Sounds good: the prominent button and its optional note. */
+.ck-like { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ck-like-row { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+.ck-like-row > :last-child { flex: 1 1 160px; min-width: 0; }
+.ck-like.compact .ck-like-row { align-items: center; }
+.ck-like.compact .ck-like-row > :last-child { flex: 0 1 180px; }
+.ck-like-btn { display: inline-flex; align-items: center; gap: 6px; }
+.ck-like-said { margin: 0; font-size: 12px; color: var(--ok, #8fe3a0); }
+.ck-likes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ck-likes li { border: 1px solid var(--hairline-soft); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+.ck-likes-top, .ck-likes-acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ck-likes-note { margin: 0; font-size: 12px; color: var(--ink-dim); }
+
+/* murum: like its own page, smaller. */
+.ck-murum[data-off] .ck-scenes, .ck-murum[data-off] .ck-murum-pad, .ck-murum[data-off] .ck-murum-strips { opacity: 0.6; }
+.ck-murum-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 260px); gap: 8px 16px; align-items: center; }
+.ck-scenes { display: flex; flex-wrap: wrap; gap: 6px; }
+.ck-scene { display: inline-flex; align-items: center; gap: 6px; }
+.ck-scene-g { display: inline-flex; gap: 2px; }
+.ck-murum-pad { display: grid; grid-template-columns: minmax(200px, 340px) minmax(0, 1fr); gap: 8px 16px; align-items: start; }
+.ck-murum-pad > :first-child { grid-row: span 2; }
+.ck-murum-strips { display: grid; grid-template-columns: repeat(6, minmax(44px, 72px)); gap: 6px; }
+.ck-murum-strip { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ck-murum-strip-n { font-size: 11px; color: var(--ink-dim); }
+@media (max-width: 640px) { .ck-murum-top, .ck-murum-pad { grid-template-columns: minmax(0, 1fr); } }
+
+/* Pops launcher. */
+.ck-pops-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.ck-pops-row button { display: inline-flex; align-items: center; gap: 5px; }
+
+/* The Pop out window: each running stream small, with its health. */
+.ck-mini-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 12px; }
+.ck-mini { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ck-mini-thumb { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 8px; border: 1px solid var(--hairline-soft); background: #000; object-fit: cover; }
+
+/* ---- The Picture tab: preview here, apply there (PicturePicker.tsx) ---- */
+.pp { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pp-preview { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.pp-preview figcaption { font-size: 11px; }
+.pp-preview-stage { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: radial-gradient(120% 90% at 30% 20%, #1b2140, #05060b); border: 1px solid var(--info, #8fb8ff); }
+.pp-preview-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pp-rotation { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-faint); font-size: 12px; }
+.pp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--hairline-soft); background: var(--glass-strong, rgb(20 24 40 / 0.92)); }
+.pp-bar-line { flex: 1 1 140px; min-width: 0; font-size: 12px; }
+.pp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; max-height: 360px; overflow: auto; padding: 2px; }
+.pp-grid-wide { grid-template-columns: minmax(0, 1fr); max-height: none; }
+.pp-hover { display: contents; }
+.pp-grid .thumb-card { width: 100%; }
+.pp-grid:not(.pp-grid-wide) .thumb-card { flex-direction: column; align-items: stretch; }
+.pp-thumb { display: block; flex: none; width: 112px; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: radial-gradient(120% 90% at 30% 20%, #1b2140, #05060b); }
+.pp-grid:not(.pp-grid-wide) .pp-thumb { width: 100%; }
+.pp-thumb canvas { display: block; width: 100%; height: 100%; }
+.pp-look-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.pp-look-tools > :first-child { flex: 1 1 160px; }
+.pp-chips { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pp-chips legend { padding: 0; font-size: var(--text-sm, 13px); color: var(--ink-dim); }
+.pp-desc { margin: 0; font-size: 12px; min-height: 2.5em; }
+.pp-row .select-row.stack { padding: 0; }
+.pp-row select { width: 100%; }
+
+/* ---- Auto blend's moves (stations/StationMoves.tsx) ---- */
+.sg-moves { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sg-moves-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; }
+.sg-moves-line { margin: 0; font-size: 12px; }
+.sg-pool { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; }
+.sg-pool li { display: grid; grid-template-columns: 24px minmax(0, 1fr) 84px; align-items: center; gap: 6px; }
+.sg-move-row { display: inline-flex; align-items: center; gap: 8px; }
+
+/* ---- The genre filter over the blend's grid ---- */
+.bl-filter { display: flex; align-items: center; gap: 8px; }
+.bl-filter > :first-child { flex: 1 1 200px; }
+.pp-bar[data-on] { border-color: var(--info, #8fb8ff); }
+.pp-preview:not([data-on]) .pp-preview-stage { border-color: var(--hairline-soft); }

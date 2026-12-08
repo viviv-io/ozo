@@ -124,5 +124,7 @@ export function ozoCommands(a: OzoActions): CommandDef[] {
     fixed({ id: 'tracker.frame', label: 'Previous / next frame', scope: 'tracker', page: '/pipip', group: 'Move', keys: ['Alt+ArrowUp', 'Alt+ArrowDown'] }),
     fixed({ id: 'tracker.inst', label: 'Previous / next instrument', scope: 'tracker', page: '/pipip', group: 'Move', keys: ['Alt+ArrowLeft', 'Alt+ArrowRight'] }),
     fixed({ id: 'tracker.views', label: 'Grid, map, arrangement view', scope: 'tracker', page: '/pipip', group: 'View', keys: ['Mod+Alt+1', 'Mod+Alt+2', 'Mod+Alt+3'] }),
+    // the Streams cockpit's section bar (src/pages/command/streams/Section.tsx): bare digits are punup's, Alt+digits lopol's, so Alt+Shift
+    fixed({ id: 'streams.jump', label: 'Jump to a cockpit section', description: 'Stream, Pops, Autopilot, Genre blend, Sound, Mixer, Automation, Murum, Stations, Viewer commands (it opens a folded one)', scope: 'page:/command', group: 'Streams', keys: ['Alt+Shift+1', 'Alt+Shift+2', 'Alt+Shift+3', 'Alt+Shift+4', 'Alt+Shift+5', 'Alt+Shift+6', 'Alt+Shift+7', 'Alt+Shift+8', 'Alt+Shift+9', 'Alt+Shift+0'] }),
   ];
 }

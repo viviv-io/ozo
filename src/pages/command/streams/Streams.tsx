@@ -7,30 +7,32 @@
 // its health and the log (folded) under it, and an inspector column with tabs (Picture, Overlays, Commands) beside it.
 // The page is wide (Page wide): one stream per row on a laptop, two side by side on a very wide window, and a card
 // never so wide that its preview is taller than the window.
+// The stream cockpit (8 Dec 2026, the owner: "so hard to use"): the live picture first, with the controls used while
+// live beside it (Pops, Autopilot, the Genre blend); a sticky section bar (Alt+1..0) over it all; under them the "tune
+// the sound" band (Sound, Mixer, Automation) and murum; then the long lists, folded with a one-line summary (Stations,
+// Viewer commands) and Add stream. Every section is a maia-ui Collapsible that remembers open or closed, in an element
+// with the id cockpit-<name>. Pop out opens the cockpit's controls alone (#/command/streams/cockpit, CockpitPage.tsx).
+// The Picture tab previews picks locally and applies them only on Apply (PicturePicker.tsx).
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, CodeBlock, Collapsible, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Readout, ReadoutStrip, Select, ShareLink, Tabs, TextField, Toggle, Workbench, type Option } from 'maia-ui';
+import { LiveControls, MurumSection, PopOutButton, TuneSound } from './CockpitControls';
+import { CockpitNav, CockpitSection } from './Section';
+import { PicturePicker } from './PicturePicker';
+import { useStreamSound } from './useSound';
 import { get, post, toast } from '../../../api';
 import { Page } from '../../../ui/bits';
 import { GENRES_ON_AIR } from '../../../../modules/broadcast/chat/owner';
-import { LOCKS, THEMES } from '../../../../modules/broadcast/layout';
+import { THEMES } from '../../../../modules/broadcast/layout';
 import { OVERLAY_PIECES, parseHide, toggleHide } from '../../../../modules/broadcast/overlayPick';
 import type { LookRow } from '../../../../modules/broadcast/looks';
-import { MOODS } from '../../../../modules/moods/model';
-import { PRESETS as FOLOF_PRESETS } from '../../../../modules/folof/presets';
 import { audioShare, capInfo, DESTS, destInfo, fmtUptime, ingestUrlProblem, keychainCommand, phraseOk, pictureInfo, QUICK, stateTone, type Link, type Prepared, type Row, type Streams as Data } from './model';
 import './streams.css';
-import AutopilotCard from '../autopilot/AutopilotCard';
 import StationsCard from '../stations/StationsCard';
 import ViewerSheet from '../cheatsheet/ViewerSheet';
-import BlendPanel from '../blend/BlendPanel';
 
 const AUTO = '';
 const THEME_OPTS: Option<string>[] = THEMES.map((t) => ({ value: t.id, label: `${t.id} · ${t.name}` }));
-const LOCK_OPTS: Option<string>[] = LOCKS.map((l) => ({ value: l.id, label: `${l.id} · ${l.name}` }));
 const GENRE_OPTS: Option<string>[] = [{ value: AUTO, label: 'Rotation' }, ...GENRES_ON_AIR.map((g) => ({ value: g.id, label: g.name }))];
-// folof as the picture: melds in over Holo and follows folof's control channel (modules/folof/station.ts)
-const FOLOF_OPTS: Option<string>[] = [{ value: AUTO, label: 'Holo (no folof)' }, ...FOLOF_PRESETS.filter((p) => !p.experimental).map((p) => ({ value: p.id, label: p.name }))];
-const MOOD_OPTS: Option<string>[] = [{ value: AUTO, label: "Genre's own" }, ...Object.values(MOODS).map((m) => ({ value: m.id, label: m.name }))];
 const DEST_OPTS: Option<string>[] = DESTS.map((d) => ({ value: d.value, label: d.label }));
 const BADGE: Record<string, 'live' | 'ours' | 'warn' | 'error' | 'neutral'> = { live: 'live', ok: 'ours', warn: 'warn', error: 'error', neutral: 'neutral' };
 
@@ -48,24 +50,38 @@ export default function Streams() {
   const act = async (path: string, body: unknown = {}) => { try { const r = await post<{ say?: string }>(path, body); if (r.say) toast(r.say); await load(); return true; } catch (e) { toast((e as Error).message, 'error'); return false; } };
 
   const running = d?.rows.filter((r) => r.status).length ?? 0;
+  const snd = useStreamSound();
+  const live = d?.rows.filter((r) => r.status?.mode === 'live' && r.status.state === 'recording') ?? [];
   return (
     <Page wide title="Streams" line={d ? `${d.rows.length} stream${d.rows.length === 1 ? '' : 's'} · ${running} running${d.gpu !== null ? ` · GPU ${d.gpu}% (whole Mac)` : ''} · build ${d.build || '—'}${d.dirty ? ` + ${d.dirty} uncommitted` : ''}` : 'Loading…'}
-      actions={<><PillButton onClick={() => { location.hash = '#/command/broadcast'; }}>Broadcast</PillButton></>}>
+      actions={<><PopOutButton /><PillButton onClick={() => { location.hash = '#/command/broadcast'; }}>Broadcast</PillButton></>}>
+      {/* Streams loupe (⌘K inside the Streams page), built by another agent: mount <StreamsLoupe /> from
+          './loupe/StreamsLoupe' here (no props). It jumps to the sections by their ids, cockpit-<name> (cockpit.ts). */}
+      <CockpitNav />
       {d && !d.manager && <GlassCard variant="panel" className="st-banner"><p>The stream manager isn't running. It holds the browsers and encoders, so streams keep going when the dev server restarts.</p><PrimaryButton onClick={() => void act('/api/streams/manager')}>Start the manager</PrimaryButton></GlassCard>}
       {d?.ready && <GlassCard variant="panel" className="st-banner"><p>{d.ready}</p></GlassCard>}
       {d && d.problems.length > 0 && <GlassCard variant="panel" className="st-banner"><p>Config: {d.problems.join(' · ')}</p></GlassCard>}
-      <StationsCard onAir={Boolean(d?.rows.some((r) => r.status?.mode === 'live' && r.status.state === 'recording'))} />
-      <ViewerSheet />
-      <AutopilotCard />
-      <BlendPanel />
-      <div className="st-grid">
-        {d?.rows.map((r) => <StreamCard key={r.spec.id} r={r} tick={tick} looks={looks} act={act} build={d.build} dirty={d.dirty} gpu={d.gpu} />)}
-        {d?.manager && d.rows.length === 0 && <EmptyState title="No streams yet">Add one below: it renders headless and records to a local file until you take it live.</EmptyState>}
+      <div className="ck-top">
+        <section id="cockpit-stream" className="ck-section ck-stream" data-section="stream" aria-label={`Stream${live.length ? ` · ${live.map((r) => r.spec.id).join(', ')} live` : ''}`}>
+          <div className="st-grid">
+            {d?.rows.map((r) => <StreamCard key={r.spec.id} r={r} tick={tick} looks={looks} act={act} build={d.build} dirty={d.dirty} gpu={d.gpu} />)}
+            {d?.manager && d.rows.length === 0 && <EmptyState title="No streams yet">Add one below: it renders headless and records to a local file until you take it live.</EmptyState>}
+          </div>
+        </section>
+        <aside className="ck-side" aria-label="Live controls">
+          <LiveControls />
+        </aside>
       </div>
-      <div className="st-foot">
-        {d?.manager && <AddStream act={act} />}
-        <PhoneLink link={link} />
-      </div>
+      <TuneSound snd={snd} />
+      <MurumSection snd={snd} />
+      <StationsCard section onAir={live.length > 0} />
+      <ViewerSheet section />
+      <CockpitSection id="add-stream" title="Add stream" meta={`${d?.rows.length ?? 0} stream${d?.rows.length === 1 ? '' : 's'} · phone link`}>
+        <div className="st-foot">
+          {d?.manager && <AddStream act={act} />}
+          <PhoneLink link={link} />
+        </div>
+      </CockpitSection>
     </Page>
   );
 }
@@ -79,7 +95,6 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu }: { r: Row; tick: 
   const [live, setLive] = useState(false);
   const [pane, setPane] = useState<Pane>('picture');
   const set = (k: string, v: string) => void act(`${base}/set`, { [k]: v || null });
-  const cap = st ? capInfo(st) : null, pic = st ? pictureInfo(st) : null;
   const hidden = parseHide(s.hide ?? null);
   const shown = pane === 'commands' && !st ? 'picture' : pane;
   const stage = (
@@ -88,17 +103,7 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu }: { r: Row; tick: 
     </div>
   );
   const below = <>
-    {st && <ReadoutStrip label={`${id} health`} className="st-health">
-      <Readout label="Bitrate" value={cap!.value} note={cap!.note} meter={cap!.share} meterLabel={`Bitrate: ${cap!.text}`} tone={cap!.tone} wide />
-      <Readout label="Audio" value={st.audioDb === null ? '—' : `${st.audioDb} dB`} note={st.silentFor > 10 ? `silent ${Math.round(st.silentFor)} s` : undefined} meter={audioShare(st.audioDb)} meterLabel={`Audio ${st.audioDb ?? 'no reading'} dB`} tone={st.silentFor > 10 ? 'warn' : 'neutral'} wide />
-      <Readout label="Page" value={`${st.pageFps ?? '—'} fps`} />
-      <Readout label="Encoder" value={`${st.encFps ?? '—'} fps`} note={`×${st.speed ?? '—'} speed`} />
-      <Readout label="CPU" value={`${st.cpu}%`} note={`${st.rssMB} MB`} />
-      {gpu !== null && <Readout label="GPU" value={`${gpu}%`} note="whole Mac" />}
-      <Readout label="Picture" value={pic!.value} note={pic!.note || undefined} tone={pic!.tone === 'warn' ? 'warn' : 'neutral'} title={pic!.text} />
-      {st.look && <Readout label="Look" value={st.look} title={st.look} />}
-      {(st.restarts ?? 0) > 0 && <Readout label="Restarts" value={st.restarts} tone="warn" />}
-    </ReadoutStrip>}
+    {st && <StreamHealth r={r} gpu={gpu} />}
     {st?.error && <p className="st-error">{st.error}</p>}
     {st && <p className="dim st-target" title={st.target}>{st.target}</p>}
     <Collapsible title="Log" meta={r.log.length ? r.log[r.log.length - 1] : 'nothing yet'} defaultOpen={st?.state === 'error'}>
@@ -112,16 +117,10 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu }: { r: Row; tick: 
       { value: 'commands', label: 'Commands', disabled: !st },
     ]} />
     {shown === 'picture' && <div className="st-pane" role="tabpanel" id={`st-${id}-panel`} aria-labelledby={`st-${id}-tab-picture`}>
-      <div className="st-pickers field-grid">
-        <Select label="Theme" layout="stack" value={s.theme} options={THEME_OPTS} onChange={(v) => set('theme', v)} />
-        <Select label="Lockup" layout="stack" value={s.lockup} options={LOCK_OPTS} onChange={(v) => set('lockup', v)} />
-        <Select label="Look" layout="stack" value={s.look ?? AUTO} options={looks.some((o) => o.value === (s.look ?? AUTO)) ? looks : [...looks, { value: s.look!, label: `${s.look} (off air)` }]} onChange={(v) => set('look', v)} />
-        <Select label="Genre" layout="stack" value={s.genre ?? AUTO} options={GENRE_OPTS} onChange={(v) => set('genre', v)} />
-        <Select label="Mood" layout="stack" value={s.mood ?? AUTO} options={MOOD_OPTS} onChange={(v) => set('mood', v)} />
-        <Select label="folof" layout="stack" value={s.folof ?? AUTO} options={FOLOF_OPTS.some((o) => o.value === (s.folof ?? AUTO)) ? FOLOF_OPTS : [...FOLOF_OPTS, { value: s.folof!, label: s.folof! }]} onChange={(v) => set('folof', v)} />
-      </div>
+      <PicturePicker id={id} running={Boolean(st)} looks={looks.some((o) => o.value === (s.look ?? AUTO)) ? looks : [...looks, { value: s.look!, label: `${s.look} (off air)` }]} genres={GENRE_OPTS}
+        s={{ theme: s.theme, lockup: s.lockup, look: s.look ?? null, genre: s.genre ?? null, mood: s.mood ?? null, folof: s.folof ?? null }}
+        apply={(picks) => act(`${base}/set`, Object.fromEntries(Object.entries(picks).map(([k, v]) => [k, v || null])))} />
       <DriftField drift={s.drift ?? ''} onApply={(d) => set('drift', d)} />
-      <p className="dim st-note">Saved with {id}; {st ? 'applies now' : 'used at the next start'}.</p>
     </div>}
     {shown === 'overlays' && <div className="st-pane" role="tabpanel" id={`st-${id}-panel`} aria-labelledby={`st-${id}-tab-overlays`}>
       <OverlayPicks id={id} hide={s.hide ?? null} running={Boolean(st)} onChange={(h) => set('hide', h ?? '')} />
@@ -155,6 +154,27 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu }: { r: Row; tick: 
       <ConfirmDialog open={remove} title={`Remove ${id}?`} body="It comes out of the stream list (~/.config/ozo/virtual.json). Its recordings stay." confirmLabel="Remove" danger onCancel={() => setRemove(false)} onConfirm={() => { setRemove(false); void fetch(base, { method: 'DELETE' }).then(async (x) => { const j = await x.json().catch(() => ({})); toast(j.say ?? j.error ?? 'done', x.ok ? 'ok' : 'error'); }); }} />
       {live && <GoLive id={id} dest={s.dest} base={base} build={build} dirty={dirty} onClose={() => setLive(false)} act={act} />}
     </GlassCard>
+  );
+}
+
+/** A running stream's health in one strip (bitrate against the cap, audio, fps, CPU, GPU, picture, look); the stream
+ *  card shows it under the picture, the Pop out window on its own. */
+export function StreamHealth({ r, gpu }: { r: Row; gpu: number | null }) {
+  const st = r.status, id = r.spec.id;
+  if (!st) return null;
+  const cap = capInfo(st), pic = pictureInfo(st);
+  return (
+    <ReadoutStrip label={`${id} health`} className="st-health">
+        <Readout label="Bitrate" value={cap.value} note={cap.note} meter={cap.share} meterLabel={`Bitrate: ${cap.text}`} tone={cap.tone} wide />
+        <Readout label="Audio" value={st.audioDb === null ? '—' : `${st.audioDb} dB`} note={st.silentFor > 10 ? `silent ${Math.round(st.silentFor)} s` : undefined} meter={audioShare(st.audioDb)} meterLabel={`Audio ${st.audioDb ?? 'no reading'} dB`} tone={st.silentFor > 10 ? 'warn' : 'neutral'} wide />
+        <Readout label="Page" value={`${st.pageFps ?? '—'} fps`} />
+        <Readout label="Encoder" value={`${st.encFps ?? '—'} fps`} note={`×${st.speed ?? '—'} speed`} />
+        <Readout label="CPU" value={`${st.cpu}%`} note={`${st.rssMB} MB`} />
+        {gpu !== null && <Readout label="GPU" value={`${gpu}%`} note="whole Mac" />}
+        <Readout label="Picture" value={pic.value} note={pic.note || undefined} tone={pic.tone === 'warn' ? 'warn' : 'neutral'} title={pic.text} />
+        {st.look && <Readout label="Look" value={st.look} title={st.look} />}
+        {(st.restarts ?? 0) > 0 && <Readout label="Restarts" value={st.restarts} tone="warn" />}
+    </ReadoutStrip>
   );
 }
 
