@@ -9,6 +9,7 @@ export const SECTIONS = [
   { id: 'stream', label: 'Stream' },
   { id: 'pops', label: 'Pops' },
   { id: 'jam', label: 'Jam' },
+  { id: 'visuals', label: 'Visuals' },
   { id: 'autopilot', label: 'Autopilot' },
   { id: 'genre-blend', label: 'Genre blend' },
   { id: 'sound', label: 'Sound' },

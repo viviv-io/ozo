@@ -1,11 +1,13 @@
 // Jam on air on the stream page: the jam voice (wawaw, kekek's sound, a preset the owner picks) hosted in the page's
-// AudioContext and mounted in the mix ahead of the limiter through its own strip, `kekek` in the stream's mixer
-// (modules/broadcast/sound.ts ENGINES), so the capture carries it and the cockpit's fader rides it. Notes come from the
-// cockpit's kekek through the stream manager's socket (station-virtual/core/jam.ts), timed and checked by JamRx
-// (modules/kekek/airRx.ts). Panic, disarm and a silent cockpit release every note: the strip's gate closes in 10 ms and
-// the voices are cut 20 ms later, so nothing hangs on past 100 ms. The voice loads with the first armed batch.
-import { cleanJam } from '../../../station-virtual/core/jam';
+// AudioContext. Capture always gets it (the audience). Speakers ("Hear it here") get it only when hear is "stream";
+// the default hear "local" keeps jam out of the speaker monitor so the cockpit's interactive kekek is the only
+// self-listen path (no late double). Notes come from the cockpit through the stream manager's socket
+// (station-virtual/core/jam.ts), timed and checked by JamRx (modules/kekek/airRx.ts). Panic, disarm and a silent
+// cockpit release every note: the strip's gate closes in 10 ms and the voices are cut 20 ms later.
+import { cleanJam, type JamHear } from '../../../station-virtual/core/jam';
 import { JamRx, type JamAction } from '../../../modules/kekek/airRx';
+import { jamToSpeakers } from '../../../modules/kekek/jamMonitor';
+import { MeterTap, type Level } from '../../../modules/broadcast/meterTap';
 import { JAM_SOUNDS, type JamSound } from '../../../modules/kekek/jamSound';
 import { keyPcs, parseKeyText } from '../../../modules/kekek/nowKey';
 import { readHeld } from '../../../modules/kekek/chordRead';
@@ -23,10 +25,25 @@ export interface JamMusic {
   grid: { t: number; n: number; row: number } | null;
 }
 
+/** Where the jam voice is wired: capture for the audience, speakers for Hear it here (optional). */
+export interface JamSinks {
+  /** The stream mix into the recorder / output device (always). */
+  capture: AudioNode;
+  /** Hear it here gain (or destination); jam is muted here while hear is local. */
+  speakers: AudioNode;
+}
+
+/** Gain on the speaker tap: 1 when the owner listens through the stream, 0 when they hear locally. */
+export function speakerTapLevel(hear: JamHear): number {
+  return jamToSpeakers(hear) ? 1 : 0;
+}
+
 export class StreamJam {
   readonly rx = new JamRx();
   private strip: GainNode;
   private gate: GainNode;
+  private hearGain: GainNode;
+  private tap: MeterTap;
   private synth: Playable | null = null;
   private loading: Promise<void> | null = null;
   private sound: JamSound = JAM_SOUNDS[0];
@@ -34,20 +51,31 @@ export class StreamJam {
   private range: { low: number; high: number } | null = null;
   private keyName: string | null = null;
   private reopen: ReturnType<typeof setTimeout> | null = null;
+  private hear: JamHear = 'local';
 
-  constructor(private ctx: AudioContext, dest: AudioNode, private warn: (msg: string) => void = () => {}) {
+  constructor(private ctx: AudioContext, sinks: JamSinks, private warn: (msg: string) => void = () => {}) {
     this.strip = ctx.createGain(); this.strip.gain.value = 0.7;
     this.gate = ctx.createGain(); this.gate.gain.value = 1;
-    this.gate.connect(this.strip).connect(dest);
+    this.hearGain = ctx.createGain(); this.hearGain.gain.value = speakerTapLevel('local');
+    this.tap = new MeterTap(ctx, this.strip);
+    // own limiter: jam no longer rides the music bus (so Hear it here can omit it), but capture stays peak-safe
+    const lim = ctx.createDynamicsCompressor();
+    lim.threshold.value = -1.5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.15;
+    this.gate.connect(this.strip).connect(lim);
+    lim.connect(sinks.capture);
+    lim.connect(this.hearGain).connect(sinks.speakers);
   }
 
   /** The cockpit's mixer strip (sound.engines.kekek). */
   level(s: StreamSound): void { this.strip.gain.setTargetAtTime(engineGain(s, 'kekek'), this.ctx.currentTime, 0.015); }
+  /** Cockpit strip meter for kekek. */
+  meter(): Level { return this.tap.read(); }
 
   /** One batch from the cockpit (as the manager passed it on). */
   receive(raw: unknown, music: JamMusic): void {
     const w = cleanJam(raw); if (!w) return;
     const now = jamNow();
+    this.setHear(w.opts.hear);
     if (w.armed && w.opts.sound && (JAM_SOUNDS as readonly string[]).includes(w.opts.sound) && w.opts.sound !== this.sound) {
       this.sound = w.opts.sound as JamSound;
       if (this.synth) { this.synth.allOff(); this.synth.loadPreset(this.sound); }
@@ -58,6 +86,13 @@ export class StreamJam {
     const g = music.grid;
     const grid = g ? { t: now + (g.t - this.ctx.currentTime) * 1000, n: g.n, rowMs: g.row * 1000 } : null;
     this.play(this.rx.receive(w, now, { now, keyPcs: k ? keyPcs(k) : null, grid }), now);
+  }
+
+  /** Route jam into Hear it here only when the owner chose stream monitoring. */
+  setHear(hear: JamHear): void {
+    if (this.hear === hear) return;
+    this.hear = hear;
+    this.hearGain.gain.setTargetAtTime(speakerTapLevel(hear), this.ctx.currentTime, 0.02);
   }
 
   /** Every frame: the dead-cockpit check. */
@@ -118,6 +153,7 @@ export class StreamJam {
     this.panic();
     if (this.reopen) clearTimeout(this.reopen);
     try { this.synth?.allOff(); } catch { /* gone */ }
-    setTimeout(() => { try { this.strip.disconnect(); this.gate.disconnect(); } catch { /* gone */ } }, 200);
+    try { this.tap.dispose(); } catch { /* gone */ }
+    setTimeout(() => { try { this.strip.disconnect(); this.gate.disconnect(); this.hearGain.disconnect(); } catch { /* gone */ } }, 200);
   }
 }

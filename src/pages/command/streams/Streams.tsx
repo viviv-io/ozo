@@ -14,7 +14,7 @@
 // with the id cockpit-<name>. Pop out opens the cockpit's controls alone (#/command/streams/cockpit, CockpitPage.tsx).
 // The Picture tab previews picks locally and applies them only on Apply (PicturePicker.tsx).
 import { useCallback, useEffect, useState } from 'react';
-import { Badge, CodeBlock, Collapsible, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Readout, ReadoutStrip, Select, ShareLink, Tabs, TextField, Toggle, Workbench, type Option } from 'maia-ui';
+import { Badge, CodeBlock, Collapsible, Combobox, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Readout, ReadoutStrip, Select, ShareLink, Tabs, TextField, Toggle, Workbench, type Option } from 'maia-ui';
 import { LiveControls, MurumSection, PopOutButton, TuneSound } from './CockpitControls';
 import { useJam } from './JamPanel';
 import { CockpitNav, CockpitSection } from './Section';
@@ -26,11 +26,16 @@ import { GENRES_ON_AIR } from '../../../../modules/broadcast/chat/owner';
 import { THEMES } from '../../../../modules/broadcast/layout';
 import { OVERLAY_PIECES, parseHide, toggleHide } from '../../../../modules/broadcast/overlayPick';
 import type { LookRow } from '../../../../modules/broadcast/looks';
-import { audioShare, capInfo, DESTS, destInfo, fmtUptime, ingestUrlProblem, keychainCommand, phraseOk, pictureInfo, QUICK, stateTone, type Link, type Prepared, type Row, type Streams as Data } from './model';
+import { audioShare, capInfo, commandNeedsGenerate, DESTS, destInfo, fmtUptime, ingestUrlProblem, keychainCommand, lastOwnerLines, logNeedsGenerate, moreOwnerPills, ownerCheatSheet, ownerTypeaheadOptions, phraseOk, pictureInfo, QUICK, stateTone, type Link, type Prepared, type Row, type Streams as Data } from './model';
 import './streams.css';
 import StationsCard from '../stations/StationsCard';
 import ViewerSheet from '../cheatsheet/ViewerSheet';
 import { StreamsLoupe } from './loupe/StreamsLoupe';
+
+const OWNER_OPTS = ownerTypeaheadOptions();
+const MORE_PILLS = moreOwnerPills();
+const OWNER_SHEET = ownerCheatSheet();
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 const AUTO = '';
 const THEME_OPTS: Option<string>[] = THEMES.map((t) => ({ value: t.id, label: `${t.id} · ${t.name}` }));
@@ -72,7 +77,12 @@ export default function Streams() {
           </div>
         </section>
         <aside className="ck-side" aria-label="Live controls">
-          <LiveControls jam={jam} running={running} />
+          <LiveControls
+            jam={jam}
+            running={running}
+            streamId={live[0]?.spec.id ?? d?.rows.find((r) => r.status)?.spec.id ?? d?.rows[0]?.spec.id ?? null}
+            currentLook={live[0]?.spec.look ?? d?.rows.find((r) => r.status)?.spec.look ?? null}
+          />
         </aside>
       </div>
       <TuneSound snd={snd} />
@@ -97,9 +107,54 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu }: { r: Row; tick: 
   const [remove, setRemove] = useState(false);
   const [live, setLive] = useState(false);
   const [pane, setPane] = useState<Pane>('picture');
+  const [tuned, setTuned] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+  const [busy, setBusy] = useState(false);
   const set = (k: string, v: string) => void act(`${base}/set`, { [k]: v || null });
   const hidden = parseHide(s.hide ?? null);
   const shown = pane === 'commands' && !st ? 'picture' : pane;
+  useEffect(() => {
+    if (shown !== 'commands') return;
+    const load = () => get<{ tuned: { id: string } | null }>('/api/broadcast/autopilot').then((a) => setTuned(a.tuned?.id ?? null)).catch(() => {});
+    void load();
+    const t = setInterval(load, 4000);
+    return () => clearInterval(t);
+  }, [shown]);
+  /** Send an owner line to this stream. Music lines that need Generate leave a tuned ozo fm station first, wait for
+   *  the page to crossfade onto Generate, then fire (and retry once if the log still says Generate was missing). */
+  const fire = async (text: string) => {
+    const t = text.trim(); if (!t.startsWith('!') || busy) return false;
+    setBusy(true);
+    try {
+      if (commandNeedsGenerate(t)) {
+        let station = tuned;
+        try {
+          const a = await get<{ tuned: { id: string } | null }>('/api/broadcast/autopilot');
+          station = a.tuned?.id ?? null; setTuned(station);
+        } catch { /* keep last */ }
+        if (station) {
+          await post('/api/broadcast/station', { id: null });
+          setTuned(null);
+          toast(`Leaving ${station} so ${t.split(/\s/)[0]} reaches Generate…`);
+          await wait(4200);
+        }
+      }
+      let ok = await act(`${base}/owner`, { text: t });
+      if (ok && commandNeedsGenerate(t)) {
+        await wait(600);
+        try {
+          const fresh = await get<Data>('/api/streams');
+          const log = fresh.rows.find((x) => x.spec.id === id)?.log ?? [];
+          if (logNeedsGenerate(log, t)) {
+            toast('Generate was still coming up — sending again…');
+            await wait(3500);
+            ok = await act(`${base}/owner`, { text: t });
+          }
+        } catch { /* the first send already went */ }
+      }
+      return ok;
+    } finally { setBusy(false); }
+  };
   const stage = (
     <div className="st-thumb">
       {st?.thumbAt ? <img src={`${base}/thumb?t=${tick}`} alt={`${id}: the stream's picture a moment ago`} width={1280} height={720} /> : <div className="st-thumb-empty">{st ? 'waiting for the first frame…' : 'not running · Start test to see its picture'}</div>}
@@ -129,12 +184,33 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu }: { r: Row; tick: 
       <OverlayPicks id={id} hide={s.hide ?? null} running={Boolean(st)} onChange={(h) => set('hide', h ?? '')} />
     </div>}
     {shown === 'commands' && st && <div className="st-pane st-owner" role="tabpanel" id={`st-${id}-panel`} aria-labelledby={`st-${id}-tab-commands`}>
-      <div className="st-quick">{QUICK.map((q) => <PillButton key={q} size="sm" onClick={() => void act(`${base}/owner`, { text: q })}>{q}</PillButton>)}</div>
-      <form className="st-cmd" onSubmit={(e) => { e.preventDefault(); if (cmd.trim()) void act(`${base}/owner`, { text: cmd.trim() }).then((ok) => ok && setCmd('')); }}>
-        <TextField label="Owner command for this stream" value={cmd} onChange={setCmd} placeholder="!card LATE NIGHT SIGNAL · !genre jungle · !bpm 140" />
-        <PillButton type="submit">Send</PillButton>
+      <div className="st-quick">{QUICK.map((q) => <PillButton key={q} size="sm" disabled={busy} title={commandNeedsGenerate(q) ? 'Needs Generate (leaves a tuned station first)' : undefined} onClick={() => void fire(q)}>{q}</PillButton>)}</div>
+      {more && <div className="st-quick st-more">{MORE_PILLS.map((q) => <PillButton key={q} size="sm" disabled={busy} title={commandNeedsGenerate(q) ? 'Needs Generate (leaves a tuned station first)' : undefined} onClick={() => void fire(q)}>{q}</PillButton>)}</div>}
+      <div className="st-quick"><PillButton size="sm" onClick={() => setMore((v) => !v)}>{more ? 'Fewer buttons' : `More buttons (${MORE_PILLS.length})`}</PillButton></div>
+      <form className="st-cmd" onSubmit={(e) => { e.preventDefault(); if (cmd.trim()) void fire(cmd).then((ok) => ok && setCmd('')); }}>
+        <Combobox label="Owner command for this stream" value={cmd} onChange={setCmd} freeText options={OWNER_OPTS} placeholder="Type !… · arrows · Return to pick · Send" emptyText="No owner command matches" limit={40} />
+        <PillButton type="submit" disabled={busy || !cmd.trim()}>Send</PillButton>
       </form>
-      <p className="dim st-note">The same commands chat's owner has, sent to {id} alone.</p>
+      <p className="dim st-note">The same commands chat's owner has, sent to {id} alone.{tuned ? <> On air now: station <b>{tuned}</b> — music pills leave it so Generate can hear them.</> : <> On air now: own mix (Generate).</>}</p>
+      {lastOwnerLines(r.log).length > 0 && <p className="st-owner-result" aria-live="polite">{lastOwnerLines(r.log).map((l) => l.replace(/^\d{2}:\d{2}:\d{2}\s*/, '')).join(' · ')}</p>}
+      <Collapsible title="Owner cheat sheet" meta={`${OWNER_SHEET.reduce((n, g) => n + g.rows.length, 0)} commands · from the chat catalog`} defaultOpen={false}>
+        <div className="st-sheet">
+          {OWNER_SHEET.map((g) => (
+            <section key={g.group} className="st-sheet-group">
+              <h3>{g.group}</h3>
+              <ul>{g.rows.map((row) => (
+                <li key={row.usage}>
+                  <button type="button" className="st-sheet-cmd" disabled={busy} title={row.does} onClick={() => { setCmd(row.example); void fire(row.example); }}>
+                    <code>{row.usage}</code>
+                    <span>{row.does}</span>
+                  </button>
+                </li>
+              ))}</ul>
+            </section>
+          ))}
+        </div>
+        <p className="dim st-note">Typeahead: start with <code>!</code>, filter with letters, arrows + Return to fill, Send to fire. Click a row to send its example.</p>
+      </Collapsible>
     </div>}
   </>;
   return (

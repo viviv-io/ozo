@@ -33,6 +33,7 @@ import { fmGenre } from '../../../modules/broadcast/fmGenres';
 import { postEvent } from '../../../modules/folof/events';
 import type { FmRadio } from '../../../modules/ozo-fm/engine';
 import { engineGain, fmEngineLevels, readSound, sameSound, stationTune, type StreamSound } from '../../../modules/broadcast/sound';
+import { MeterTap, type Level } from '../../../modules/broadcast/meterTap';
 import { StreamMurum } from './murum';
 import { StreamJam, type JamMusic } from './jam';
 import { EqSlot } from '../../../modules/eq/slot';
@@ -54,6 +55,8 @@ interface Deck {
   fm?: FmRadio;
   /** The Generate strip (the stream cockpit): a gain between Generate and this deck's fade. */
   strip?: GainNode;
+  /** Silent tap on the Generate strip for cockpit meters. */
+  stripTap?: MeterTap;
   /** beleb on the Generate strip (sound.eq.strips.generate). */
   eq?: EqSlot;
   /** The ozo fm station this deck plays (Tune in on the Streams page's grid), on fm's shared clock. */
@@ -217,6 +220,7 @@ export class BroadcastEngine {
     this.raf = requestAnimationFrame(this.loop);
     this.timers.push(setInterval(() => this.schedule(), 250));
     this.timers.push(setInterval(() => this.sendReport(), 2000));
+    this.timers.push(setInterval(() => void this.postMeters(), 250)); // Streams cockpit live strip meters
     if (!this.virtual) this.timers.push(setInterval(() => void this.sendFrame(), 3000)); // the main station's preview only
     else this.timers.push(setInterval(() => void this.sendThumb(), 3000)); // a virtual stream's thumbnail, for the Streams page
     this.timers.push(setInterval(() => void this.refresh(), 10_000));
@@ -375,6 +379,7 @@ export class BroadcastEngine {
         // Generate plays into its own analyser and the speakers: move it into this deck instead
         // through the Generate strip (the stream cockpit), with its parts switched as the sound says
         const strip = c.createGain(); strip.gain.value = this.sound ? engineGain(this.sound, 'generate') : 1; deck.strip = strip;
+        deck.stripTap = new MeterTap(c, strip);
         const eq = (deck.eq = new EqSlot(c, this.sound?.eq.strips.generate)); // beleb on the Generate strip
         const an = gen.flow.analyserNode; if (an) { an.disconnect(); an.connect(strip).connect(eq.input); eq.output.connect(fade); }
         if (this.sound) gen.flow.setParts(this.sound.generate);
@@ -856,6 +861,26 @@ export class BroadcastEngine {
     const now = performance.now(); this.fps = Math.round(((this.frames - this.lastFps.frames) * 1000) / (now - this.lastFps.t)); this.lastFps = { t: now, frames: this.frames };
     this.send({ type: 'report', report: this.report() });
   }
+  /** Live strip meters → POST /api/broadcast/sound/meters for the Streams cockpit (4×/s). */
+  private async postMeters() {
+    const meters = this.collectMeters();
+    try {
+      await fetch('/api/broadcast/sound/meters', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ meters }),
+      });
+    } catch { /* cockpit just shows no meters until a page is up */ }
+  }
+  private collectMeters(): Record<string, Level> {
+    const out: Record<string, Level> = {};
+    const deck = this.decks.find((d) => !d.ending && d.fm) ?? this.decks.find((d) => !d.ending);
+    if (deck?.fm) Object.assign(out, deck.fm.engineMeters());
+    const gen = this.decks.find((d) => !d.ending && d.stripTap);
+    if (gen?.stripTap) out.generate = gen.stripTap.read();
+    const mur = this.murum?.meter(); if (mur) out.murum = mur;
+    if (this.jam) out.kekek = this.jam.meter();
+    return out;
+  }
   /** A picker on the Streams page: theme and lockup at once, the look by a meld, genre and mood on the next bar. */
   private applySet(raw: Record<string, unknown>) {
     const v = this.virtual; if (!v) return;
@@ -880,7 +905,10 @@ export class BroadcastEngine {
   }
   /** A jam batch: the voice is made (in the mix before the limiter, at the kekek strip's level) on the first one. */
   private onJam(m: unknown) {
-    if (!this.jam) { this.jam = new StreamJam(this.ctx, this.master, (msg) => this.event('warn', msg)); if (this.sound) this.jam.level(this.sound); }
+    if (!this.jam) {
+      this.jam = new StreamJam(this.ctx, { capture: this.dest, speakers: this.monitor }, (msg) => this.event('warn', msg));
+      if (this.sound) this.jam.level(this.sound);
+    }
     this.jam.receive(m, this.jamMusic());
   }
   /** The station's key and bar grid now, from the fm engine that plays (Generate has neither: no snap, no quantize). */

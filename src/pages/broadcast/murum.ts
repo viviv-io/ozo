@@ -3,6 +3,7 @@
 // the stream output device). Switching it on or off fades over FADE seconds, never a click; the engine loads only
 // while it is on.
 import { engineGain, murumParams, type StreamSound } from '../../../modules/broadcast/sound';
+import { MeterTap, type Level } from '../../../modules/broadcast/meterTap';
 
 /** Seconds murum takes to fade in or out. */
 export const MURUM_FADE = 2;
@@ -18,6 +19,7 @@ type Nature = import('../../../modules/synths/nature/engine').NatureEngine;
 export class StreamMurum {
   private eng: Nature | null = null;
   private gain: GainNode | null = null;
+  private tap: MeterTap | null = null;
   private loading: Promise<void> | null = null;
   /** Bumps on every on/off, so a late load or a late fade-out never acts on a newer state. */
   private gen = 0;
@@ -25,6 +27,8 @@ export class StreamMurum {
   constructor(private ctx: AudioContext, private dest: AudioNode, private warn: (msg: string) => void = () => {}) {}
 
   get on(): boolean { return this.want > 0; }
+  /** Cockpit strip meter (0 while murum is not loaded). */
+  meter(): Level | null { return this.tap?.read() ?? null; }
 
   apply(s: StreamSound): void {
     const { gain, params } = murumPlan(s);
@@ -52,7 +56,7 @@ export class StreamMurum {
       eng.setParams(params);
       eng.start();
       await eng.ready;
-      this.eng = eng; this.gain = gain;
+      this.eng = eng; this.gain = gain; this.tap = new MeterTap(this.ctx, gain);
     } catch (e) { this.warn(`murum did not start: ${(e as Error).message}`); }
   }
 
@@ -64,8 +68,9 @@ export class StreamMurum {
   }
 
   private drop(): void {
-    const eng = this.eng, gain = this.gain;
-    this.eng = null; this.gain = null;
+    const eng = this.eng, gain = this.gain, tap = this.tap;
+    this.eng = null; this.gain = null; this.tap = null;
+    try { tap?.dispose(); } catch { /* gone */ }
     try { eng?.dispose(); } catch { /* gone */ }
     setTimeout(() => { try { gain?.disconnect(); } catch { /* gone */ } }, 500);
   }

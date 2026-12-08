@@ -3,8 +3,9 @@
 // switch, "auto after N min", and what it may steer. Changing these settings is not a steering touch; turning it off
 // while it steers hands control back at once. `base` is the ozo server (the folof dashboard may point at another one).
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Badge, GlassCard, Stepper, Toggle } from 'maia-ui';
+import { Badge, GlassCard, PillButton, Stepper, Toggle } from 'maia-ui';
 import type { AutopilotSettings, Steering } from '../../../../modules/broadcast/autopilot';
+import { CHANGE_OFTEN_AUTOPILOT } from '../../../../modules/ozomatic/visualPilot';
 import './autopilot.css';
 import { CockpitSection } from '../streams/Section';
 
@@ -34,19 +35,29 @@ export default function AutopilotCard({ base = '', section = false }: { base?: s
     setV((x) => (x ? { ...x, settings: { ...x.settings, ...patch } } : x));
     try { const r = await fetch(`${base}/api/broadcast/autopilot`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) }); if (r.ok) setV(await r.json()); } catch { void load(); }
   };
+  const changeOften = async () => {
+    await set({ ...CHANGE_OFTEN_AUTOPILOT });
+    try {
+      const r = await fetch(`${base}/api/broadcast/autopilot/engage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+      if (r.ok) setV(await r.json());
+    } catch { void load(); }
+  };
   if (!v) return <Shell section={section} meta={err ? 'not answering' : 'loading…'}>{!section && <h2>Autopilot</h2>}<p className="dim">{err || 'Loading…'}</p></Shell>;
   const l = pilotLine(v), s = v.settings;
   return (
     <Shell section={section} meta={l.badge}>
       {section ? null : <div className="ap-head"><h2>Autopilot</h2><Badge tone={l.tone} dot={v.steering.who === 'autopilot'}>{l.badge}</Badge></div>}
       <p className="dim">{l.line}</p>
+      <div className="ap-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.4rem' }}>
+        <PillButton size="sm" onClick={() => void changeOften()}>Change often</PillButton>
+      </div>
       <Toggle label="Autopilot" description="Steers the stream when nothing has been touched for a while" checked={s.on} onChange={(on) => void set({ on })} />
       <Stepper label="Auto after" unit="min" value={s.afterMin} min={0.5} max={60} step={0.5} onChange={(afterMin) => void set({ afterMin })} disabled={!s.on} />
       <Toggle label="Genre blend" description="Plays the blend, within its genres, half as quick" checked={s.blend} onChange={(blend) => void set({ blend })} />
       <Toggle label="folof drift" description="Drifts on the music's sections, holding longer when it is quiet" checked={s.folof} onChange={(folof) => void set({ folof })} />
       <Toggle label="ozo fm stations" description="While the stream plays a station, moves to a neighbouring one every few sections" checked={s.stations} onChange={(stations) => void set({ stations })} />
       <Toggle label="Scenes" description="Lets a pinned look go, so the looks meld on by themselves" checked={s.scenes} onChange={(scenes) => void set({ scenes })} />
-      <p className="dim ap-small">Overlays stay as you set them: they switch at once, and the autopilot never cuts.</p>
+      <p className="dim ap-small">Change often turns everything on, engages now, and moves about every 2 sections. Overlays stay as you set them.</p>
     </Shell>
   );
 }

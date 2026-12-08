@@ -138,6 +138,13 @@ export async function routes({ req, p, q, m, url }: Ctx): Promise<Response | nul
   }
   if (p === '/api/broadcast/sound/likes' && m === 'GET') return json(sound.likes());
   if (p.startsWith('/api/broadcast/sound/likes/') && m === 'DELETE') return sound.unlike(decodeURIComponent(p.slice('/api/broadcast/sound/likes/'.length))) ? json({ ok: true }) : fail('no such like', 404);
+  // live strip meters: the stream page POSTs a few times a second; the cockpit GETs them for ChannelStrip
+  if (p === '/api/broadcast/sound/meters' && m === 'GET') return json({ meters: sound.meters() });
+  if (p === '/api/broadcast/sound/meters' && m === 'POST') {
+    const b = await body(req);
+    const meters = sound.setMeters(b && typeof b === 'object' && 'meters' in (b as object) ? (b as { meters: unknown }).meters : b);
+    return json({ meters });
+  }
   if (p.startsWith('/api/broadcast/chat')) return (await chatRoutes({ req, p, q, m, url }, chat)) ?? fail('no such endpoint', 404);
   if (p === '/api/broadcast/radio') return json({ dir: 'data/broadcast/radio (or station.json radio.dir)', upload: uploadPlan(cfg), enabled: cfg.radio.enabled });
   // the feed
