@@ -26,17 +26,55 @@ export interface AutopilotSettings {
   scenes: boolean;
   /** Auto blend over ozo fm's stations: while the stream plays a station, it moves to a neighbouring one. */
   stations: boolean;
-  /** ...every this many of the station's sections (1 to 12). */
+  // Auto blend's moves, full control (8 Dec 2026, the owner: "I should be able to have full control"); stationTune.ts
+  // reads them (moveDue, nextStation):
+  /** Count `every` in the station's sections or in minutes. */
+  moveBy: 'sections' | 'minutes';
+  /** Move every this many sections or minutes (any positive number). */
+  every: number;
+  /** Stay on the station playing (no moves; Next and Previous still work). */
+  hold: boolean;
+  /** The stations Auto blend may visit (empty: all). */
+  pool: string[];
+  /** Which station comes next: a neighbour on the genre map, a shuffle of the pool, or the custom running order. */
+  order: 'neighbour' | 'shuffle' | 'custom';
+  /** The running order for `order: 'custom'`. */
+  custom: string[];
+  /** Per station, a multiplier on `every` (1 when missing). */
+  dwell: Record<string, number>;
+  /** With `order: 'neighbour'`: one of the three nearest, or anywhere in the pool. */
+  jump: 'neighbour' | 'anywhere';
+  /** The old name for `every` (sections), still read from saved files and old panels; mirrors `every`. */
   everyStops: number;
 }
-export const DEFAULT_AUTOPILOT: AutopilotSettings = { on: true, afterMin: 2, blend: true, folof: true, scenes: true, stations: true, everyStops: 3 };
+export const DEFAULT_AUTOPILOT: AutopilotSettings = {
+  on: true, afterMin: 2, blend: true, folof: true, scenes: true, stations: true,
+  moveBy: 'sections', every: 3, hold: false, pool: [], order: 'neighbour', custom: [], dwell: {}, jump: 'neighbour', everyStops: 3,
+};
 
-/** A patch from the panels, checked; unknown keys and bad values are dropped. Pure (tested). */
+const ID = /^[a-z0-9][a-z0-9-]{0,60}$/;
+const ids = (v: unknown): string[] | null => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && ID.test(x)))].slice(0, 64) : null);
+
+/** A patch from the panels (or a saved file), checked; unknown keys and bad values are dropped. Pure (tested). */
 export function cleanSettings(raw: unknown, base: AutopilotSettings = DEFAULT_AUTOPILOT): AutopilotSettings {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, o = { ...base };
-  for (const k of ['on', 'blend', 'folof', 'scenes', 'stations'] as const) if (typeof r[k] === 'boolean') o[k] = r[k] as boolean;
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const o: AutopilotSettings = { ...DEFAULT_AUTOPILOT, ...base, pool: [...(base.pool ?? [])], custom: [...(base.custom ?? [])], dwell: { ...(base.dwell ?? {}) } };
+  for (const k of ['on', 'blend', 'folof', 'scenes', 'stations', 'hold'] as const) if (typeof r[k] === 'boolean') o[k] = r[k] as boolean;
   if (typeof r.afterMin === 'number' && Number.isFinite(r.afterMin)) o.afterMin = Math.min(60, Math.max(0.5, Math.round(r.afterMin * 2) / 2));
-  if (typeof r.everyStops === 'number' && Number.isFinite(r.everyStops)) o.everyStops = Math.min(12, Math.max(1, Math.round(r.everyStops)));
+  const pos = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  // `every` wins; an old `everyStops` (saved files, old panels) moves into it
+  if (pos(r.every)) o.every = Math.min(10_000, r.every as number);
+  else if (pos(r.everyStops)) o.every = Math.min(10_000, r.everyStops as number);
+  o.everyStops = o.every;
+  if (r.moveBy === 'sections' || r.moveBy === 'minutes') o.moveBy = r.moveBy;
+  if (r.order === 'neighbour' || r.order === 'shuffle' || r.order === 'custom') o.order = r.order;
+  if (r.jump === 'neighbour' || r.jump === 'anywhere') o.jump = r.jump;
+  const pool = ids(r.pool); if (pool) o.pool = pool;
+  const custom = ids(r.custom); if (custom) o.custom = custom;
+  if (r.dwell && typeof r.dwell === 'object' && !Array.isArray(r.dwell)) {
+    o.dwell = {};
+    for (const [k, v] of Object.entries(r.dwell as Record<string, unknown>)) if (ID.test(k) && pos(v)) o.dwell[k] = Math.min(100, v as number);
+  }
   return o;
 }
 
