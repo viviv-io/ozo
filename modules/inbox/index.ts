@@ -152,7 +152,9 @@ export async function mergePr(a: Ask, hash: string, run: Sh = sh): Promise<{ ok:
   if (info.checks === 'fail' || info.checks === 'pending') return { ok: false, message: `checks are not green (${info.checksText})` };
   const head = (await run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], repo)).out;
   if (head !== 'main') return { ok: false, message: `the clone is on ${head}, not main; nothing was merged` };
-  const f = await run(['git', 'fetch', '-q', 'origin', 'main', `pull/${n}/head`], repo);
+  // Two fetches: with both refs in one fetch, FETCH_HEAD names main, not the pull request.
+  const fm = await run(['git', 'fetch', '-q', 'origin', 'main'], repo);
+  const f = fm.code === 0 ? await run(['git', 'fetch', '-q', 'origin', `pull/${n}/head`], repo) : fm;
   if (f.code !== 0) return { ok: false, message: 'could not fetch the branch from GitHub' };
   const tip = (await run(['git', 'rev-parse', 'FETCH_HEAD'], repo)).out;
   if (!tip.startsWith(hash) && tip !== info.head) return { ok: false, message: 'the fetched branch is not the one you confirmed' };
