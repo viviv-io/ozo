@@ -1,4 +1,4 @@
-// The ozo fm stations viewers may pick with !station: the fourteen synced ones only (the stream's own live station and
+// The ozo fm stations viewers may pick with !station: the fifteen synced ones only (the stream's own live station and
 // the studio songs station aren't something chat can tune). A name, a close spelling or a genre word finds one:
 // "garage", "dnb", "amen", "footwork", "lofi", "techno". Pure and Node-free (the dashboard and the overlay read it).
 import { SYNCED, type StationDef } from '../../ozo-fm/stations';
@@ -21,6 +21,7 @@ export const STATION_ALIASES: Readonly<Record<string, string>> = Object.fromEntr
   'pixel-pop': ['chip', 'chiptune', 'hyperpop', 'pixel', '8 bit', '8bit', 'pipip'],
   'low-pressure': ['dubstep', 'deep dubstep', 'halftime', 'dark halftime', 'psybass', 'low', 'pressure', 'bass'],
   'neon-dusk': ['synthwave', 'darksynth', 'witch house', 'retro', 'neon', 'dusk', 'outrun'],
+  'pulse-pit': ['metal', 'chip metal', 'chiptune metal', 'deathcore', 'chip deathcore', 'blast', 'mosh', 'pit', 'pulse'],
 }).flatMap(([id, words]) => words.map((w) => [norm(w), id] as const)));
 
 /** Edit distance, capped (cheap: names are short). */

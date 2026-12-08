@@ -34,6 +34,10 @@ const wave = (y: number, a: number, n = 2, x0 = 8, x1 = 40): string => {
   return d;
 };
 
+/** Amen rinse's bolt (points), reused by the glyphs drawn from it. */
+const BOLT = [27, 6, 15, 26, 25, 26, 19, 42, 34, 19, 24, 19, 30, 6];
+const scaled = (pts: readonly number[], k: number, dx: number, dy: number) => pts.map((v, i) => +(v * k + (i % 2 ? dy : dx)).toFixed(2));
+
 const LINE: Record<string, GlyphPart[]> = {
   // A crescent moon with a two-step pair of dots.
   'garage-nights': [P('M30 9a15 15 0 1 0 9 27a12 12 0 1 1 -9 -27z'), C(37, 12, 2, { fill: true, dim: 0.6 }), C(41, 19, 1.6, { fill: true, dim: 0.6, detail: true })],
@@ -48,7 +52,7 @@ const LINE: Record<string, GlyphPart[]> = {
   // A record: rim, label, spindle and a groove.
   'void-token': [C(24, 24, 17), C(24, 24, 5), C(24, 24, 1.5, { fill: true }), C(24, 24, 11, { dim: 0.45, detail: true })],
   // A fast zigzag bolt: amen breaks at 170.
-  'amen-rinse': [PL([27, 6, 15, 26, 25, 26, 19, 42, 34, 19, 24, 19, 30, 6])],
+  'amen-rinse': [PL(BOLT)],
   // Three stepping chevrons.
   'footwork-circle': [PL([8, 33, 16, 24, 8, 15]), PL([20, 33, 28, 24, 20, 15]), PL([32, 33, 40, 24, 32, 15], 0.5)],
   // A sun half under the horizon, and a slow swell.
@@ -65,6 +69,8 @@ const LINE: Record<string, GlyphPart[]> = {
   'pixel-pop': [R(6, 15, 36, 19, 9.5), P('M16 20v9M11.5 24.5h9'), C(31, 23, 2, { fill: true }), C(36, 27, 2, { fill: true, dim: 0.6 })],
   // Weight sinking into a deep wave.
   'low-pressure': [P('M24 7v13'), P('M19 15l5 5 5-5'), P('M6 28c7 0 9 12 18 12s11-12 18-12', 0.6)],
+  // Drawn from Pixel pop's chip and Amen rinse's bolt (stationNames.ts suggestGlyphs): a pulse wave, the bolt under it.
+  'pulse-pit': [PL([6, 22, 12, 22, 12, 8, 21, 8, 21, 22, 27, 22, 27, 8, 36, 8, 36, 22, 42, 22]), PL(scaled(BOLT, 0.5, 14.5, 24), 0.6)],
   // A striped sun over a perspective grid.
   'neon-dusk': [P('M13 25a11 11 0 0 1 22 0z'), P('M15 21h18', 0.5), P('M6 30h36'), P('M10 36h28', 0.5), P('M24 30v12M17 30l-5 12M31 30l5 12', 0.5)],
 };
@@ -86,6 +92,7 @@ const PIXEL: Record<string, string[]> = {
   'broken-glass': ['............', '.........#..', '........##..', '.......#.#..', '......#..#..', '.....#...#..', '............', '..+...#.....', '..++...#....', '..+.+...#...', '..+..+...#..', '..+++++.....'],
   'pixel-pop': ['............', '..##....##..', '.#++#..####.', '#.++########', '############', '############', '.##########.', '..########..', '...######...', '....####....', '.....##.....', '............'],
   'low-pressure': ['.....##.....', '.....##.....', '.....##.....', '..#..##..#..', '...#.##.#...', '....####....', '.....##.....', '............', '+..........+', '.+........+.', '..++....++..', '....++++....'],
+  'pulse-pit': ['............', '.####..####.', '.#..#..#..#.', '.#..#..#..#.', '.#..#..#..#.', '##..####..##', '............', '......++....', '.....++.....', '....+++++...', '.....++.....', '....++......'],
   'neon-dusk': ['............', '....####....', '..########..', '.##########.', '............', '.##########.', '############', '............', '+.+.+..+.+.+', '.+..+..+..+.', '+...+..+...+', '............'],
 };
 

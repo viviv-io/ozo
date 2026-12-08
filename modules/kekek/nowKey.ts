@@ -13,11 +13,12 @@ export const SCALES = {
   lydian: [0, 2, 4, 6, 7, 9, 11],
   mixolydian: [0, 2, 4, 5, 7, 9, 10],
   major: [0, 2, 4, 5, 7, 9, 11],
+  locrian: [0, 1, 3, 5, 6, 8, 10],
 } as const;
 export type ScaleId = keyof typeof SCALES;
 export const SCALE_IDS = Object.keys(SCALES) as ScaleId[];
 /** The words fm's composer uses for each scale (compose.ts MODE_NAME). */
-export const SCALE_NAME: Record<ScaleId, string> = { minor: 'minor', dorian: 'Dorian', phrygian: 'Phrygian', harmonic: 'harmonic minor', melodic: 'melodic minor', lydian: 'Lydian', mixolydian: 'Mixolydian', major: 'major' };
+export const SCALE_NAME: Record<ScaleId, string> = { minor: 'minor', dorian: 'Dorian', phrygian: 'Phrygian', harmonic: 'harmonic minor', melodic: 'melodic minor', lydian: 'Lydian', mixolydian: 'Mixolydian', major: 'major', locrian: 'Locrian' };
 export const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
 
 export interface Key {

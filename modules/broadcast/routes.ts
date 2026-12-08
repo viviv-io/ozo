@@ -22,9 +22,11 @@ import type { ChatController } from './chat/controller';
 import { BlendStore } from './blend';
 import { steeredBlend } from './autopilot';
 import { pilot, pilotRoutes } from './pilot';
+import { SoundStore } from './soundStore';
+import { voiceCatalog, voiceName } from '../ozo-fm/leadPick';
 
 const DATA = join(APP, 'data', 'broadcast');
-const G = globalThis as unknown as { __ozoStation?: Station; __ozoFeed?: Feed | null; __ozoChat?: ChatController; __ozoBlend?: BlendStore; __ozoStationTimer?: ReturnType<typeof setInterval>; __ozoRemote?: Server<undefined>[] };
+const G = globalThis as unknown as { __ozoSound?: SoundStore; __ozoStation?: Station; __ozoFeed?: Feed | null; __ozoChat?: ChatController; __ozoBlend?: BlendStore; __ozoStationTimer?: ReturnType<typeof setInterval>; __ozoRemote?: Server<undefined>[] };
 const feed = (G.__ozoFeed ??= SANDBOX ? new Feed(SANDBOX) : null);
 // Viewers' !look: Holo's on-air looks, then folof's loved ones (`folof:<id>`; ours, so always on air).
 const onAirLooks = () => [...(feed ? lookRows(feed.cat).filter((r) => r.onAir).map((r) => ({ id: r.id, name: r.name })) : []), ...stationLooks()];
@@ -32,6 +34,12 @@ const onAirLooks = () => [...(feed ? lookRows(feed.cat).filter((r) => r.onAir).m
 const BLEND_FILE = join(DATA, 'blend.json');
 const readJson = (f: string): unknown => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 export const blend = (G.__ozoBlend ??= new BlendStore(readJson(BLEND_FILE), (s) => { try { mkdirSync(DATA, { recursive: true }); writeFileSync(BLEND_FILE, JSON.stringify(s, null, 2) + '\n'); } catch (e) { station.log.add('warn', `blend: could not save (${(e as Error).message})`); } }));
+// the stream's sound (sound.ts, the stream cockpit): saved in data/broadcast/sound.json, liked mixes beside it
+const SOUND_FILE = join(DATA, 'sound.json'), LIKES_FILE = join(DATA, 'sound-likes.json');
+const saveJson = (f: string, v: unknown, what: string) => { try { mkdirSync(DATA, { recursive: true }); writeFileSync(f, JSON.stringify(v, null, 2) + '\n'); } catch (e) { station.log.add('warn', `${what}: could not save (${(e as Error).message})`); } };
+export const sound = (G.__ozoSound ??= new SoundStore(readJson(SOUND_FILE), readJson(LIKES_FILE), (s) => saveJson(SOUND_FILE, s, 'sound'), (l) => saveJson(LIKES_FILE, l, 'sound likes')));
+/** The lead voices the cockpit can offer (leadPick's catalog), pipip first. */
+const leadVoices = () => [{ id: 'pipip', name: 'pipip · chip', engine: 'chip' }, ...voiceCatalog().map((v) => ({ id: v.id, name: voiceName(v), engine: v.engine }))];
 export const chat = (G.__ozoChat ??= makeController({ genreVote: (u, g) => blend.vote(u, g), looks: onAirLooks, songs: () => (feed?.onAir() ?? []).map((t) => ({ id: t.id, title: t.title })), dataDir: DATA, ownerMods: () => readConfig().chat.ownerMods, onOwner: (kind) => pilot.touch(`chat !${kind}`), stationPick: (id) => pilot.tune(id, 'chat'), tuned: () => pilot.tuned?.id ?? null, reply: (platform, text) => { if (platform === 'twitch') chat.twitch?.say(text); }, theme: () => feed?.cat.settings.overlay.theme ?? 'D' }));
 export const station = (G.__ozoStation ??= new Station({ dataDir: DATA, config: () => readConfig(), feed, secret: (s) => readSecret(s), ffmpeg: () => tool('ffmpeg'), chat }));
 
@@ -115,6 +123,21 @@ export async function routes({ req, p, q, m, url }: Ctx): Promise<Response | nul
     blend.report({ stream: str(b.stream) ?? 'station', genre: str(b.genre), held: n(b.held), hold: n(b.hold), by });
     return json({ ok: true });
   }
+  // the stream's sound: every stream page reads it once a second (?seq: the change counter, so it applies only news);
+  // the cockpit sends partial patches
+  if (p === '/api/broadcast/sound' && m === 'GET') return json({ ...sound.get(), seq: sound.seq });
+  if (p === '/api/broadcast/sound' && m === 'POST') { const s = sound.set(await body(req)); station.log.add('info', 'stream sound changed'); return json({ ...s, seq: sound.seq }); }
+  if (p === '/api/broadcast/sound/voices' && m === 'GET') return json(leadVoices());
+  if (p === '/api/broadcast/sound/like' && m === 'POST') {
+    const b = await body(req), cur = blend.view(), rep = station.pageReport;
+    const tuned = pilot.tuned?.id ?? null, now = cur.now.find((x) => x.stream === 'station') ?? cur.now[0];
+    const engine = tuned || (cur.settings.on && cur.settings.engine === 'fm') ? 'fm' : 'generate';
+    const l = sound.like({ station: tuned, genre: now?.genre ?? null, engine, look: rep?.look?.id ?? null, stream: now?.stream ?? 'station' }, b.note);
+    station.log.add('info', `sound liked${tuned ? ` on ${tuned}` : ''}`);
+    return json(l);
+  }
+  if (p === '/api/broadcast/sound/likes' && m === 'GET') return json(sound.likes());
+  if (p.startsWith('/api/broadcast/sound/likes/') && m === 'DELETE') return sound.unlike(decodeURIComponent(p.slice('/api/broadcast/sound/likes/'.length))) ? json({ ok: true }) : fail('no such like', 404);
   if (p.startsWith('/api/broadcast/chat')) return (await chatRoutes({ req, p, q, m, url }, chat)) ?? fail('no such endpoint', 404);
   if (p === '/api/broadcast/radio') return json({ dir: 'data/broadcast/radio (or station.json radio.dir)', upload: uploadPlan(cfg), enabled: cfg.radio.enabled });
   // the feed

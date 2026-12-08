@@ -82,7 +82,7 @@ body { background: #05050a; margin: 0; overflow: hidden; }
 .modal-scrim:has(.fm-station-grid) .modal { background: rgba(9, 9, 11, 0.97); }
 :root:has(.modal-scrim .fm-station-grid) .fm-start { visibility: hidden; }
 
-/* The stations home (/, StationsHome.tsx, 7 Dec 2026): a dimmed Holo look behind, the sixteen tiles on top; the page
+/* The stations home (/, StationsHome.tsx, 7 Dec 2026): a dimmed Holo look behind, the seventeen tiles on top; the page
    scrolls. Calm: no motion of its own (the tiles' hover is maia-ui's, off under Reduce Motion). */
 .fm.fm-home { width: auto; height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; color: #f6f6f3; }
 body:has(.fm-home) { overflow: auto; }

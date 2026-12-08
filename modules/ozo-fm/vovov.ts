@@ -65,6 +65,8 @@ export const VOX_FIT: Record<string, Fit> = {
   juke: { w: 0.65, main: chop('jungle_rapid_stutter', 'footwork', ['ya', 'wo', 'oh']), soft: chop('jungle_rapid_stutter', 'footwork', ['oh', 'ah']) },
   'liquid-dnb': { w: 0.55, main: leadU('liquid_dnb_airy_ooh', ['ooh', 'oh', 'ah']), soft: choir('liquid_dnb_airy_ooh', ['ooh', 'oh']) },
   'house-deep-house': { w: 0.35, main: chop('house_deep_vowel_loop', 'straight', ['oh', 'uh', 'ah']), soft: choir('gospel_warm_ooh_pad') },
+  // The chip deathcore's low growl, kept low in the mix (a light weight), and a throat drone under its breakdowns.
+  'chip-deathcore': { w: 0.25, main: leadU('halftime_dark_growl_vowel', ['uh', 'oh', 'ah']), soft: choir('throat_drone_subharmonic', ['uh', 'oh']) },
   'glitch-experimental-bass': { w: 0.35, main: chop('hyperpop_glitch_stutter', 'hyper', ['oh', 'eh', 'di']), soft: morph('psy_alien_vowel_morph') },
   // The voice-led genres (genres.gen.json "voice": true), one per vovov style set in the genre map's voice rows.
   'gospel-voices': { w: 1, main: choir('gospel_warm_ooh_pad', ['ooh', 'oh', 'ah']), soft: leadU('gospel_hum_and_call', ['oh', 'ah', 'mo']) },
@@ -97,7 +99,7 @@ const LEVEL: Record<VoxRole, number> = { chops: 0.75, lead: 0.7, choir: 0.6, mor
 export const mix = (seed: number, n: number, salt: number): number => (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(n + 1, 0xc2b2ae35) ^ Math.imul(salt, 0x27d4eb2f)) >>> 0;
 
 const NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const MODE_OF: Record<string, ModeId> = { minor: 'minor', Dorian: 'dorian', Phrygian: 'phrygian', 'harmonic minor': 'harmonic', 'melodic minor': 'melodic', Lydian: 'lydian', Mixolydian: 'mixolydian', major: 'major' };
+const MODE_OF: Record<string, ModeId> = { minor: 'minor', Dorian: 'dorian', Phrygian: 'phrygian', 'harmonic minor': 'harmonic', 'melodic minor': 'melodic', Lydian: 'lydian', Mixolydian: 'mixolydian', major: 'major', Locrian: 'locrian' };
 
 /** "B harmonic minor" → tonic pitch class and mode. */
 export function parseKey(key: string): { tonic: number; mode: ModeId } {

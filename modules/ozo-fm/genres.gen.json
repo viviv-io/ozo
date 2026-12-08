@@ -90,6 +90,12 @@
    "label": "others",
    "x": 0.791,
    "y": 0.583
+  },
+  {
+   "id": "fam-chip-metal",
+   "label": "chip / metal",
+   "x": 0.905,
+   "y": 0.245
   }
  ],
  "genres": [
@@ -1881,6 +1887,64 @@
     "lydian"
    ],
    "voice": true
+  },
+  {
+   "id": "chip-metal",
+   "label": "chip metal",
+   "family": "chip / metal",
+   "x": 0.84,
+   "y": 0.18,
+   "tempo": 184,
+   "swing": 0,
+   "drums": "thrash",
+   "density": 0.9,
+   "chip": 1,
+   "acid": 0,
+   "pad": 0.2,
+   "padEngine": "tabat",
+   "texture": null,
+   "bass": "chip",
+   "bright": 0.22,
+   "modes": [
+    "harmonic",
+    "phrygian",
+    "minor"
+   ],
+   "brk": 0,
+   "brkStyle": "breaks",
+   "brkKit": "Model D · Byte",
+   "warp": 0,
+   "air": 0.1,
+   "kit": "Chip Kit"
+  },
+  {
+   "id": "chip-deathcore",
+   "label": "chip deathcore",
+   "family": "chip / metal",
+   "x": 0.97,
+   "y": 0.31,
+   "tempo": 200,
+   "swing": 0,
+   "drums": "blast",
+   "density": 0.95,
+   "chip": 1,
+   "acid": 0,
+   "pad": 0.15,
+   "padEngine": "humuh",
+   "texture": null,
+   "bass": "chip",
+   "bright": 0.1,
+   "modes": [
+    "phrygian",
+    "locrian",
+    "harmonic"
+   ],
+   "brk": 0,
+   "brkStyle": "breaks",
+   "brkKit": "Model D · Byte",
+   "warp": 0.1,
+   "air": 0.1,
+   "kit": "Chip Kit"
   }
  ]
 }

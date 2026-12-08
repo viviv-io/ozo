@@ -1,5 +1,5 @@
 // A short headless check of ozo fm's stations (one Chromium-family browser, headless, never brought forward, muted):
-// the stations home (sixteen tiles, desktop and phone), the player's Stations dialog (the same grid), a synced station (now line, loop bar, plays, on the clock's stop), the
+// the stations home (seventeen tiles, desktop and phone), the player's Stations dialog (the same grid), a synced station (now line, loop bar, plays, on the clock's stop), the
 // broadcast page on air (a local test stream: it plays and time moves) and off air (offers the nearest synced
 // station). Fails on any console error. Screenshots go to --out.
 //   bun modules/ozo-fm/tools/stations-check.ts [--base http://127.0.0.1:5861] [--out <dir>] [--live ozo-live] [--off void-token] [--mse]
@@ -54,11 +54,11 @@ try {
   say('2. The stations home (/), desktop 1280 and phone 390');
   await view(1280, 900, false);
   await go('/');
-  check(await until(`document.querySelectorAll('.station-grid .station-tile').length === 16`), 'sixteen station tiles');
+  check(await until(`document.querySelectorAll('.station-grid .station-tile').length === 17`), 'seventeen station tiles');
   check(await run(`${cols} === 4`), 'four columns on a desktop');
-  check(await run(`document.querySelectorAll('.station-tile .glyph-mark').length === 16`), 'a glyph on every tile');
+  check(await run(`document.querySelectorAll('.station-tile .glyph-mark').length === 17`), 'a glyph on every tile');
   check(await run(`[...document.querySelectorAll('.station-tile')].every((t) => /^(Tune in|Listening)/.test(t.getAttribute('aria-label') ?? '') && t.getBoundingClientRect().height >= 44)`), 'every tile is named and at least 44 px');
-  check(await run(`[...document.querySelectorAll('.station-tile')].filter((t) => /bar \\d+ of \\d+/.test(t.getAttribute('aria-label') ?? '')).length === 14`), 'fourteen synced tiles say what is on now');
+  check(await run(`[...document.querySelectorAll('.station-tile')].filter((t) => /bar \\d+ of \\d+/.test(t.getAttribute('aria-label') ?? '')).length === 15`), 'fifteen synced tiles say what is on now');
   check(await until(`[...document.querySelectorAll('.station-tile .on-air')].some((x) => x.dataset.state === 'live')`, 8000), 'the test stream shows on air');
   check(await run(`!!document.querySelector('a[href="/wander"]')`), 'a way into the free-wander player');
   check(await run(`getComputedStyle(document.body).backgroundColor`).then((c: string) => /rgb\(5, 5, 10\)|rgba\(0, 0, 0, 0\)/.test(c)), 'dark ground');
@@ -67,7 +67,7 @@ try {
   await click('^Line$');
   await view(390, 844, true);
   await go('/');
-  check(await until(`document.querySelectorAll('.station-grid .station-tile').length === 16`), 'phone: sixteen tiles');
+  check(await until(`document.querySelectorAll('.station-grid .station-tile').length === 17`), 'phone: seventeen tiles');
   check(await run(`${cols} === 2`), 'phone: two columns');
   check(await run(`document.documentElement.scrollWidth <= 391`), 'phone: nothing wider than the screen');
   await shot('home-phone.png');
@@ -79,7 +79,7 @@ try {
   await go('/wander');
   check(await until(`!!document.querySelector('.fm-stations-open')`), 'a Stations button');
   await click('^Stations');
-  check(await until(`document.querySelectorAll('.modal .station-tile').length === 16`), 'the dialog shows the sixteen tiles');
+  check(await until(`document.querySelectorAll('.modal .station-tile').length === 17`), 'the dialog shows the seventeen tiles');
   await shot('wander-stations.png');
 
   say('3. A synced station: /s/deep-and-dubby');
