@@ -31,7 +31,7 @@ describe('genre meld', () => {
         expect(Math.abs(felt - lastFelt)).toBeLessThanOrEqual(8);
         lastFelt = felt;
         expect(bl.tempo).toBeGreaterThanOrEqual(50);
-        expect(bl.tempo).toBeLessThanOrEqual(210);
+        expect(bl.tempo).toBeLessThanOrEqual(240); // chip deathcore is 200: a half-time meld into it can pass a little over it
         // the puck stays on the map, on the line between them
         const p = meldPuck(plan, s);
         expect(p.x).toBeGreaterThanOrEqual(0); expect(p.x).toBeLessThanOrEqual(1);

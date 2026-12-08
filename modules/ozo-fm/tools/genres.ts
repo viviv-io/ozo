@@ -35,12 +35,12 @@ const SKIP = /sound design|voices|k-pop|gospel/i;
 // Words in the map that name our own songs, not genres: dropped from labels.
 const PRIVATE = /\s*\((bloom)\)/gi;
 
-type Drums = 'four' | 'break' | 'dnb' | 'half' | 'twostep' | 'triplet' | 'boombap' | 'dembow' | 'chip' | 'backbeat' | 'none';
+type Drums = 'four' | 'break' | 'dnb' | 'half' | 'twostep' | 'triplet' | 'boombap' | 'dembow' | 'chip' | 'backbeat' | 'thrash' | 'blast' | 'none';
 const KIT: Record<Drums, string> = {
   four: 'Tight Techno', break: 'Synth Breaks', dnb: 'Synth Breaks', half: 'Deep Halftime', twostep: 'UKG 2-Step', triplet: 'Footwork 160',
-  boombap: 'Dusty Boom-Bap', dembow: 'Dusty Boom-Bap', chip: 'Chip Kit', backbeat: 'Synth Breaks', none: 'Deep Halftime',
+  boombap: 'Dusty Boom-Bap', dembow: 'Dusty Boom-Bap', chip: 'Chip Kit', backbeat: 'Synth Breaks', thrash: 'Chip Kit', blast: 'Chip Kit', none: 'Deep Halftime',
 };
-const DENSITY: Record<Drums, number> = { none: 0.1, half: 0.45, boombap: 0.5, dembow: 0.6, backbeat: 0.6, four: 0.7, twostep: 0.7, chip: 0.75, dnb: 0.8, triplet: 0.8, break: 0.85 };
+const DENSITY: Record<Drums, number> = { none: 0.1, half: 0.45, boombap: 0.5, dembow: 0.6, backbeat: 0.6, four: 0.7, twostep: 0.7, chip: 0.75, dnb: 0.8, triplet: 0.8, break: 0.85, thrash: 0.9, blast: 0.95 };
 
 function drumsOf(g: string, fam: string): Drums {
   if (has(g, 'chiptune')) return 'chip';
@@ -171,6 +171,17 @@ UNLOCK.forEach((u, k) => {
   const y = Math.max(0.05, Math.min(0.95, u.bright + (((k * 53) % 9) - 4) * 0.012));
   genres.push({ id: u.id, label: u.label, family: fam, x: +x.toFixed(3), y: +y.toFixed(3), tempo: u.tempo, kit: KIT[drums], bright: u.bright, brk: 0, brkStyle: 'breaks', brkKit: 'Model B · Punch', warp: 0, air: 0.25, ...u.t });
 });
+
+// ozo fm's chip metal corner (8 Dec 2026, the owner: "can we make a chiptune metal station", then "hardcore deathcore
+// but its chiptune"): not in the genre map, placed by hand past the DnB rows where the fast, dark end has room, each
+// more than a reach (0.11) from neurofunk, jump-up, glitch and gabber so the stations around keep their blends. tumut
+// plays the double kick and blasts on the Chip Kit ('thrash' and 'blast', compose.ts), pipip the twin leads, the
+// triangle gallop and power-chord stabs. Appended last so every earlier genre keeps its place.
+const METAL = [
+  { id: 'chip-metal', label: 'chip metal', family: 'chip / metal', x: 0.84, y: 0.18, tempo: 184, swing: 0, drums: 'thrash' as Drums, density: 0.9, chip: 1, acid: 0, pad: 0.2, padEngine: 'tabat', texture: null, bass: 'chip', bright: 0.22, modes: ['harmonic', 'phrygian', 'minor'], brk: 0, brkStyle: 'breaks', brkKit: 'Model D · Byte', warp: 0, air: 0.1 },
+  { id: 'chip-deathcore', label: 'chip deathcore', family: 'chip / metal', x: 0.97, y: 0.31, tempo: 200, swing: 0, drums: 'blast' as Drums, density: 0.95, chip: 1, acid: 0, pad: 0.15, padEngine: 'humuh', texture: null, bass: 'chip', bright: 0.1, modes: ['phrygian', 'locrian', 'harmonic'], brk: 0, brkStyle: 'breaks', brkKit: 'Model D · Byte', warp: 0.1, air: 0.1 },
+].map((g) => ({ ...g, kit: KIT[g.drums] }));
+genres.push(...METAL);
 
 const families = [...new Set(genres.map((g) => g.family))].map((f) => {
   // Placed at the centre of the genres every build has (voice-led ones wait on vovov), so the public map is unchanged.
