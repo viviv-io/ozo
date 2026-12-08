@@ -28,7 +28,7 @@ import BlendPanel from '../blend/BlendPanel';
 import { useEngineMeters } from './useSound';
 import { SECTIONS } from './cockpit';
 import { useJam } from './JamPanel';
-import { CockpitNav, CockpitSection } from './Section';
+import { CockpitSection } from './Section';
 import { PicturePicker } from './PicturePicker';
 import { useStreamSound } from './useSound';
 import { get, post, toast } from '../../../api';
@@ -77,9 +77,11 @@ export default function Streams() {
   const main = onAir ?? d?.rows[0] ?? null;
   const jam = useJam(d?.rows);
   const live = d?.rows.filter((r) => r.status?.mode === 'live' && r.status.state === 'recording') ?? [];
+  const streamMeta = d
+    ? `${d.rows.length} stream${d.rows.length === 1 ? '' : 's'} · ${running} running${d.gpu !== null ? ` · GPU ${d.gpu}%` : ''} · ${d.build || '—'}${d.dirty ? ` +${d.dirty}` : ''}`
+    : 'Loading…';
   return (
-    <Page wide title="Streams" line={d ? `${d.rows.length} stream${d.rows.length === 1 ? '' : 's'} · ${running} running${d.gpu !== null ? ` · GPU ${d.gpu}% (whole Mac)` : ''} · build ${d.build || '—'}${d.dirty ? ` + ${d.dirty} uncommitted` : ''}` : 'Loading…'}
-      actions={<><DeviceToggle /><MonitorButton /><PopOutButton /><PillButton onClick={() => { location.hash = '#/command/broadcast'; }}>Broadcast</PillButton></>}>
+    <Page wide head={false} title="Streams">
       {/* The Streams loupe (⌘K on this page): it jumps to the sections by their ids, cockpit-<name> (cockpit.ts). */}
       <StreamsLoupe />
       {onAir && <StreamBackdrop look={onAir.status?.look ?? onAir.spec.look ?? null} folof={onAir.spec.folof ?? null} meters={meters} />}
@@ -87,12 +89,20 @@ export default function Streams() {
       {d && !d.manager && <GlassCard variant="panel" className="st-banner"><p>The stream manager isn't running. It holds the browsers and encoders, so streams keep going when the dev server restarts.</p><PrimaryButton onClick={() => void act('/api/streams/manager')}>Start the manager</PrimaryButton></GlassCard>}
       {d?.ready && <GlassCard variant="panel" className="st-banner"><p>{d.ready}</p></GlassCard>}
       {d && d.problems.length > 0 && <GlassCard variant="panel" className="st-banner"><p>Config: {d.problems.join(' · ')}</p></GlassCard>}
+      {/* Sticky sub-header under starfield nav: autopilot + stream meta + page actions (no tall page-head). */}
+      <div className="st-apilot">
+        <AutopilotCard
+          bar
+          meta={streamMeta}
+          actions={<><DeviceToggle /><MonitorButton /><PopOutButton /><PillButton size="sm" onClick={() => { location.hash = '#/command/broadcast'; }}>Broadcast</PillButton></>}
+        />
+      </div>
       {/* Every panel on one grid the owner arranges (8 Dec 2026: "let me move around the panels ... resize and adjust them"). */}
-      {/* the middle (8 Dec 2026, the owner: "the live stream on the left most column, the queued visuals in the middle,
-          and all the visual controls on the right"): panes you split, size, move and expand, like the mixer below */}
+      {/* the middle: Live + Queued stack on the left (split down for more Visual controls room), Visual controls on the right;
+          TileLayout already lets the owner re-dock Live/Queued horizontally or vertically. */}
       <div className="st-middle">
         {d?.manager && d.rows.length === 0 && <EmptyState title="No streams yet">Add one: it renders headless and records to a local file until you take it live.</EmptyState>}
-        {main && <TileLayout label="Visuals" storageKey="ozo.streams.middle.tiles:v1" initial={MIDDLE_TILES} stackBelow={760} panes={{
+        {main && <TileLayout label="Visuals" storageKey="ozo.streams.middle.tiles:v2" initial={MIDDLE_TILES} stackBelow={760} panes={{
           live: { title: 'Live', tools: <span className="dim st-pane-on">{main.spec.id}</span>, render: () => <StreamCard r={main} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} part="live" /> },
           queue: { title: 'Queued', render: () => <StreamCard r={main} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} part="queue" /> },
           controls: { title: 'Visual controls', render: () => (
@@ -100,7 +110,6 @@ export default function Streams() {
               <SteerSwitch sound={snd.sound} replace={snd.replace} />
               <StreamCard r={main} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} part="controls" />
               <VisualsPanel streamId={main.spec.id} currentLook={main.status?.look ?? main.spec.look ?? null} />
-              <AutopilotCard section />
             </div>
           ) },
           blend: { title: 'Genre blend', render: () => <BlendPanel section /> },
@@ -145,8 +154,13 @@ const GRID_LAYOUTS = {
   },
 };
 
-/** The middle's starting panes: the live stream (a third), then the queued visuals and the visual controls. */
-const MIDDLE_TILES: Tile = { kind: 'split', dir: 'row', ratio: 0.33, a: { kind: 'pane', id: 'live' }, b: { kind: 'split', dir: 'row', ratio: 0.45, a: { kind: 'pane', id: 'queue' }, b: { kind: 'pane', id: 'controls' } } };
+/** The middle's starting panes: Live stacked over Queued on the left (~40%), Visual controls on the right (more room).
+ *  Drag a pane edge or use Split down / Split right to re-dock Live and Queued horizontally or vertically. */
+const MIDDLE_TILES: Tile = {
+  kind: 'split', dir: 'row', ratio: 0.4,
+  a: { kind: 'split', dir: 'column', ratio: 0.55, a: { kind: 'pane', id: 'live' }, b: { kind: 'pane', id: 'queue' } },
+  b: { kind: 'pane', id: 'controls' },
+};
 
 type Pane = 'picture' | 'overlays' | 'commands';
 
@@ -269,6 +283,31 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu, part = 'all' }: { 
     apply: (picks: Record<string, string>) => act(`${base}/set`, Object.fromEntries(Object.entries(picks).map(([k, v]) => [k, v || null]))) };
   if (part === 'queue') return <div className="st-queue"><PicturePicker {...pickerProps} part="preview" /></div>;
   if (part === 'controls') return <div className="st-controls">{inspector}</div>;
+  // Live pane: same flat language as Queued (no nested GlassCard inside the tile). Full card only for standalone lists.
+  if (part === 'live') {
+    return (
+      <div className="st-live" data-part="live">
+        <div className="st-head">
+          <div className="st-title">
+            <h2>{id}</h2>
+            <Badge tone={st ? BADGE[stateTone(st)] : 'neutral'} dot>{st ? `${st.mode === 'live' ? 'LIVE · ' : 'test · '}${st.state}` : 'stopped'}</Badge>
+            <span className="dim" title={s.url ?? undefined}>→ {s.dest}{s.dest === 'kick' && s.url ? ` (${s.url.replace(/^rtmps?:\/\//, '').split('/')[0]})` : ''}{st?.uptime !== undefined ? ` · up ${fmtUptime(st.uptime)}` : ''}</span>
+          </div>
+          <div className="st-actions">
+            {!st ? <PrimaryButton onClick={() => void act(`${base}/start`)}>Start test</PrimaryButton> : <PillButton onClick={() => void act(`${base}/stop`)} danger>Stop</PillButton>}
+            {st && <PillButton onClick={() => void act(`${base}/restart`)}>Restart</PillButton>}
+            <PillButton onClick={() => void act(`${base}/duplicate`)}>Duplicate</PillButton>
+            <PillButton onClick={() => setRemove(true)} disabled={Boolean(st)} title={st ? 'Stop it first' : undefined}>Remove</PillButton>
+            {s.dest !== 'file' && st?.mode !== 'live' && <PillButton onClick={() => setLive(true)} disabled={!st?.thumbAt} title={!st?.thumbAt ? 'Start a test first: Go live shows its frame' : undefined}>Go live…</PillButton>}
+          </div>
+        </div>
+        {stage}
+        {below}
+        <ConfirmDialog open={remove} title={`Remove ${id}?`} body="It comes out of the stream list (~/.config/ozo/virtual.json). Its recordings stay." confirmLabel="Remove" danger onCancel={() => setRemove(false)} onConfirm={() => { setRemove(false); void fetch(base, { method: 'DELETE' }).then(async (x) => { const j = await x.json().catch(() => ({})); toast(j.say ?? j.error ?? 'done', x.ok ? 'ok' : 'error'); }); }} />
+        {live && <GoLive id={id} dest={s.dest} base={base} build={build} dirty={dirty} onClose={() => setLive(false)} act={act} />}
+      </div>
+    );
+  }
   return (
     <GlassCard variant="panel" className="st-card" data-part={part}>
       <div className="st-head">
@@ -285,7 +324,7 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu, part = 'all' }: { 
           {s.dest !== 'file' && st?.mode !== 'live' && <PillButton onClick={() => setLive(true)} disabled={!st?.thumbAt} title={!st?.thumbAt ? 'Start a test first: Go live shows its frame' : undefined}>Go live…</PillButton>}
         </div>
       </div>
-      {part === 'live' ? <div className="st-live">{stage}{below}</div> : <Workbench label={id} stage={stage} below={below} inspector={inspector} inspectorWidth={340} />}
+      <Workbench label={id} stage={stage} below={below} inspector={inspector} inspectorWidth={340} />
       <ConfirmDialog open={remove} title={`Remove ${id}?`} body="It comes out of the stream list (~/.config/ozo/virtual.json). Its recordings stay." confirmLabel="Remove" danger onCancel={() => setRemove(false)} onConfirm={() => { setRemove(false); void fetch(base, { method: 'DELETE' }).then(async (x) => { const j = await x.json().catch(() => ({})); toast(j.say ?? j.error ?? 'done', x.ok ? 'ok' : 'error'); }); }} />
       {live && <GoLive id={id} dest={s.dest} base={base} build={build} dirty={dirty} onClose={() => setLive(false)} act={act} />}
     </GlassCard>

@@ -5,12 +5,14 @@
 // key) opens its menu: on or off, how much of it (mix), move up or down, remove. Menus, not panels, to keep the strip
 // small (the owner: "right click contexts for many features that will save a lot of realestate").
 import { useState, type MouseEvent as RMouseEvent, type KeyboardEvent as RKeyboardEvent } from 'react';
-import { ContextMenu, type ContextMenuItem, type ContextMenuSection } from 'maia-ui';
+import { ContextMenu, Tooltip, type ContextMenuItem, type ContextMenuSection } from 'maia-ui';
+import { Glyph } from '../../../ui/glyphs';
 import { EFFECTS, FAMILIES, effectByType } from '../../../../modules/fx/effects/index';
 import { FX_MAX_SLOTS, type EngineId, type StreamSound } from '../../../../modules/broadcast/sound';
 import type { SlotState } from '../../../../modules/fx/rack';
 import type { SoundPatch } from './useSound';
 import { openDevices } from './DeviceView';
+import { effectGlyph } from './PopsRail';
 
 type Menu = { at: { x: number; y: number }; slot: string | null } | null;
 const MIXES = [0.25, 0.5, 0.75, 1];
@@ -56,16 +58,20 @@ export function StripFx({ engine, name, s, change }: { engine: EngineId; name: s
       {slots.map((x) => {
         const d = effectByType(x.type);
         return (
-          <button key={x.id} type="button" className="ck-fx-chip" data-on={x.on || undefined} aria-pressed={x.on}
-            title={`${d?.name ?? x.type}${x.on ? '' : ' (off)'} · ${Math.round(x.mix * 100)}% · click: open in the device view · right-click: more`}
-            onClick={() => openDevices(engine)} onContextMenu={open(x.id)} onKeyDown={openKey(x.id)}>
-            {d?.name ?? x.type}
-          </button>
+          <Tooltip key={x.id} content={`${d?.name ?? x.type}${x.on ? '' : ' (off)'} · ${Math.round(x.mix * 100)}% · click: open in the device view · right-click: more`} side="top">
+            <button type="button" className="ck-fx-chip" data-on={x.on || undefined} aria-pressed={x.on}
+              onClick={() => openDevices(engine)} onContextMenu={open(x.id)} onKeyDown={openKey(x.id)}>
+              <Glyph name={effectGlyph(x.type)} size={11} />
+              <span>{d?.name ?? x.type}</span>
+            </button>
+          </Tooltip>
         );
       })}
       {slots.length < FX_MAX_SLOTS && (
-        <button type="button" className="ck-fx-add" aria-label={`Add an effect to ${name}`} title={`Add an effect to ${name} (after its EQ)`}
-          onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openDevices(engine); setMenu({ at: { x: r.left, y: r.bottom + 4 }, slot: null }); }} onContextMenu={open(null)}>+</button>
+        <Tooltip content={`Add an effect to ${name} (after its EQ)`} side="top">
+          <button type="button" className="ck-fx-add" aria-label={`Add an effect to ${name}`}
+            onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openDevices(engine); setMenu({ at: { x: r.left, y: r.bottom + 4 }, slot: null }); }} onContextMenu={open(null)}>+</button>
+        </Tooltip>
       )}
       {menu && (slot
         ? <ContextMenu at={menu.at} title={`${name} · ${effectByType(slot.type)?.name ?? slot.type}`} sections={slotSections(slot)} onClose={() => setMenu(null)} />

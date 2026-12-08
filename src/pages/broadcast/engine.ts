@@ -110,6 +110,8 @@ export class BroadcastEngine {
   /** beleb (sound.eq): on the master before the tape and limiter, and on the murum and Generate strips. A plain wire until
    *  a state has a band that acts. */
   private eqMaster: EqSlot | null = null;
+  /** kerek on the master bus (sound.fx.master), after master EQ and before the tape/limiter. */
+  private fxMaster: FxSlot | null = null;
   private eqMurum: EqSlot | null = null;
   private fxMurum: FxSlot | null = null;
   private frozen: HTMLCanvasElement | null = null;
@@ -164,13 +166,15 @@ export class BroadcastEngine {
     this.monitor = c.createGain(); this.monitor.gain.value = 0;
     this.outEl = new Audio(); this.outEl.autoplay = false;
     this.eqMaster = new EqSlot(c);
-    this.master.connect(this.eqMaster.input); this.eqMaster.output.connect(limiter);
-    // the tape for !rewind sits between the mix and the limiter, once its worklet loads (until then, and if it never
+    this.fxMaster = new FxSlot(c);
+    // master → EQ → FX → limiter (FX is a plain wire until sound.fx.master has slots)
+    this.master.connect(this.eqMaster.input); this.eqMaster.output.connect(this.fxMaster.input); this.fxMaster.output.connect(limiter);
+    // the tape for !rewind sits between the master FX and the limiter, once its worklet loads (until then, and if it never
     // does, the mix goes straight on: the stream never waits on it)
     const url = URL.createObjectURL(new Blob([TAPE_WORKLET], { type: 'text/javascript' }));
     void c.audioWorklet.addModule(url).then(() => {
       const tape = new AudioWorkletNode(c, 'ozo-tape', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
-      const eqOut = this.eqMaster!.output; eqOut.disconnect(limiter); eqOut.connect(tape).connect(limiter); this.tape = tape;
+      const fxOut = this.fxMaster!.output; fxOut.disconnect(limiter); fxOut.connect(tape).connect(limiter); this.tape = tape;
     }).catch(() => { /* no rewind */ }).finally(() => URL.revokeObjectURL(url));
     limiter.connect(this.dest);
     this.outEl.srcObject = this.dest.stream; limiter.connect(this.analyser); limiter.connect(split); limiter.connect(this.monitor).connect(c.destination);
@@ -448,6 +452,7 @@ export class BroadcastEngine {
       flow?.setParts?.(s.generate);
     }
     this.eqMaster?.set(s.eq.master);
+    this.fxMaster?.set(s.fx.master);
     if (!this.eqMurum) { this.eqMurum = new EqSlot(this.ctx); this.fxMurum = new FxSlot(this.ctx); this.eqMurum.output.connect(this.fxMurum.input); this.fxMurum.output.connect(this.master); }
     this.eqMurum.set(s.eq.strips.murum);
     this.fxMurum?.set(s.fx.murum);

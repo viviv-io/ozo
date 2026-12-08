@@ -41,7 +41,7 @@ export const ENGINES = [
   { id: 'pipip', name: 'pipip', what: 'chip (NES pulses, triangle, noise)' },
   { id: 'wubuw', name: 'wubuw', what: 'acid bass (Sub37 meld)' },
   { id: 'tumut', name: 'tumut', what: 'drums' },
-  { id: 'breaks', name: 'tumut breaks', what: 'breakbeats' },
+  { id: 'breaks', name: 'breaks', what: 'tumut breakbeats' },
   { id: 'humuh', name: 'humuh', what: 'additive pads and leads' },
   { id: 'wawaw', name: 'wawaw', what: 'three-osc pads and leads' },
   { id: 'tabat', name: 'tabat', what: 'wavetable pads and keys' },
@@ -97,14 +97,16 @@ export const FX_MAX_SLOTS = 8;
 /** The strips whose effects run on the stream (the strips with their own EQ there: fm's own-bus engines, Generate and
  *  murum). Other strips get a + once the stream page gives them a bus of their own. */
 export const FX_STRIPS: readonly EngineId[] = ['pipip', 'wubuw', 'tumut', 'breaks', 'sasas', 'vovov', 'generate', 'murum'];
+/** A bus that can hold a kerek rack: every FX strip, plus the master stream bus (after master EQ, before the limiter). */
+export type FxBus = EngineId | 'master';
 
 export interface StreamSound {
   /** beleb, ozo's dynamic EQ (modules/eq), on the stream's master before the limiter; and optionally one per engine
    *  strip (absent = no EQ on that strip). 8 Dec 2026: "give me that new eq we have in ozo as well". */
   eq: { master: BelebState; strips: Partial<Record<EngineId, BelebState>> };
-  /** Effects per engine strip (8 Dec 2026: "give me a plus here so I can attach multiple effects directly to an
-   *  instrument"): a kerek rack (modules/fx) after the strip's EQ. Absent = no effects on that strip. */
-  fx: Partial<Record<EngineId, RackState>>;
+  /** Effects per bus (8 Dec 2026: "give me a plus here so I can attach multiple effects directly to an
+   *  instrument"; later: master bus FX after master EQ). A kerek rack (modules/fx). Absent = no effects on that bus. */
+  fx: Partial<Record<FxBus, RackState>>;
   automation: AutomationSound;
   /** The mixer: one strip per engine. An off strip makes no sound and starts no voices. */
   engines: Record<EngineId, EngineStrip>;
@@ -182,8 +184,10 @@ export function readSound(raw: unknown): StreamSound {
   const e = obj(r.eq);
   const strips: Partial<Record<EngineId, BelebState>> = {};
   for (const { id } of ENGINES) if (obj(e.strips)[id] !== undefined && obj(e.strips)[id] !== null) strips[id] = parseState(obj(e.strips)[id]);
-  const fx: Partial<Record<EngineId, RackState>> = {};
-  for (const { id } of ENGINES) { const v = obj(r.fx)[id]; if (v === undefined || v === null) continue; try { const rack = parseRack(v); if (rack.slots.length) fx[id] = { ...rack, slots: rack.slots.slice(0, FX_MAX_SLOTS) }; } catch { /* not a rack: dropped */ } }
+  const fx: Partial<Record<FxBus, RackState>> = {};
+  const takeFx = (id: FxBus) => { const v = obj(r.fx)[id]; if (v === undefined || v === null) return; try { const rack = parseRack(v); if (rack.slots.length) fx[id] = { ...rack, slots: rack.slots.slice(0, FX_MAX_SLOTS) }; } catch { /* not a rack: dropped */ } };
+  for (const { id } of ENGINES) takeFx(id);
+  takeFx('master');
   return {
     eq: { master: e.master === undefined || e.master === null ? d.eq.master : parseState(e.master), strips },
     fx,
