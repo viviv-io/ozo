@@ -112,6 +112,8 @@ export class FmRadio {
   private statTimer: ReturnType<typeof setInterval> | null = null;
   private nextTime = 0;
   private rowsPlayed = 0;
+  /** The last row scheduled: its AudioContext time, its number since the start (16 to a bar) and its length (grid()). */
+  private gridAt: { t: number; n: number; row: number } | null = null;
   private held: number | null = null;
   private sent: Record<string, number>[] = [{}, {}];
   private reader = new SignalReader();
@@ -597,6 +599,7 @@ export class FmRadio {
 
   /** A row starts at `t`: drums, wubuw, pads, the meld and, at a phrase's start, the next phrase written. */
   private row(slot: number, r: number, t: number, d: number): void {
+    this.gridAt = { t, n: this.rowsPlayed, row: d };
     // `raw` as the composer wrote it (what is shown and kept), `p` as it sounds under the mix (gate.ts)
     const raw = this.slots[slot]!, p = this.gated(raw);
     if (r === 0) {
@@ -854,6 +857,10 @@ export class FmRadio {
 
   /** For a session recording the page on the dev server (window.ozoFm.audio()). */
   audio(): { context: AudioContext | null; master: AnalyserNode | null; balab: Balab | null } { return { context: this.ctx, master: this.analyser, balab: this.master }; }
+
+  /** The bar grid (jam on air quantizes to it): a row's AudioContext time, its number (row 0 starts a bar, 16 to a bar)
+   *  and a row's length in seconds; null while stopped. */
+  grid(): { t: number; n: number; row: number } | null { return this.playing && this.gridAt ? { ...this.gridAt } : null; }
 
   state(): FmState {
     const ctx = this.ctx;

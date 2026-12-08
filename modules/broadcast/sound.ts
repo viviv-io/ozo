@@ -35,7 +35,7 @@ export interface MurumSound {
 /** Every synth engine that can sound on the stream, one mixer strip each (8 Dec 2026: "all the synth engines in a list
  *  and mixer"). The fm buses: pipip chip, wubuw acid bass (Sub37), tumut drums and breaks, the pads and leads by
  *  engine (humuh additive, wawaw three-osc, tabat wavetable, ziriz FM), sasas texture, vovov vocals, the atmosphere
- *  return; then murum under the music, and the Generate engine's own voices. */
+ *  return; then murum under the music, the Generate engine's own voices, and kekek: the owner's jam keys on air. */
 export const ENGINES = [
   { id: 'pipip', name: 'pipip', what: 'chip (NES pulses, triangle, noise)' },
   { id: 'wubuw', name: 'wubuw', what: 'acid bass (Sub37 meld)' },
@@ -50,7 +50,10 @@ export const ENGINES = [
   { id: 'atmosphere', name: 'atmosphere', what: 'cloud smear and long reverb return' },
   { id: 'murum', name: 'murum', what: 'nature bed' },
   { id: 'generate', name: 'Generate', what: "the Generate engine's own voices" },
+  { id: 'kekek', name: 'kekek', what: 'your jam keys on air (wawaw, from the cockpit)' },
 ] as const;
+/** A strip's level by default: 1 (as mixed), except the jam keys, which sit a little under the music. */
+export const ENGINE_DEFAULT_LEVEL: Partial<Record<(typeof ENGINES)[number]['id'], number>> = { kekek: 0.7 };
 export type EngineId = (typeof ENGINES)[number]['id'];
 
 export interface EngineStrip {
@@ -116,7 +119,7 @@ export const defaultMurum = (): MurumSound => ({
 export const defaultSound = (): StreamSound => ({
   eq: { master: { ...EMPTY_STATE, bands: [] }, strips: {} },
   automation: { on: true, amount: 0.5, moves: Object.fromEntries(AUTO_MOVES.map((m) => [m.id, true])) as Record<AutoMove, boolean> },
-  engines: Object.fromEntries(ENGINES.map((e) => [e.id, { on: true, level: 1 }])) as Record<EngineId, EngineStrip>,
+  engines: Object.fromEntries(ENGINES.map((e) => [e.id, { on: true, level: ENGINE_DEFAULT_LEVEL[e.id] ?? 1 }])) as Record<EngineId, EngineStrip>,
   vovov: { amount: 0.5, style: null },
   layers: {
     lead: { on: true, level: 0.8 },

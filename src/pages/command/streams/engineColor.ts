@@ -30,6 +30,8 @@ export const ENGINE_COLOR: Record<string, string> = {
   // vocals and the Generate engine
   vovov: t(10),
   generate: t(6),
+  // the owner's jam keys: a light violet, apart from the engines the stream plays itself
+  kekek: light(t(10), 45),
 };
 
 /** An engine's colour; unknown engines get the dim ink. */

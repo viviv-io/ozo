@@ -33,6 +33,8 @@ export interface PageReport {
   recorder: { mime: string; state: string; videoKbps: number } | null;
   /** Where the stream mix plays out (the capture device), and "Hear it here" on the default output. */
   streamOut?: import('./layout').StreamOut;
+  /** The station's key now ("B harmonic minor"; null: not known, as with Generate): kekek in the cockpit marks it. */
+  key?: string | null;
 }
 
 export interface HistoryPoint { t: number; kbps: number; fps: number; rms: number; peak: number; heap: number; rss: number; speed: number }

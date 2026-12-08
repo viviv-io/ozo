@@ -5,6 +5,7 @@
 import { midiHub } from '../keys/midiHub';
 import { openPop } from '../pops/registry';
 import { autoOpenSetting } from './openSetting';
+import { connectClaimed } from '../kekek/openSetting';
 
 export const GIGIG_ID = 'gigig';
 const G = globalThis as unknown as { __ozoGigigAuto?: { off: () => void }; __ozoGigigLast?: { name: string; at: number } };
@@ -15,7 +16,8 @@ export const lastConnect = (): { name: string; at: number } | null => G.__ozoGig
 export function startAutoOpen(open: (id: string) => void = openPop): () => void {
   G.__ozoGigigAuto?.off();
   const off = midiHub().onConnect((d) => {
-    if (!autoOpenSetting.get()) return;
+    // on the stream cockpit kekek opens instead (it names the chord too): one pop per plug-in
+    if (!autoOpenSetting.get() || connectClaimed()) return;
     G.__ozoGigigLast = { name: d.name, at: Date.now() };
     open(GIGIG_ID);
   });

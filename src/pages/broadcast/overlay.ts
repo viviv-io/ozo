@@ -15,6 +15,7 @@ import { CARDS, type CardMotion, type Corner, type LockId, type OverlayLayout, t
 import type { PollView } from '../../../modules/broadcast/chat/poll';
 import type { GlyphPart } from 'maia-ui';
 import { AMBER, colour, ECTO, MONO, PINK, SANS, themed, VIO, withAlpha, type ThemeSpec } from './themes';
+import { drawKeysSpot, placeSpot, SPOT_H, SPOT_W, type ControlSpotView, type Rect } from './controlSpot';
 
 export { ECTO };
 export const W = 1920, H = 1080;
@@ -73,6 +74,8 @@ export interface OverlayState {
   /** The time in seconds, for the ticker's roll. */
   t: number;
   owner: OwnerVisuals;
+  /** The Control spotlight (controlSpot.ts): a control the owner plays live, while it is in use (null: nothing). */
+  control?: ControlSpotView | null;
 }
 
 /** A station glyph as data (ozo fm's glyphs.ts, drawn here on the canvas instead of by maia-ui's GlyphMark). */
@@ -722,11 +725,21 @@ export function drawOverlay(g: G, st: OverlayState, layout: OverlayLayout, burst
       if (steerOn && !s.ticker) per[pollOn ? s.corners.nowPlaying : s.corners.poll].push(steering(p, st.steering!));
     }
     let nowRect: { x: number; y: number; w: number; h: number } | null = null;
+    const taken: Rect[] = [];
     for (const c of ['tl', 'tr', 'bl', 'br'] as Corner[]) {
       const rects = stack(c, per[c], bottom);
+      taken.push(...rects);
       const i = nowBox ? per[c].indexOf(nowBox) : -1; if (i >= 0) nowRect = rects[i];
     }
     if (s.ticker) ticker(p, st, creditLine);
+    // the Control spotlight: only where nothing else is (never over Now playing or the LIVE ident), never with a card up
+    const spot = st.control;
+    if (spot && spot.alpha > 0.01 && layout.control?.on !== false && !o.genres && !st.list && !o.spotlight) {
+      if (s.rail) taken.push({ x: 0, y: ON_RAIL - 150, w: W, h: H - ON_RAIL + 150 });
+      if (s.ticker) taken.push({ x: 0, y: H - MY - TICKER_H - 24, w: W, h: TICKER_H + MY + 24 });
+      const r = placeSpot(SPOT_W, SPOT_H, taken, { W, H, MX, MY, bottom });
+      if (r) drawKeysSpot(g, r, spot.content, { accent: s.accent, alpha: spot.alpha, face: FACE });
+    }
     if (o.genres) genresCard(p, o.genres);
     else if (st.list) listCard(p, st.list);
     if (o.spotlight) spotlightCard(p, o.spotlight);

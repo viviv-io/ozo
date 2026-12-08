@@ -34,6 +34,7 @@ import { postEvent } from '../../../modules/folof/events';
 import type { FmRadio } from '../../../modules/ozo-fm/engine';
 import { engineGain, fmEngineLevels, readSound, sameSound, stationTune, type StreamSound } from '../../../modules/broadcast/sound';
 import { StreamMurum } from './murum';
+import { StreamJam, type JamMusic } from './jam';
 import { EqSlot } from '../../../modules/eq/slot';
 
 const XFADE = 6;
@@ -414,6 +415,8 @@ export class BroadcastEngine {
   private soundSeq = -1;
   /** murum under the music, mounted in the mix ahead of the limiter (so the capture and the stream output carry it). */
   private murum: StreamMurum | null = null;
+  /** Jam on air (kekek in the cockpit): the jam voice on its own strip in the mix, made with the first batch. */
+  private jam: StreamJam | null = null;
   /** Reads the sound once a second; applies it at once when it changed (the server's counter, or the content). */
   private async pollSound() {
     let r: StreamSound & { seq?: number };
@@ -437,6 +440,7 @@ export class BroadcastEngine {
     this.eqMaster?.set(s.eq.master);
     if (!this.eqMurum) { this.eqMurum = new EqSlot(this.ctx); this.eqMurum.output.connect(this.master); }
     this.eqMurum.set(s.eq.strips.murum);
+    this.jam?.level(s);
     this.murum ??= new StreamMurum(this.ctx, this.eqMurum.input, (msg) => this.event('warn', msg));
     const was = this.murum.on;
     this.murum.apply(s);
@@ -670,6 +674,7 @@ export class BroadcastEngine {
     if (!this.ownerView.frozen) this.frozen = null;
     const layout = this.layout();
     if (layout.bursts.on !== false) this.bursts.draw(g, dt);
+    this.jam?.tick();
     drawOverlay(g, this.overlayState(), layout, this.bursts);
   }
   /** The overlay layout: the station's, with a virtual stream's own theme and lockup on top. */
@@ -722,6 +727,7 @@ export class BroadcastEngine {
       viewers: this.screen.viewers ?? null, twitch: this.screen.twitch ?? null,
       level, wave: this.bufL, theme: this.virtual?.theme ?? this.fx?.theme ?? null, t: performance.now() / 1000,
       owner: { ...this.ownerView, toast: this.fx?.toast && this.fx.toast.until > Date.now() ? this.fx.toast.text : null },
+      control: this.jam?.spot() ?? null,
     };
   }
   private measure(now: number) {
@@ -754,6 +760,8 @@ export class BroadcastEngine {
       // the stream manager (Streams page): a picker changed, or an owner command for this stream only
       else if (m.type === 'set' && this.virtual) this.applySet(m as unknown as Record<string, unknown>);
       else if (m.type === 'owner' && this.virtual) this.applyOwner(String((m as { text?: unknown }).text ?? ''));
+      // jam on air: the owner's notes from kekek in the cockpit, for the jam voice and the keys overlay
+      else if (m.type === 'jam' && this.virtual) this.onJam(m);
     };
     ws.onclose = (ev) => {
       if (this.ws === ws) this.ws = null;
@@ -822,6 +830,7 @@ export class BroadcastEngine {
       loadedAt: this.loadedAt, reloadAt: this.loadedAt + this.reloadHours * 3600_000,
       recorder: this.rec ? { mime: this.rec.mimeType, state: this.rec.state, videoKbps: span > 1 ? (bytes * 8) / 1000 / span : 0 } : null,
       streamOut: this.streamOut,
+      key: this.jamMusic().key,
     };
   }
   /** Mean luma and spread of the Holo layer and of the output, from 32×18 copies (cheap; every report). */
@@ -869,6 +878,17 @@ export class BroadcastEngine {
     if ('mood' in ch && v.mood) { const r = api?.mood?.(v.mood); said.push(r ? r.say : `mood ${v.mood} from the next Generate`); }
     if (said.length) this.event('set', said.join(' · '));
   }
+  /** A jam batch: the voice is made (in the mix before the limiter, at the kekek strip's level) on the first one. */
+  private onJam(m: unknown) {
+    if (!this.jam) { this.jam = new StreamJam(this.ctx, this.master, (msg) => this.event('warn', msg)); if (this.sound) this.jam.level(this.sound); }
+    this.jam.receive(m, this.jamMusic());
+  }
+  /** The station's key and bar grid now, from the fm engine that plays (Generate has neither: no snap, no quantize). */
+  private jamMusic(): JamMusic {
+    const fm = this.decks.filter((d) => !d.ending).at(-1)?.fm;
+    if (!fm) return { key: null, grid: null };
+    try { const st = fm.state(); return { key: st.playing ? st.key : null, grid: fm.grid() }; } catch { return { key: null, grid: null }; }
+  }
   /** An owner command sent to this stream alone (the same parser as chat's, applied here, never shown as chat). */
   private applyOwner(text: string) {
     const r = parseOwner(text, this.looks.filter((l) => l.onAir).map((l) => ({ id: l.id, name: l.name })));
@@ -908,6 +928,7 @@ export class BroadcastEngine {
     this.holoHost.remove();
     this.folof?.dispose(); this.folof = null;
     this.murum?.dispose(); this.murum = null;
+    this.jam?.dispose(); this.jam = null;
     this.eqMaster?.dispose(); this.eqMurum?.dispose(); this.eqMaster = this.eqMurum = null;
     try { this.outEl.pause(); this.outEl.srcObject = null; } catch { /* gone */ }
     // Generate's dispose may already have closed the shared context: close it once, quietly

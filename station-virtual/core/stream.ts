@@ -26,7 +26,7 @@ export interface Adapter<S extends Spec> {
   /** The picture isn't drawing (near black, almost no spread). */
   dark(luma: number, spread: number): boolean;
 }
-export interface Report { fps?: number; audio?: { rmsDb: number; silentFor: number }; look?: { id: string } | null; picture?: { holoLuma: number; holoSpread: number } }
+export interface Report { key?: string | null; fps?: number; audio?: { rmsDb: number; silentFor: number }; look?: { id: string } | null; picture?: { holoLuma: number; holoSpread: number } }
 export interface StreamOpts {
   mode: Mode; stamp: string;
   /** Seconds the picture may stay near black before the watchdog acts. */
@@ -174,6 +174,7 @@ export class Stream<S extends Spec> {
       audioDb: this.report?.audio?.rmsDb ?? null, silentFor: this.report?.audio?.silentFor ?? 0, cpu: usage.cpu, rssMB: usage.rssMB,
       swapped: this.swapped, look: this.report?.look?.id ?? null, holoLuma: this.report?.picture?.holoLuma ?? null, holoSpread: this.report?.picture?.holoSpread ?? null,
       thumbAt: this.thumb?.t ?? null, restarts: this.restarts, uptime: Math.round((now - this.started) / 1000),
+      key: typeof this.report?.key === 'string' ? this.report.key.slice(0, 40) : null,
     };
   }
   async stop() {

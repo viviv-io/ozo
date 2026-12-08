@@ -28,6 +28,9 @@ export interface ThemeCustom { accent?: string; opacity?: number; corners?: Part
 export interface OverlayLayout {
   nowPlaying: { on: boolean; pos: Corner }; badge: { on: boolean; pos: Corner }; poll: { on: boolean; pos: Corner }; steering: { on: boolean; pos: Corner };
   bursts: { on: boolean }; credit: { pos: Corner }; viewers: { on: boolean };
+  /** The Control spotlight (the keys you jam on air): allowed on this stream (absent: allowed). It shows only while the
+   *  cockpit turns it on and jam is armed and played (src/pages/broadcast/controlSpot.ts). */
+  control?: { on: boolean };
   theme: ThemeId; lockup: LockId; custom: Partial<Record<ThemeId, ThemeCustom>>;
   /** How cards come and go (optional; vapour when unset): vapour in and out, vapour out only, or a plain fade. Comfort
    *  (Reduce Motion, Calm visuals, Performance mode) always fades. From the viviv-media design pass, 6 Dec 2026. */
@@ -36,7 +39,7 @@ export interface OverlayLayout {
 export type CardMotion = 'vapor' | 'vapor-out' | 'fade';
 export const CARD_MOTIONS: readonly CardMotion[] = ['vapor', 'vapor-out', 'fade'];
 export const OVERLAY_DEFAULTS: OverlayLayout = {
-  nowPlaying: { on: true, pos: 'bl' }, badge: { on: true, pos: 'tr' }, poll: { on: true, pos: 'tl' }, steering: { on: true, pos: 'tl' }, bursts: { on: true }, credit: { pos: 'br' }, viewers: { on: true },
+  nowPlaying: { on: true, pos: 'bl' }, badge: { on: true, pos: 'tr' }, poll: { on: true, pos: 'tl' }, steering: { on: true, pos: 'tl' }, bursts: { on: true }, credit: { pos: 'br' }, viewers: { on: true }, control: { on: true },
   theme: THEME_DEFAULT, lockup: 'L3', custom: {},
 };
 const CORNERS: readonly Corner[] = ['tl', 'tr', 'bl', 'br'];
@@ -57,8 +60,9 @@ export function cleanCustom(v: unknown): ThemeCustom {
 /** A saved layout (or a patch to one) merged over a base, field by field, with anything unknown dropped. */
 export function mergeLayout(base: OverlayLayout, patch: unknown): OverlayLayout {
   const p = (patch && typeof patch === 'object' ? patch : {}) as Record<string, unknown>, out = structuredClone(base);
-  for (const k of ['nowPlaying', 'badge', 'poll', 'steering', 'bursts', 'viewers', 'credit'] as const) {
+  for (const k of ['nowPlaying', 'badge', 'poll', 'steering', 'bursts', 'viewers', 'credit', 'control'] as const) {
     const v = p[k] as Record<string, unknown> | undefined; if (!v || typeof v !== 'object') continue;
+    if (k === 'control') out.control ??= { on: true };
     const cur = out[k] as Record<string, unknown>;
     if (typeof v.on === 'boolean' && k !== 'credit') cur.on = v.on;
     if (CORNERS.includes(v.pos as Corner) && 'pos' in cur) cur.pos = v.pos;

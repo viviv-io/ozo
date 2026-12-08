@@ -5,7 +5,7 @@
 // (station-virtual), the Streams page, the broadcast page (#/broadcast?hide=) and ozo fm's stream mode. Pure.
 import type { OverlayLayout } from './layout';
 
-export type OverlayPiece = 'nowPlaying' | 'badge' | 'poll' | 'steering' | 'viewers' | 'bursts';
+export type OverlayPiece = 'nowPlaying' | 'badge' | 'poll' | 'steering' | 'viewers' | 'bursts' | 'control';
 export const OVERLAY_PIECES: readonly { id: OverlayPiece; name: string; note: string }[] = [
   { id: 'nowPlaying', name: 'Now playing', note: 'the title, its progress and what is up next' },
   { id: 'badge', name: 'Original look badge', note: 'marks a Holo look made here' },
@@ -13,6 +13,7 @@ export const OVERLAY_PIECES: readonly { id: OverlayPiece; name: string; note: st
   { id: 'poll', name: 'Chat polls', note: 'the poll card while chat votes' },
   { id: 'steering', name: 'Chat steering', note: 'what chat is steering towards' },
   { id: 'bursts', name: 'Bursts', note: 'the confetti and glyph bursts on drops and owner commands' },
+  { id: 'control', name: 'Control spotlight', note: 'the keys you jam on air, while jam is armed and the cockpit shows it (off there by default)' },
 ];
 const IDS = new Set<string>(OVERLAY_PIECES.map((p) => p.id));
 

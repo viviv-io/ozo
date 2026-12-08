@@ -4,6 +4,7 @@
 // own server, never from a browser directly (a request with an Origin header is refused).
 // No app imports: the app supplies the adapter, the store (read, write, validate) and the build hash.
 import { challenge, checkGate, GATE_MS, phrase, type Challenge, silence } from './gate';
+import { cleanJam } from './jam';
 import { addSpec, duplicateSpec, ID, LIVE_FIELDS, patchSpec, removeSpec, type LiveField } from './store';
 import { Stream, type Adapter } from './stream';
 import { stampOf, type Mode, type Spec, type StreamStatus } from './types';
@@ -104,6 +105,18 @@ export class Manager<S extends Spec> {
     r.log(`owner ${t}`);
     return `sent ${t.split(/\s/)[0]} to ${id}`;
   }
+  /** Jam on air (kekek in the cockpit): one batch of notes for one stream's page, checked (notes only) and passed on at
+   *  once. Not logged per batch (a jam is many); arming, disarming and panics are. */
+  private jamArmed = new Map<string, boolean>();
+  jam(id: string, raw: unknown): string {
+    const j = cleanJam(raw); if (!j) throw new Error('not a jam batch');
+    const r = this.runs.get(id); if (!r) throw new Error(`${id} is not running`);
+    if (!r.send({ type: 'jam', ...j })) throw new Error(`${id}'s page is not connected yet`);
+    const was = this.jamArmed.get(id) ?? false;
+    if (was !== j.armed) { this.jamArmed.set(id, j.armed); r.log(j.armed ? 'jam: on air' : 'jam: off air (every note released)'); }
+    else if (j.panic) r.log('jam: panic (every note released)');
+    return 'ok';
+  }
   add(raw: unknown): S {
     const v = this.d.store.validate(raw); if (!v.spec) throw new Error(v.problem ?? 'not a valid stream');
     this.d.store.write(addSpec(this.list().streams, v.spec)); return v.spec;
@@ -163,6 +176,7 @@ export class Manager<S extends Spec> {
         case 'restart': return json({ ok: true, say: await this.restart(id) });
         case 'set': { const patch: Partial<Record<LiveField, string | null>> = {}; for (const k of LIVE_FIELDS) if (k in b) patch[k] = typeof b[k] === 'string' && b[k] ? String(b[k]) : null; return json({ ok: true, spec: this.set(id, patch) }); }
         case 'owner': return json({ ok: true, say: this.owner(id, String(b.text ?? '')) });
+        case 'jam': return json({ ok: true, say: this.jam(id, b) });
         case 'duplicate': return json({ ok: true, spec: this.duplicate(id) });
         case 'live/prepare': return json({ ok: true, ...this.prepareLive(id) });
         case 'live': return json({ ok: true, say: await this.goLive(id, { nonce: String(b.nonce ?? ''), typed: String(b.typed ?? ''), frameAt: Number(b.frameAt) }) });

@@ -51,6 +51,8 @@ export interface StreamStatus {
   restarts?: number;
   /** Seconds since the stream started. */
   uptime?: number;
+  /** The station's key now, as the page reports it ("B harmonic minor"; null: not known). */
+  key?: string | null;
 }
 export interface VirtualStatus { updatedAt: number; mode: Mode; running: boolean; gpu: number | null; streams: StreamStatus[] }
 

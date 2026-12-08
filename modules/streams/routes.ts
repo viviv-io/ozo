@@ -26,6 +26,8 @@ export async function routes({ req, p, m, url }: Ctx): Promise<Response | null> 
   if (!hostAllowed(url.hostname, tailnet)) return fail(tailnet ? 'this Mac or its tailnet only' : 'this Mac only (turn on "streams": { "tailnet": true } in station.json for the tailnet)', 403);
   // Go live only from this Mac: the tailnet may watch and steer tests, never send a stream out
   if (/\/live(\/prepare)?$/.test(p) && !hostAllowed(url.hostname, false)) return fail('Go live works on this Mac only', 403);
+  // Jam on air (kekek's notes to a stream's page): this Mac only, like Go live; notes only (the manager checks the shape)
+  if (/^\/api\/streams\/[^/]+\/jam$/.test(p) && !hostAllowed(url.hostname, false)) return fail('jam on air works on this Mac only', 403);
   if (m !== 'GET') {
     if (!originAllowed(req.headers.get('origin'), url.hostname, tailnet)) return fail('not from this page', 403);
     if (m !== 'DELETE' && !(req.headers.get('content-type') ?? '').includes('application/json')) return fail('send JSON', 415);
