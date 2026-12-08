@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { argsFor, BUNDLES, checkSource, REPOS, isLive, overview, parseStatus, quote, reset, start, tilde, view, type Run, type Source } from './index';
-import { makeRoutes } from './routes';
+import { makeRoutes, ownerDeviceWrite } from './routes';
+import { setTailnetSelf } from 'maia-ui/tailnet';
 
 // home folders built in parts, so no account path sits in the source
 const ROOT = ['', 'Users'].join('/'), H = `${ROOT}/x`;
@@ -137,6 +138,23 @@ describe('station source: routes', () => {
     expect((await r(ctx('/api/station-source/restart', 'POST', { Origin: 'http://127.0.0.1:5847', 'X-Starfield-Confirm': '1' }, '100.64.1.2')))!.status).toBe(403);
     expect((await r(ctx('/api/station-source/nope', 'POST', { Origin: 'http://127.0.0.1:5847', 'X-Starfield-Confirm': '1' })))!.status).toBe(404);
     expect((await r(ctx('/api/station-source/restart', 'POST', { Origin: 'http://127.0.0.1:5847', 'X-Starfield-Confirm': '1' })))!.status).toBe(202);
+  });
+  test('the owner\'s own device on the tailnet, only when turned on, with this page and the header', async () => {
+    const H = 'box.example-net.ts.net:5857';
+    const dev = (h: Record<string, string>) => ctx('/api/station-source/restart', 'POST', { 'tailscale-user-login': 'owner@example.com', ...h }, '127.0.0.1', H);
+    const ok = { Origin: `https://${H}`, 'X-Starfield-Confirm': '1' };
+    const self = { host: 'box.example-net.ts.net', login: 'owner@example.com' };
+    setTailnetSelf(self);
+    try {
+      const on = makeRoutes({ owner: () => true, device: (c) => ownerDeviceWrite(c, true), run: async () => ({ code: 0, out: statusText({ streams: '' }) }), source: () => ({ source: SRC, why: null }) });
+      const off = makeRoutes({ owner: () => true, device: (c) => ownerDeviceWrite(c, false), run: async () => ({ code: 0, out: statusText({ streams: '' }) }), source: () => ({ source: SRC, why: null }) });
+      expect((await off(dev(ok)))!.status).toBe(403);
+      expect((await on(dev({ ...ok, 'tailscale-user-login': 'friend@example.com' })))!.status).toBe(403);
+      expect((await on(dev({ Origin: 'https://evil.example', 'X-Starfield-Confirm': '1' })))!.status).toBe(403);
+      expect((await on(dev({ Origin: `https://${H}` })))!.status).toBe(403);
+      reset();
+      expect((await on(dev(ok)))!.status).toBe(202);
+    } finally { setTailnetSelf(undefined); }
   });
   test('reads are GET, owner only', async () => {
     expect((await makeRoutes({ owner: () => false })(ctx('/api/station-source', 'GET')))!.status).toBe(403);
