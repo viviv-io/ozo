@@ -57,6 +57,7 @@ README.md has the feature lists. How it's wired:
 | `modules/library` | Catalogs, folders, the one Sound model, audio and peaks. |
 | `modules/audio` | The shared player and its analyser (drives Holo). |
 | `modules/holo` | Holo, the WebGL2 background (fork of iris; see `modules/holo/FORK.md`). |
+| `modules/ozomatic` | Ozomatic (`#/ozomatic`): stack Holo looks, folof presets and stills with motion hosts (spin, scroll, orbit, pulse), mirror / kaleido / tile, Unsplash search with photographer credits (`UNSPLASH_ACCESS_KEY`). |
 | `src/ui/arsenal.ts`, `src/pages/holo/` | Holo's library (routes #/holo/library, /player, /look/<id>, /background, /credits via the router's `sub`; hover previews never push history): the `holo-arsenal` package imported from `../holo-arsenal/src` (tsconfig `paths` and a Vite alias, not copied). The background runtime (player or one look), favourites under the arsenal's `holo-arsenal:prefs` key, the Library, Player and Credits tabs. One background engine at a time; a fresh canvas each, its context freed on the way out. |
 | `modules/palette` | The server's commands (Staging/tools.json and ozo's own tools) that fetef lists; `src/ui/Palette.tsx` keeps the page commands. |
 | `modules/runner`, `modules/runs-on` | Tool cards, manifest tools, live runs; the Script / Local AI / Free cloud / Paid tiers. |

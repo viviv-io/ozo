@@ -115,6 +115,21 @@ vec4 node(vec2 uv, vec2 p) {
 }`,
 };
 
+const mirrorNode: NodeDef = {
+  kind: 'mirror', name: 'Mirror', family: 'effect', inputs: ['Picture'],
+  line: 'Flip a feed across X, Y, or both — live stills and Photomatic-style mirrors.',
+  params: [MODE('axis', 'Axis', ['X', 'Y', 'Both'], 0), P('centre', 'Centre', 0.2, 0.8, 0.5)],
+  xy: [['axis', 'centre']],
+  glsl: /* glsl */ `
+vec4 node(vec2 uv, vec2 p) {
+  int ax = int(p_axis + 0.5);
+  vec2 q = uv;
+  if (ax == 0 || ax == 2) q.x = q.x < p_centre ? q.x : p_centre * 2.0 - q.x;
+  if (ax == 1 || ax == 2) q.y = q.y < p_centre ? q.y : p_centre * 2.0 - q.y;
+  return vec4(texture(uIn0, clamp(q, 0.0, 1.0)).rgb, 1.0);
+}`,
+};
+
 const kaleidoNode: NodeDef = {
   kind: 'kaleido', name: 'Kaleidoscope', family: 'effect', inputs: ['Picture'],
   line: 'Fold a feed into n mirrored wedges around the centre: mandalas from anything.',
@@ -125,6 +140,22 @@ vec4 node(vec2 uv, vec2 p) {
   vec2 q = kaleido(p * rot(uTime * p_spin), p_n) / p_zoom;
   vec2 s = q * vec2(min(uRes.x, uRes.y) / uRes.x, min(uRes.x, uRes.y) / uRes.y) * 0.5 + 0.5;
   return vec4(texture(uIn0, s).rgb, 1.0);
+}`,
+};
+
+const tileNode: NodeDef = {
+  kind: 'tile', name: 'Repeat tile', family: 'effect', inputs: ['Picture'],
+  line: 'Repeat a feed over and over across the frame — endless tiling with optional scroll.',
+  params: [P('n', 'Repeats', 1, 12, 3, { int: true }), P('scrollX', 'Scroll X', -1, 1, 0), P('scrollY', 'Scroll Y', -1, 1, 0), P('spin', 'Spin', -0.5, 0.5, 0)],
+  xy: [['n', 'spin']],
+  glsl: /* glsl */ `
+vec4 node(vec2 uv, vec2 p) {
+  float n = max(p_n, 1.0);
+  vec2 c = uv - 0.5;
+  c *= rot(uTime * p_spin);
+  c += 0.5;
+  vec2 q = fract(c * n + vec2(p_scrollX, p_scrollY) * uTime);
+  return vec4(texture(uIn0, q).rgb, 1.0);
 }`,
 };
 
@@ -466,7 +497,7 @@ export const NODES: NodeDef[] = [
       P('wormholes', 'Wormholes on', 0, 1, 1, { int: true, options: ['Off', 'On'] }),
     ],
   },
-  displace, colourGrade, kaleidoNode, scanNode, blurNode, blend, feedback,
+  displace, colourGrade, mirrorNode, kaleidoNode, tileNode, scanNode, blurNode, blend, feedback,
   foil, irisRing, nebula, prism, starfield, cells, smoke, lightning, waterfall, vapor, shaderNode, output,
 ];
 

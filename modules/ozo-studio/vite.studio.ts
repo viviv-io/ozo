@@ -32,7 +32,7 @@ const LEFT_OUT_ALL = [
   'src/pages/Meld', 'src/pages/Runs', 'src/pages/Agent', 'src/pages/Soon', 'src/pages/Songs', 'src/pages/Mixer',
   'src/pages/Projects', 'src/pages/Tidy', 'src/pages/Docs', 'src/pages/Setup', 'src/preferences/Preferences', 'src/pages/Progress', 'src/pages/broadcast/Broadcast',
   'modules/create/CreatePage', 'modules/generate/GeneratePage', 'modules/daw/DawPage', 'modules/market/MarketPage',
-  'modules/retro/RetroPage', 'modules/nature/NaturePage',
+  'modules/retro/RetroPage', 'modules/nature/NaturePage', 'modules/ozomatic/OzomaticPage',
 ];
 export const LEFT_OUT = LEFT_OUT_ALL.map((p) => resolve(OZO, p));
 /** The pages the island build keeps on top of the studio's (they run with no server: see ISLAND_PATHS in src/routes.tsx). */

@@ -30,6 +30,7 @@ import { routes as credits } from '../modules/credits/routes';
 import { routes as songs } from '../modules/songs/routes';
 import { routes as settingsRoutes } from '../modules/settings/routes';
 import { routes as experimentalRoutes } from '../modules/folof/routes';
+import { routes as ozomatic } from '../modules/ozomatic/routes';
 import { routes as generate } from '../modules/generate/routes';
 import { routes as progress } from '../modules/progress/routes';
 import { routes as command } from '../modules/command/routes';
@@ -45,7 +46,7 @@ guardFetch(settings().ollama);
 const DIST = join(APP, 'dist', STATION ? 'station' : MODE);
 /** Project links that can open in this mode (no internet pages in offline and no-agent). */
 const links = () => (plugin.links ?? []).filter((l) => { try { return NET || loopback(new URL(l.url).hostname); } catch { return false; } });
-const MODULES = [command, settingsRoutes, experimentalRoutes, library, runner, review, projectRoutes, tidy, agents, fileIndexRoutes, holo, tags, meld, docs, palette, credits, songs, generate, livelink, sampler, pipip, push2];
+const MODULES = [command, settingsRoutes, experimentalRoutes, ozomatic, library, runner, review, projectRoutes, tidy, agents, fileIndexRoutes, holo, tags, meld, docs, palette, credits, songs, generate, livelink, sampler, pipip, push2];
 // Dev-only routes: Progress (agents at work, merges, checklist) and Privacy audits (Umbra's reports) exist only on the
 // dev server, never with a built flavour.
 if (DEV) MODULES.push(progress, privacy);

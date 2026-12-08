@@ -28,6 +28,8 @@
   { "id": "keys", "title": "Keys", "runsOn": "script", "route": "/keys" },
   { "id": "retro", "title": "Retro pack: CRT, newsreel, VHS and late-night looks (folof), yesey's old-time and lofi filters (radio, 78 rpm, announcer, tape, vinyl, a one-knob Lofi), synthesised retro sounds, and four one-click presets", "runsOn": "script", "route": "/retro" },
   { "id": "holo", "title": "Holo: the background, its library of visualisers (gallery, player, favourites, credits) and the Holo lab", "runsOn": "script", "route": "/holo" },
+  { "id": "ozomatic", "title": "Ozomatic: mix Holo looks, folof presets and stills with motion hosts, mirror, kaleidoscope and tile; Unsplash search with photographer credits", "runsOn": "script", "route": "/ozomatic" },
+  { "id": "ozomatic-unsplash", "title": "Ozomatic Unsplash search (photographer credits; needs UNSPLASH_ACCESS_KEY)", "runsOn": "script", "net": true, "route": "/api/ozomatic/unsplash" },
   { "id": "projects", "title": "Projects", "runsOn": "script", "route": "/projects" },
   { "id": "tidy", "title": "Tidy and the optional file index", "runsOn": "script", "route": "/tidy" },
   { "id": "docs", "title": "Docs viewer", "runsOn": "script", "route": "/docs" },

@@ -40,6 +40,7 @@ export const CAPTURE_SOURCES: readonly CaptureEntry[] = [
   { id: 'splash', name: 'Splash site music (static, download only)', kind: 'audio', status: 'planned', note: 'not in this tree; CaptureMount staticSite' },
   { id: 'retro', name: 'Retro pack (looks, yesey, sounds)', kind: 'audio', status: 'mounted', files: ['modules/retro/RetroPage.tsx'] },
   { id: 'folof', name: 'folof shaders', kind: 'video', status: 'planned', note: 'a canvas; mounts useVideoCapture + VideoCaptureBar on .folof-canvas next' },
+  { id: 'ozomatic', name: 'Ozomatic mixer', kind: 'video', status: 'planned', note: 'stage canvas + folof layer; mounts useVideoCapture + VideoCaptureBar next' },
   { id: 'streamer-kit', name: 'Streamer kit capture tool', kind: 'video', status: 'planned' },
   // Routes that play through the shared player (capture it from the Library page) or make no sound.
   { id: 'route:/review', name: 'Review', kind: 'audio', status: 'via', note: 'player' },
@@ -56,5 +57,5 @@ export const CAPTURE_SOURCES: readonly CaptureEntry[] = [
 export const ROUTE_TOOL: Readonly<Record<string, string>> = {
   '/instruments': 'instruments', '/generate': 'generate', '/create': 'create', '/keys': 'keys', '/pipip': 'pipip', '/tumut': 'tumut', '/murum': 'nature', '/kepek': 'kepek',
   '/mixer': 'mixer', '/library': 'player', '/holo': 'holo', '/broadcast': 'broadcast',
-  '/eq': 'eq', '/fx': 'fx', '/folof': 'folof', '/retro': 'retro',
+  '/eq': 'eq', '/fx': 'fx', '/folof': 'folof', '/ozomatic': 'ozomatic', '/retro': 'retro',
 };

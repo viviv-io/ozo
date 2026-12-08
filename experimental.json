@@ -32,6 +32,14 @@
       "note": "Offline, frame-exact renders: Spotify Canvas, 16:9 video, square and 4:5, into Staging/Visuals",
       "added_at": "2026-12-06T19:30:00Z",
       "seen": false
+    },
+    {
+      "id": "ozomatic",
+      "name": "Ozomatic mixer",
+      "where": "#/ozomatic",
+      "note": "Layer looks and Unsplash stills with motion hosts, mirror, kaleidoscope and repeating tile",
+      "added_at": "2026-12-08T08:00:00Z",
+      "seen": false
     }
   ]
 }

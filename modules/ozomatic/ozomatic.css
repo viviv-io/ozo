@@ -1,0 +1,134 @@
+/* Ozomatic stage: one composition, dark ground, credit strip. */
+.ozo-matic {
+  --ozo-matic-ink: #e8e6f2;
+  --ozo-matic-mute: #9a96b0;
+  --ozo-matic-line: color-mix(in oklab, #7cf3ff 35%, transparent);
+  --ozo-matic-glow: #7cf3ff;
+  display: grid;
+  gap: 1rem;
+  padding: 1rem 1.25rem 2rem;
+  color: var(--ozo-matic-ink);
+}
+.ozo-matic h1 {
+  font-family: "Space Grotesk", "Avenir Next", "Segoe UI", sans-serif;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  margin: 0;
+}
+.ozo-matic .ozo-matic-line {
+  color: var(--ozo-matic-mute);
+  max-width: 42rem;
+  margin: 0.25rem 0 0;
+}
+.ozo-matic-stage-wrap {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 80% at 20% 0%, color-mix(in oklab, #7cf3ff 18%, transparent), transparent 55%),
+    radial-gradient(90% 70% at 90% 100%, color-mix(in oklab, #ff8fd6 14%, transparent), transparent 50%),
+    #0b0a12;
+  min-height: min(58vh, 520px);
+  border: 1px solid var(--ozo-matic-line);
+}
+.ozo-matic-stage-wrap canvas,
+.ozo-matic-stage-wrap .ozo-matic-folof {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ozo-matic-folof { opacity: 0.85; pointer-events: none; }
+.ozo-matic-credit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  background: linear-gradient(transparent, rgba(8, 7, 14, 0.85));
+  color: var(--ozo-matic-ink);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.85rem;
+  align-items: baseline;
+}
+.ozo-matic-credit a {
+  color: var(--ozo-matic-glow);
+  text-decoration: none;
+}
+.ozo-matic-credit a:hover { text-decoration: underline; }
+.ozo-matic-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+  gap: 1rem;
+}
+@media (max-width: 900px) {
+  .ozo-matic-grid { grid-template-columns: 1fr; }
+}
+.ozo-matic-panel { display: grid; gap: 0.75rem; }
+.ozo-matic-layers { display: grid; gap: 0.5rem; }
+.ozo-matic-layer {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid color-mix(in oklab, var(--ozo-matic-line) 70%, transparent);
+  background: color-mix(in oklab, #14121c 88%, transparent);
+}
+.ozo-matic-layer header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.ozo-matic-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 0.5rem;
+}
+.ozo-matic-photos button {
+  appearance: none;
+  border: 1px solid transparent;
+  padding: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  background: #111;
+  color: inherit;
+  text-align: left;
+}
+.ozo-matic-photos button:hover,
+.ozo-matic-photos button:focus-visible {
+  border-color: var(--ozo-matic-glow);
+  outline: none;
+}
+.ozo-matic-photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.ozo-matic-photos span {
+  display: block;
+  padding: 0.3rem 0.4rem 0.45rem;
+  font-size: 0.68rem;
+  color: var(--ozo-matic-mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ozo-matic-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: end;
+}
+.ozo-matic-note {
+  font-size: 0.8rem;
+  color: var(--ozo-matic-mute);
+}
