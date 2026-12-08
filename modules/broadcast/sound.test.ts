@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { defaultSound, fmMix, mergeSound, readSound } from './sound';
+import { defaultSound, engineGain, fmMix, likesFor, mergeSound, readLike, readSound } from './sound';
 
 test('defaults: fewer instruments, the arps off', () => {
   const s = defaultSound();
@@ -18,6 +18,16 @@ test('bad JSON falls back to the defaults, values are clamped', () => {
   expect(s.leadBlocked).toEqual(['a']);
 });
 
+test('the mixer: a strip per engine, vovov included; a patch touches one strip', () => {
+  const s = mergeSound(defaultSound(), { engines: { vovov: { level: 0.4 }, pipip: { on: false } }, vovov: { style: 'chant' } });
+  expect(Object.keys(s.engines)).toContain('vovov');
+  expect(Object.keys(s.engines)).toContain('murum');
+  expect(s.engines.vovov).toEqual({ on: true, level: 0.4 });
+  expect(engineGain(s, 'pipip')).toBe(0);
+  expect(engineGain(s, 'tumut')).toBe(1);
+  expect(s.vovov).toEqual({ amount: 0.5, style: 'chant' });
+});
+
 test('a patch changes only what it names', () => {
   const s = mergeSound(defaultSound(), { layers: { arps: { on: true } }, murum: { on: true, layers: { birds: 0.1 } } });
   expect(s.layers.arps).toEqual({ on: true, level: 0.6 });
@@ -25,4 +35,14 @@ test('a patch changes only what it names', () => {
   expect(s.murum.on).toBe(true);
   expect(s.murum.layers.birds).toBe(0.1);
   expect(s.murum.layers.water).toBe(0.6);
+});
+
+test('likes: kept with their context, found per station', () => {
+  const a = readLike({ id: 'a', at: '2026-12-08T01:00:00Z', sound: { engines: { pipip: { on: false } } }, context: { station: 'garage-nights', genre: 'uk-garage-2-step', engine: 'fm' } })!;
+  const b = readLike({ id: 'b', at: '2026-12-08T02:00:00Z', sound: {}, context: { station: 'warp-field', engine: 'nope' } })!;
+  expect(a.sound.engines.pipip.on).toBe(false);
+  expect(b.context.engine).toBeNull();
+  expect(readLike({ id: 3 })).toBeNull();
+  expect(likesFor([a, b], { station: 'garage-nights' }).map((l) => l.id)).toEqual(['a']);
+  expect(likesFor([a, b], {}).map((l) => l.id)).toEqual(['b', 'a']);
 });
