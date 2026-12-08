@@ -1,13 +1,12 @@
-// Compact visual control center for Streams: auto-cut / stutter / rotate looks with autopilot "change often".
-// Full mixer + split dissect lives on Ozomatic (#/ozomatic); this steers the live stream picture.
+// Compact visual control for Streams: auto-cut / stutter / rotate looks with autopilot "change often".
+// Flat like the Queued pane (no nested CockpitSection / card wrapper) — the TileLayout pane is the only chrome.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PillButton, Select, Toggle, useComfort } from 'maia-ui';
+import { PillButton, Select, Toggle, Tooltip, useComfort } from 'maia-ui';
 import { get, post, toast } from '../../../api';
 import type { LookRow } from '../../../../modules/broadcast/looks';
 import {
   CHANGE_OFTEN_AUTOPILOT, emptyVisualPilot, stepVisualPilot, visualSummary, type VisualCutMode, type VisualPilotState,
 } from '../../../../modules/ozomatic/visualPilot';
-import { CockpitSection } from './Section';
 import './visuals.css';
 
 const MODE_OPTS: { value: VisualCutMode; label: string }[] = [
@@ -15,6 +14,9 @@ const MODE_OPTS: { value: VisualCutMode; label: string }[] = [
   { value: 'stutter', label: 'Stutter' },
   { value: 'rotate', label: 'Rotation' },
 ];
+
+/** Never put chrome voxel garden in the cut pool — hand-pick only (streams latch fix). */
+const isChromeLook = (id: string) => id === 'voxel-chrome' || id === 'folof:voxel-chrome' || /chrome.?voxel/i.test(id);
 
 export function VisualsPanel({ streamId, currentLook }: { streamId: string | null; currentLook: string | null }) {
   const { state: comfort } = useComfort();
@@ -27,9 +29,9 @@ export function VisualsPanel({ streamId, currentLook }: { streamId: string | nul
 
   useEffect(() => {
     void get<{ looks: LookRow[] }>('/api/broadcast/looks').then((r) => {
-      const on = r.looks.filter((l) => l.onAir).map((l) => ({ id: l.id, name: l.name }));
+      const on = r.looks.filter((l) => l.onAir && !isChromeLook(l.id)).map((l) => ({ id: l.id, name: l.name }));
       setPool(on);
-      setPilot((p) => ({ ...p, pool: on.map((l) => l.id), current: currentLook }));
+      setPilot((p) => ({ ...p, pool: on.map((l) => l.id), current: currentLook && !isChromeLook(currentLook) ? currentLook : p.current }));
     }).catch(() => {});
   }, [currentLook]);
 
@@ -67,8 +69,9 @@ export function VisualsPanel({ streamId, currentLook }: { streamId: string | nul
     try {
       await post('/api/broadcast/autopilot', { ...CHANGE_OFTEN_AUTOPILOT });
       await post('/api/broadcast/autopilot/engage', {});
+      const ids = pool.map((l) => l.id).filter((id) => !isChromeLook(id));
       const next = {
-        ...emptyVisualPilot(pool.map((l) => l.id), currentLook),
+        ...emptyVisualPilot(ids, currentLook && !isChromeLook(currentLook) ? currentLook : null),
         on: true,
         mode: 'cut' as const,
         everySec: 6,
@@ -85,10 +88,15 @@ export function VisualsPanel({ streamId, currentLook }: { streamId: string | nul
     void setLook(id);
   };
 
+  const currentName = pilot.current ? (pool.find((l) => l.id === pilot.current)?.name ?? pilot.current) : 'Rotation';
+
   return (
-    <CockpitSection id="visuals" title="Visuals" meta={visualSummary(pilot)} defaultOpen>
+    <div className="st-visuals" data-section="visuals" id="cockpit-visuals">
+      <div className="st-visuals-head">
+        <b className="st-visuals-title">Visuals</b>
+        <span className="dim st-visuals-meta">{visualSummary(pilot)} · {currentName}</span>
+      </div>
       <div className="vz-compact">
-        <p className="dim vz-line">Stream picture control — auto-cut and stutter looks; split dissect is on Ozomatic.</p>
         <div className="vz-row">
           <Toggle
             label="Auto visuals"
@@ -109,27 +117,31 @@ export function VisualsPanel({ streamId, currentLook }: { streamId: string | nul
           />
         </div>
         <div className="vz-row">
-          <PillButton size="sm" onClick={() => void changeOften()}>Change often</PillButton>
-          <PillButton size="sm" onClick={() => { location.hash = '#/ozomatic'; }}>Ozomatic</PillButton>
-          <span className="dim vz-chip">{pilot.current ? (pool.find((l) => l.id === pilot.current)?.name ?? pilot.current) : 'Rotation'}</span>
+          <Tooltip content="Engage autopilot now with short holds — folof and looks move often">
+            <PillButton size="sm" onClick={() => void changeOften()}>Change often</PillButton>
+          </Tooltip>
+          <Tooltip content="Open Ozomatic for the full look mixer and split dissect">
+            <PillButton size="sm" onClick={() => { location.hash = '#/ozomatic'; }}>Ozomatic</PillButton>
+          </Tooltip>
         </div>
         <div className="vz-cuts" role="list" aria-label="On-air looks">
           {pool.length === 0 && <p className="dim">No on-air looks yet — open the Picture look list.</p>}
-          {pool.slice(0, 12).map((l) => (
-            <button
-              key={l.id}
-              type="button"
-              role="listitem"
-              className="vz-cut"
-              data-on={pilot.current === l.id ? '' : undefined}
-              onClick={() => cutNow(l.id)}
-              title={l.name}
-            >
-              {l.name}
-            </button>
+          {pool.slice(0, 8).map((l) => (
+            <Tooltip key={l.id} content={`Cut to ${l.name} now`} side="bottom">
+              <button
+                type="button"
+                role="listitem"
+                className="vz-cut"
+                data-on={pilot.current === l.id ? '' : undefined}
+                onClick={() => cutNow(l.id)}
+                aria-label={l.name}
+              >
+                {l.name}
+              </button>
+            </Tooltip>
           ))}
         </div>
       </div>
-    </CockpitSection>
+    </div>
   );
 }

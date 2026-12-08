@@ -1,28 +1,31 @@
-/* Compact Streams visuals control (Ozomatic-lite). */
+/* Compact Streams visuals — flat body inside .st-visuals (no nested panel). Fits the tile. */
 .vz-compact {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
 }
-.vz-line { margin: 0; font-size: 0.82rem; }
 .vz-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
+  gap: 0.45rem 0.7rem;
   align-items: end;
+  min-width: 0;
+  max-width: 100%;
 }
-.vz-chip {
-  font-size: 0.75rem;
-  padding: 0.2rem 0.45rem;
-  border: 1px solid color-mix(in oklab, var(--line, #444) 70%, transparent);
-  align-self: center;
-}
+.vz-row > * { min-width: 0; max-width: 100%; }
 .vz-cuts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
-  max-height: 7.5rem;
+  gap: 0.3rem;
+  max-height: min(5.5rem, 30%);
   overflow: auto;
+  overscroll-behavior: contain;
+  min-width: 0;
+  max-width: 100%;
 }
 .vz-cut {
   appearance: none;
@@ -31,9 +34,9 @@
   color: inherit;
   font: inherit;
   font-size: 0.72rem;
-  padding: 0.28rem 0.45rem;
+  padding: 0.26rem 0.42rem;
   cursor: pointer;
-  max-width: 9rem;
+  max-width: 8.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

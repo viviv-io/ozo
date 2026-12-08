@@ -17,9 +17,10 @@ html, body { background: #05050a; }
 /* The viviv spectrum on the brand's ground. */
 .st-brand span { background: linear-gradient(90deg, #7cf3ff, #a99bff 35%, #ff8fd6 65%, #ffd59a); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .st-shell.in-app .st-main { padding-top: var(--space-3); }
-/* The Streams cockpit's section bar sticks under starfield's own header (in the apps there is none). */
-.st-shell:not(.in-app) .ck-nav { top: 58px; }
-.st-shell:not(.in-app) .ck-section { scroll-margin-top: 130px; }
+/* Pop-out cockpit still uses ck-nav under starfield's header; Streams main page uses .ap-rail instead. */
+.st-shell:not(.in-app) .ck-nav { top: 63px; }
+.st-shell:not(.in-app) .ck-section { scroll-margin-top: 120px; }
+.st-shell:not(.in-app) .ap-rail { top: 63px; }
 /* The Streams pages mount the pops (StationPops.tsx): keep the page clear of their strip, panel and docked zones. */
 @media (min-width: 721px) { .st-main { padding-right: calc(max(var(--space-6), env(safe-area-inset-right)) + max(var(--dock-reserve-right, 0px), var(--side-reserve, 0px))); } }
 /* room for the docks and the pinned bottom console (--bottom-reserve: the Streams page's mixer), so nothing scrolls under them */

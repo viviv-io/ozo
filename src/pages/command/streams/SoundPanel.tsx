@@ -5,8 +5,9 @@
 // the server reports levels; vovov's amount and style; "Sounds good", which keeps this mix with what was playing, and
 // the liked mixes. Everything applies live through useStreamSound (a partial POST the server merges).
 import { Suspense, lazy, useMemo, useState } from 'react';
-import { Badge, ChannelStrip, Checkbox, Collapsible, ConfirmDialog, ContextMenu, PillButton, PrimaryButton, Select, Slider, StarIcon, TextField, Toggle, type Option } from 'maia-ui';
+import { Badge, ChannelStrip, Checkbox, Collapsible, Combobox, ConfirmDialog, ContextMenu, PillButton, PrimaryButton, Select, Slider, StarIcon, TextField, Toggle, Tooltip, type Option } from 'maia-ui';
 import { StripFx } from './StripFx';
+import { FX_DRAG_TYPE, addEffectTo } from './PopsRail';
 import { ENGINES as GLYPHS } from '../../../brand/engine-icons/engines';
 import { MonoGlyph } from '../../../brand/engine-icons/MonoGlyph';
 import { AUTO_MOVES, ENGINES, FX_STRIPS, GENERATE_PARTS, MIX_LAYERS, type EngineId, type MixLayer, type SoundLike, type StreamSound } from '../../../../modules/broadcast/sound';
@@ -55,7 +56,15 @@ export function SoundPanel({ s, change, voices, connected }: { s: StreamSound; c
           );
         })}
       </div>
-      <Select label="Lead voice" layout="stack" value={s.lead ?? AUTO} options={leadOpts} onChange={(v) => change({ lead: v || null })} />
+      <Combobox
+        label="Lead voice"
+        value={s.lead ?? AUTO}
+        options={leadOpts.map((o) => ({ value: o.value, label: o.label }))}
+        onChange={(v) => change({ lead: v || null })}
+        placeholder="Find a lead voice"
+        emptyText="No voice matches"
+        limit={40}
+      />
       <Collapsible title="Never on stream" meta={blocked.size ? `${blocked.size} voice${blocked.size === 1 ? '' : 's'} blocked` : 'none blocked'} storageKey="ozo.streams.cockpit.leadBlocked">
         <div className="ck-checks">
           {voices.map((v) => (
@@ -94,23 +103,48 @@ export function MixerStrips({ s, change, meters, selected, onSelect }: { s: Stre
         const x = s.engines[e.id];
         const eq = s.eq.strips[e.id];
         return (
-          <div key={e.id} className="ck-strip" onContextMenu={(ev) => { ev.preventDefault(); setMenu({ at: { x: ev.clientX, y: ev.clientY }, id: e.id }); }} data-off={x.on ? undefined : ''} data-engine={e.id} data-selected={selected === e.id || undefined} style={engineStyle(e.id)} title={e.what}
-            onClick={(ev) => { if ((ev.target as HTMLElement).closest('.channel-strip-name, .ck-strip-what, .channel-strip-head')) onSelect(e.id); }}>
+          <div
+            key={e.id}
+            className="ck-strip"
+            onContextMenu={(ev) => { ev.preventDefault(); setMenu({ at: { x: ev.clientX, y: ev.clientY }, id: e.id }); }}
+            data-off={x.on ? undefined : ''}
+            data-engine={e.id}
+            data-selected={selected === e.id || undefined}
+            data-fx-drop={FX_STRIPS.includes(e.id) ? e.id : undefined}
+            style={engineStyle(e.id)}
+            title={e.what}
+            onClick={(ev) => { if ((ev.target as HTMLElement).closest('.channel-strip-name, .ck-strip-what, .channel-strip-head')) onSelect(e.id); }}
+            onDragOver={(ev) => {
+              if (!FX_STRIPS.includes(e.id) || !ev.dataTransfer.types.includes(FX_DRAG_TYPE)) return;
+              ev.preventDefault();
+              ev.dataTransfer.dropEffect = 'copy';
+            }}
+            onDrop={(ev) => {
+              if (!FX_STRIPS.includes(e.id)) return;
+              const type = ev.dataTransfer.getData(FX_DRAG_TYPE) || ev.dataTransfer.getData('text/plain');
+              if (!type) return;
+              ev.preventDefault();
+              addEffectTo(s, change, e.id, type);
+            }}
+          >
             <ChannelStrip name={e.name} icon={glyphFor(e.id)} level={meters?.[e.id] ?? null} still={still}
               fader={{ value: x.level, min: 0, max: 2, step: 0.01, defaultValue: 1, display: x.on ? times(x.level) : 'off', onChange: (level) => change({ engines: { [e.id]: { level } } }) }}
               mute={{ on: !x.on, onChange: (m) => change({ engines: { [e.id]: { on: !m } } }) }}
               inserts={<>
-                <PillButton size="sm" pressed={selected === e.id} className="ck-eq-btn" aria-label={`Show ${e.name}'s EQ and effects`}
-                  title={eq?.bands.length ? `${e.name}'s EQ: ${eq.bands.length} band${eq.bands.length === 1 ? '' : 's'}` : `Add an EQ to ${e.name}`} onClick={() => onSelect(e.id)}>
-                  {eq?.bands.length ? <EqThumb state={eq} color={engineColor(e.id)} w={48} h={14} /> : 'EQ'}
-                </PillButton>
+                <Tooltip content={eq?.bands.length ? `${e.name}'s EQ: ${eq.bands.length} band${eq.bands.length === 1 ? '' : 's'}` : `Add an EQ to ${e.name}`} side="top">
+                  <PillButton size="sm" pressed={selected === e.id} className="ck-eq-btn" aria-label={`Show ${e.name}'s EQ and effects`} onClick={() => onSelect(e.id)}>
+                    {eq?.bands.length ? <EqThumb state={eq} color={engineColor(e.id)} w={48} h={14} /> : 'EQ'}
+                  </PillButton>
+                </Tooltip>
                 {FX_STRIPS.includes(e.id) && <StripFx engine={e.id} name={e.name} s={s} change={change} />}</>
               } />
           </div>
         );
       })}
-      <button type="button" className="ck-strip-add" aria-label="Add an instrument to the mix" title={gone.length ? 'Add an instrument back to the mix' : 'Every instrument is in the mix'} disabled={!gone.length}
-        onClick={(ev) => { const r = ev.currentTarget.getBoundingClientRect(); setMenu({ at: { x: r.left, y: r.top }, id: null }); }}>+</button>
+      <Tooltip content={gone.length ? 'Add an instrument back to the mix' : 'Every instrument is in the mix'} side="top">
+        <button type="button" className="ck-strip-add" aria-label="Add an instrument to the mix" disabled={!gone.length}
+          onClick={(ev) => { const r = ev.currentTarget.getBoundingClientRect(); setMenu({ at: { x: r.left, y: r.top }, id: null }); }}>+</button>
+      </Tooltip>
       {menu && <ContextMenu at={menu.at} onClose={() => setMenu(null)} title={menu.id ? name(menu.id) : 'Add to the mix'}
         sections={menu.id ? [{ items: [
           { id: 'select', label: 'Show its EQ and effects', run: () => onSelect(menu.id!) },
@@ -176,7 +210,7 @@ type ReactLike = (note: string) => Promise<SoundLike | null>;
 const hm = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 const where = (l: SoundLike) => [l.context.station ? `station ${l.context.station}` : null, l.context.genre ? `genre ${l.context.genre}` : null].filter(Boolean).join(' · ') || 'nothing named was playing';
 
-/** The prominent button: keeps this mix with what was playing (station, genre), with an optional one-line note. */
+/** Save this mix as a preset (station/genre context). Autopilot training uses the separate "Sounds good" control. */
 export function SoundsGood({ onLike, compact = false }: { onLike: ReactLike; compact?: boolean }) {
   const [note, setNote] = useState('');
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -185,17 +219,45 @@ export function SoundsGood({ onLike, compact = false }: { onLike: ReactLike; com
     setBusy(true);
     const l = await onLike(note);
     setBusy(false);
-    if (l) { setNote(''); setSaid({ ok: true, text: `Remembered: ${where(l)}.` }); }
-    else setSaid({ ok: false, text: "Couldn't keep it: the likes aren't answering yet." });
+    if (l) { setNote(''); setSaid({ ok: true, text: `Preset saved: ${where(l)}.` }); }
+    else setSaid({ ok: false, text: "Couldn't save it: presets aren't answering yet." });
   };
   return (
     <div className={`ck-like${compact ? ' compact' : ''}`}>
       <form className="ck-like-row" onSubmit={(e) => { e.preventDefault(); void go(); }}>
-        <PrimaryButton type="submit" disabled={busy} className="ck-like-btn"><StarIcon size={14} /> Sounds good</PrimaryButton>
+        <PrimaryButton type="submit" disabled={busy} className="ck-like-btn"><StarIcon size={14} /> Save preset</PrimaryButton>
         {compact ? null : <TextField label="Note (optional)" value={note} onChange={setNote} placeholder="warm, the bass sits right" />}
       </form>
       {said && <p className={said.ok ? 'ck-like-said' : 'ck-offline'} role="status">{said.text}</p>}
     </div>
+  );
+}
+
+/** Autopilot training signal: "this mix/moment sounds good" — separate from Save preset. */
+export function SoundsGoodTrain({ onLike }: { onLike: ReactLike }) {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  return (
+    <span className="ck-train">
+      <Tooltip content="Tell Autopilot this moment sounds good — trains later station mixes">
+        <PrimaryButton
+          size="sm"
+          disabled={busy}
+          className="ck-like-btn ck-train-btn"
+          onClick={() => {
+            void (async () => {
+              setBusy(true);
+              const l = await onLike('autopilot:sounds-good');
+              setBusy(false);
+              setSaid(l ? 'Noted for Autopilot.' : "Couldn't note it.");
+            })();
+          }}
+        >
+          <StarIcon size={14} /> Sounds good
+        </PrimaryButton>
+      </Tooltip>
+      {said ? <span className="dim ck-train-said" role="status">{said}</span> : null}
+    </span>
   );
 }
 
@@ -209,7 +271,7 @@ export function LikedMixes({ likes, onLoad, onDelete }: { likes: SoundLike[] | n
     <Collapsible title="Liked mixes" meta={likes === null ? 'not connected' : `${likes.length} kept`} storageKey="ozo.streams.cockpit.likes">
       {likes === null ? <p className="dim">The liked mixes aren't answering yet.</p> : <>
         {stations.length > 0 && <Select label="Station" layout="stack" value={station} options={[{ value: AUTO, label: 'Every station' }, ...stations.map((x) => ({ value: x, label: x }))]} onChange={setStation} />}
-        {shown.length === 0 ? <p className="dim">Nothing kept yet. Hit Sounds good when the mix is right.</p> : (
+        {shown.length === 0 ? <p className="dim">Nothing kept yet. Hit Save preset when the mix is right.</p> : (
           <ul className="ck-likes">
             {shown.map((l) => (
               <li key={l.id}>

@@ -82,14 +82,17 @@ export function RunLog({ job, onEnd, max = 400 }: { job: Job | null; onEnd?: (st
   );
 }
 
-/** `wide`: the page may grow past 1180 px (a page built around one big thing, like Streams' previews). */
-export function Page({ title, line, actions, wide = false, children }: { title: string; line?: ReactNode; actions?: ReactNode; wide?: boolean; children: ReactNode }) {
+/** `wide`: the page may grow past 1180 px (a page built around one big thing, like Streams' previews).
+ *  `head={false}`: no page-head block (Streams folds its title/meta into the Autopilot rail under starfield's nav). */
+export function Page({ title, line, actions, wide = false, head = true, children }: { title: string; line?: ReactNode; actions?: ReactNode; wide?: boolean; head?: boolean; children: ReactNode }) {
   return (
-    <section className={wide ? 'page page-wide' : 'page'}>
-      <header className="page-head">
-        <div><h1>{title}</h1>{line && <p className="lede">{line}</p>}</div>
-        {actions && <div className="row">{actions}</div>}
-      </header>
+    <section className={wide ? 'page page-wide' : 'page'} data-head={head ? undefined : 'off'} aria-label={head ? undefined : title}>
+      {head && (
+        <header className="page-head">
+          <div><h1>{title}</h1>{line && <p className="lede">{line}</p>}</div>
+          {actions && <div className="row">{actions}</div>}
+        </header>
+      )}
       {children}
     </section>
   );

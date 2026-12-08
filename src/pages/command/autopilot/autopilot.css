@@ -4,3 +4,134 @@
 .ap-head { display: flex; align-items: center; gap: var(--space-2, 8px); flex-wrap: wrap; }
 .ap-card .dim { color: var(--ink-dim); margin: 0; }
 .ap-small { font-size: var(--text-sm, 13px); }
+
+/* 2nd nav under starfield's st-head (~63px): floating control rail, not a page-head title block. */
+.ap-rail {
+  position: sticky;
+  top: 63px;
+  z-index: 5;
+  margin: 0 calc(-1 * max(var(--space-6), env(safe-area-inset-right))) 8px calc(-1 * max(var(--space-6), env(safe-area-inset-left)));
+  padding: 6px max(var(--space-6), env(safe-area-inset-right)) 6px max(var(--space-6), env(safe-area-inset-left));
+  border-bottom: 1px solid var(--hairline-soft);
+  background: color-mix(in oklab, var(--glass-strong, #0c0c12) 92%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+.st-shell.in-app .ap-rail { top: 0; }
+@media (max-width: 720px) {
+  .ap-rail {
+    margin-left: calc(-1 * max(var(--space-3), env(safe-area-inset-left)));
+    margin-right: calc(-1 * max(var(--space-3), env(safe-area-inset-right)));
+    padding-left: max(var(--space-3), env(safe-area-inset-left));
+    padding-right: max(var(--space-3), env(safe-area-inset-right));
+  }
+}
+.ap-rail[data-steering] { border-bottom-color: color-mix(in srgb, var(--live, #7cf3ff) 45%, transparent); }
+.ap-rail-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.ap-rail-brand {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  flex: none;
+}
+.ap-rail-meta {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  max-width: 28vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.ap-rail-switch {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: rgb(0 0 0 / 0.28);
+  flex: none;
+}
+.ap-rail-opt {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+.ap-rail-opt[aria-checked="true"] { background: var(--ink); color: #05050a; }
+.ap-rail[data-steering] .ap-rail-opt[aria-checked="true"] { background: var(--live, #7cf3ff); }
+.ap-rail-toggle { flex: none; }
+.ap-rail-toggle .toggle-row { padding: 0; gap: 6px; }
+.ap-rail-step { flex: none; min-width: 0; }
+.ap-rail-step .stepper-row { padding: 0; gap: 4px; }
+.ap-rail-find { flex: 1 1 160px; min-width: 140px; max-width: 280px; margin: 0; }
+.ap-rail-find .search-field { margin: 0; }
+.ap-rail-actions { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-left: auto; }
+.ap-rail-more {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink-dim);
+  cursor: pointer;
+  flex: none;
+}
+.ap-rail-more[aria-expanded="true"] { border-color: var(--live, #7cf3ff); color: var(--ink); }
+.ap-rail-panel {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ap-rail-line { margin: 0; font-size: 12.5px; }
+.ap-rail-toggles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 2px 12px;
+}
+.ap-rail-stations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 9rem;
+  overflow: auto;
+}
+.ap-rail-station {
+  appearance: none;
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline-soft);
+  background: transparent;
+  color: var(--ink-dim);
+  cursor: pointer;
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ap-rail-station[data-on] {
+  border-color: var(--live, #7cf3ff);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--live, #7cf3ff) 50%, transparent);
+}
+.ap-rail-station:hover { border-color: color-mix(in srgb, var(--live, #7cf3ff) 55%, transparent); color: var(--ink); }

@@ -89,13 +89,17 @@
 .ck-tune { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr) minmax(260px, 320px); gap: var(--space-3, 12px); align-items: start; }
 @media (max-width: 1280px) { .ck-tune { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ck-tune-mixer { grid-column: 1 / -1; grid-row: 1; } }
 @media (max-width: 760px) { .ck-tune { grid-template-columns: minmax(0, 1fr); } }
-.ck-sound, .ck-auto, .ck-murum, .ck-mixer-wrap, .ck-pops { display: flex; flex-direction: column; gap: var(--space-2, 8px); min-width: 0; }
-.ck-layers { display: flex; flex-direction: column; gap: 2px; }
-.ck-layer { display: grid; grid-template-columns: minmax(0, 1fr); padding-bottom: 4px; border-bottom: 1px solid var(--hairline-soft); }
+.ck-sound, .ck-auto, .ck-murum, .ck-mixer-wrap, .ck-pops { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 36rem; }
+.ck-sound .combobox, .ck-sound .select-row, .ck-sound .slider-row, .ck-sound .toggle-row { max-width: 28rem; }
+.ck-layers { display: flex; flex-direction: column; gap: 2px; max-width: 28rem; }
+.ck-layer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding-bottom: 4px; border-bottom: 1px solid var(--hairline-soft); }
 .ck-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; }
 .ck-checks-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.ck-parts, .ck-vovov { margin: 0; padding: 6px 0 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ck-parts, .ck-vovov { margin: 0; padding: 4px 0 0; border: 0; min-width: 0; max-width: 28rem; display: flex; flex-direction: column; gap: 4px; }
 .ck-parts legend, .ck-vovov legend { padding: 0; font-size: var(--text-sm, 13px); color: var(--ink-dim); }
+.ck-checks { display: flex; flex-direction: column; gap: 2px; max-width: 28rem; }
+.ck-checks-row { flex-direction: row; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.ck-checks-row .checkbox-row { flex: none; margin: 0; padding: 0; }
 .ck-vovov .select-row.stack { padding: 0; }
 .ck-sound .select-row.stack { padding: 0; }
 .ck-moves { display: flex; flex-direction: column; }
@@ -104,7 +108,7 @@
    sits halfway up every fader (0..2). With no meters from the server the strips show none. */
 .ck-mixer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
 .ck-mixer-head > p { margin: 0; flex: 1 1 220px; font-size: 12px; }
-.ck-mixer { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
+.ck-mixer { display: flex; gap: 6px; overflow-x: auto; padding: 4px 4px 6px; }
 .ck-strip { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
 .ck-strip .channel-strip { width: 78px; padding: 8px 4px; }
 .ck-strip[data-off] .channel-strip { opacity: 0.55; }
@@ -277,6 +281,10 @@
 .ck-strip[data-fx] .channel-strip-name, .ck-strip[data-fx] .ck-strip-what { cursor: pointer; }
 .ck-strip[data-fx] .channel-strip-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .dv-title { color: var(--engine, var(--ink)); font-weight: 600; }
+.dv-rail-tools { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.dv-rail-tools > .combobox { flex: 0 1 140px; min-width: 96px; max-width: 180px; }
+.dv-rail-tools .combobox-field { min-height: 28px; }
+.dv-rail-tools .combobox-field input { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
 .dv-engines { display: flex; gap: 4px; flex-wrap: wrap; }
 .dv-engine { font: inherit; font-size: 11.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--hairline-soft); background: transparent; color: var(--ink-dim); cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
 .dv-engine[aria-selected="true"] { color: var(--ink); border-color: var(--engine, var(--info)); background: color-mix(in srgb, var(--engine, var(--info)) 16%, transparent); }
@@ -299,9 +307,8 @@
 .dv-add:hover { color: var(--ink); border-color: var(--engine, var(--info)); }
 .dv-empty { align-self: center; font-size: 12px; margin: 0 8px; }
 
-/* The Apply bar: sticky under the cockpit nav, so it is in view wherever the pickers are scrolled to; two states (what to
-   do, or exactly what will change with Apply and Cancel). */
-.pp-bar { position: sticky; top: 124px; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; min-height: 0; border-radius: 10px; backdrop-filter: blur(14px); }
+/* The Apply bar: sticky under starfield head + Autopilot rail (old cockpit secondary nav is gone). */
+.pp-bar { position: sticky; top: 108px; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; min-height: 0; border-radius: 10px; backdrop-filter: blur(14px); }
 .pp-bar[data-on] { border-color: var(--info, #8fb3ff); box-shadow: 0 8px 24px rgb(0 0 0 / 0.45); }
 .pp-bar-text { display: flex; flex-direction: column; gap: 3px; flex: 1 1 200px; min-width: 0; font-size: 13px; }
 .pp-bar-text b { font-weight: 600; }
@@ -315,6 +322,10 @@
 .dv-strips { flex: 0 1 auto; max-width: 58%; display: flex; align-items: flex-start; gap: 6px; overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; border-right: 1px solid var(--hairline-soft); padding-right: 10px; }
 .dv-strips .ck-mixer { flex-wrap: nowrap; }
 .ck-strip[data-selected] .channel-strip { outline: 2px solid var(--engine, var(--info)); outline-offset: 1px; border-radius: 10px; }
+/* Room for the selected outline so the first/last strip's left/right edge isn't clipped by the scroller. */
+.bottom-panel .hscroll-row .ck-mixer,
+.bottom-panel .tile-body .ck-mixer { padding-inline: 6px; }
+.bottom-panel .hscroll-row { padding-inline: 6px; }
 .dv-strips .ck-strip .channel-strip-name, .dv-strips .ck-strip-what { cursor: pointer; }
 .dv-master { flex: none; align-self: stretch; width: 78px; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 8px; border-radius: 10px; border: 1px solid var(--hairline-soft); background: rgb(255 255 255 / 0.03); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; text-align: center; }
 .dv-master[aria-pressed="true"] { outline: 2px solid var(--info, #8fb3ff); outline-offset: 1px; }
@@ -327,7 +338,7 @@
 .bottom-panel .tile-layout { height: 100%; }
 .dv-on { font-size: 12px; color: var(--engine, var(--ink)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hscroll { position: relative; display: flex; align-items: stretch; gap: 4px; height: 100%; min-width: 0; }
-.hscroll-row { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 6px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--hairline) transparent; padding-bottom: 8px; cursor: grab; }
+.hscroll-row { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 6px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--hairline) transparent; padding: 4px 4px 8px; cursor: grab; }
 .hscroll-row[data-panning] { cursor: grabbing; -webkit-user-select: none; user-select: none; }
 .hscroll-row .ck-mixer { flex-wrap: nowrap; }
 .hscroll-row::-webkit-scrollbar { height: 10px; }
@@ -349,7 +360,9 @@
 .bottom-panel .ck-strip .channel-strip { width: var(--ck-strip-w); }
 .bottom-panel .ck-strip .fader-track { height: var(--ck-fader-h); }
 .bottom-panel .ck-strip .channel-strip-slot[data-slot="inserts"] { height: var(--ck-inserts-h); overflow-y: auto; overflow-x: hidden; justify-content: flex-start; scrollbar-width: thin; }
-.bottom-panel .ck-strip .channel-strip-name { display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bottom-panel .ck-strip .channel-strip-name { display: inline-flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; min-width: 0; overflow: hidden; }
+.bottom-panel .ck-strip .channel-strip-icon { flex: none; }
+.bottom-panel .ck-strip .channel-strip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* the name is in the strip's head; the fader's own "<name> volume" line made strips different heights */
 .bottom-panel .ck-strip .fader-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .bottom-panel .ck-strip-what { display: none; }
@@ -376,20 +389,55 @@ html.stream-backdrop-on .sky-layer { display: none; }
 .steer-opt:focus-visible { outline: 2px solid var(--info, #8fb3ff); outline-offset: 2px; }
 .steer-line { margin: 0; flex: 1 1 220px; font-size: 12.5px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 
-/* The middle (Streams.tsx): Live | Queued | Visual controls as panes (maia-ui TileLayout), filling the space between
-   the page head and the mixer console, each pane scrolling inside itself. */
-/* the nav is gone: a tight head (title, line, buttons on one band), the panes start right under it */
-.st-main:has(.st-middle) { padding-top: 10px; }
-.st-main:has(.st-middle) .page-head { margin-bottom: 10px; }
-.st-middle { height: calc(100dvh - var(--bottom-reserve, 0px) - 156px); min-height: 380px; }
-.st-middle .tile-body { padding: 10px; }
+/* The middle (Streams.tsx): Live | Queued | Visual controls. No page-head / secondary nav — Autopilot rail is the
+   sub-header under st-head (~63px). Keep st-main padding tight so panes sit under the rail. */
+.st-main:has(.st-middle) { padding-top: 0; }
+.st-main:has(.st-middle) .page-head { display: none; } /* belt: Streams uses Page head={false} */
+.page[data-head="off"] { margin-top: 0; }
+.st-middle { height: calc(100dvh - var(--bottom-reserve, 0px) - 118px); min-height: 380px; min-width: 0; overflow: hidden; }
+.st-middle .tile-layout { height: 100%; min-height: 0; min-width: 0; }
+.st-middle .tile { min-height: 0; min-width: 0; overflow: hidden; }
+.st-middle .tile-body { padding: 10px; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; }
 .st-pane-on { font-size: 12px; }
-.st-card[data-part="live"] { padding: 12px; }
-.st-live { display: flex; flex-direction: column; gap: 8px; }
-.st-queue .pp, .st-controls { display: flex; flex-direction: column; gap: 12px; }
-.st-vcontrols { display: flex; flex-direction: column; gap: 14px; }
+.st-apilot { min-width: 0; margin: 0; }
+/* Live matches Queued: flat inside the tile, no nested GlassCard. */
+.st-live { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-width: 100%; }
+.st-live .st-head { gap: 6px 10px; }
+.st-live h2 { margin: 0; font-size: 15px; }
+.st-live .st-thumb { border-radius: 8px; max-width: 100%; }
+.st-live .collapsible-meta { font-family: var(--mono, ui-monospace, monospace); font-size: 11px; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.st-queue .pp, .st-controls { display: flex; flex-direction: column; gap: 12px; min-width: 0; max-width: 100%; }
+.st-vcontrols { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-width: 100%; height: 100%; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.st-apilot { min-width: 0; }
+/* Visuals: same flat language as Queued (title row + body, no second panel chrome). Fits the tile. */
+.st-visuals { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: 100%; flex: 1 1 auto; min-height: 0; }
+.st-visuals-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; flex: none; }
+.st-visuals-title { font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-dim); }
+.st-visuals-meta { font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 8rem; }
 /* in the Queued pane the Apply bar sits with its preview, no need to stick */
 .st-queue .pp-bar { position: static; }
 .ck-strip-add { flex: none; align-self: stretch; width: 36px; border-radius: 10px; border: 1px dashed var(--hairline); background: transparent; color: var(--ink-dim); font-size: 18px; cursor: pointer; }
 .ck-strip-add:hover:not(:disabled) { color: var(--ink); border-color: var(--info, #8fb3ff); }
 .ck-strip-add:disabled { opacity: 0.3; cursor: default; }
+
+/* Effects rail (PopsRail): horizontal strip of effect glyphs to drag onto strips. */
+.ck-pops-rail { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 100%; }
+.ck-pops-rail-row { display: flex; flex-wrap: wrap; gap: 4px; max-height: 7.5rem; overflow: auto; overscroll-behavior: contain; }
+.ck-pops-rail-btn { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--hairline-soft); background: rgb(255 255 255 / 0.03); color: var(--ink-dim); font: inherit; font-size: 11.5px; cursor: grab; }
+.ck-pops-rail-btn:hover { color: var(--ink); border-color: var(--hairline); }
+.ck-pops-rail-btn:active { cursor: grabbing; }
+.ck-pops-rail-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-pops-rail-hint { margin: 0; font-size: 11px; }
+.ck-strip[data-fx-drop] .channel-strip { transition: outline-color 0.12s ease; }
+.ck-fx-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.ck-fx-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Nested mixer chrome: square tiles/EQ cards so corners aren’t double-rounded against the bottom panel. */
+.bottom-panel .dv-device,
+.bottom-panel .dv-eq,
+.bottom-panel .dv-eq .glass-card,
+.bottom-panel .dv-eq .beleb-top.glass-card,
+.tile-body .dv-device { border-radius: 0; }
+.bottom-panel .dv-eq .beleb { gap: 8px; min-width: 0; max-width: 100%; }
+.bottom-panel .dv-eq .glass-card { border-radius: 0; box-shadow: none; }
+.ck-train { display: inline-flex; align-items: center; gap: 6px; }
