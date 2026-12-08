@@ -8,7 +8,7 @@ import { clearNonces, mintNonce } from '../sites/approve';
 import type { Status } from '../sites/index';
 
 const aw = (o: Record<string, unknown>) => ({ commit: 'aaaaaaa', url: 'https://x', smoke: 'pass', summary: 's', approve: '', dist: 'd'.repeat(12), at: '2026-12-07T10:00:00Z', superseded: false, subject: 'Subject', onMain: true, ...o });
-const st = (awaiting: unknown[]) => ({ pipeline: { 'viviv-site': { state: 'idle', error: null, awaiting, gzip: null, build: null, lastSummary: null } } }) as unknown as Status;
+const st = (awaiting: unknown[], live: unknown = {}) => ({ live, pipeline: { 'viviv-site': { state: 'idle', error: null, awaiting, gzip: null, build: null, lastSummary: null } } }) as unknown as Status;
 let dir: string, file: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'inbox-')); file = join(dir, 'in.jsonl'); resetCache(); clearNonces(); });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -21,6 +21,28 @@ describe('deploys', () => {
     expect(items[0]!.older).toBe(2);
   });
   test('a site with no passing build has no row', () => { expect(deployItems(st([aw({ smoke: 'fail' }), aw({ onMain: false })]))).toEqual([]); });
+});
+
+describe('done rows leave', () => {
+  test('a build that is live, or older than what is live, has no row', () => {
+    expect(deployItems(st([aw({ commit: '48b3f80', at: '2026-12-07T23:00:00Z' })], { 'viviv-site': { commit: '74b48d2abc', at: '2026-12-08T01:00:00Z' } }))).toEqual([]);
+    expect(deployItems(st([aw({ commit: '74b48d2', at: '2026-12-08T02:00:00Z' })], { 'viviv-site': { commit: '74b48d2abc', at: '2026-12-08T01:00:00Z' } }))).toEqual([]);
+    expect(deployItems(st([aw({ commit: '9999999', at: '2026-12-08T02:00:00Z' })], { 'viviv-site': { commit: '74b48d2abc', at: '2026-12-08T01:00:00Z' } }))).toHaveLength(1);
+  });
+  test('a merged or closed pull request has no row', async () => {
+    append(checkAsk({ id: 'pr-ozo-37', kind: 'pr', repo: 'viviv-io/ozo', number: 37, title: 't' }).ask as never, file);
+    const out = (state: string): Sh => async () => ({ code: 0, out: JSON.stringify({ state, headRefOid: 'abcdef1', title: 't', statusCheckRollup: [] }) });
+    expect((await inbox({ dir, file, station: async () => null, run: out('MERGED') })).items).toEqual([]);
+    resetCache();
+    expect((await inbox({ dir, file, station: async () => null, run: out('CLOSED') })).items).toEqual([]);
+    resetCache();
+    expect((await inbox({ dir, file, station: async () => null, run: out('OPEN') })).items).toHaveLength(1);
+  });
+  test('the station has no row for a hash it already runs', () => {
+    const o = { data: 'live', status: { runningDir: '~/o', runningHash: '84e0750', loaded: true, targetDir: '~/o', targetHash: '84e0750', targetMain: '', ready: '~/o 84e0750', previous: '', streams: [], build: null }, view: { onTarget: true, prepared: true, upToDate: false, live: [], running: [], canBack: false }, job: null } as never;
+    expect(stationItems(o, '84e075020')).toEqual([]);
+    expect(stationItems(o, '1111111aa')).toHaveLength(1);
+  });
 });
 
 describe('station', () => {

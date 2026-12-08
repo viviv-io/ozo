@@ -78,7 +78,9 @@ export interface Item {
 export function deployItems(st: Status): Item[] {
   const out: Item[] = [];
   for (const [site, p] of Object.entries(st.pipeline)) {
-    const rows = [...p.awaiting].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    // Done or superseded: the build is what production runs now, or it is older than what production runs.
+    const prod = st.live[site], prodAt = Date.parse(prod?.at ?? '') || 0;
+    const rows = p.awaiting.filter((a) => !(prod?.commit && (a.commit === prod.commit || prod.commit.startsWith(a.commit))) && !(prodAt && Date.parse(a.at) < prodAt)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
     const best = rows.find((a) => a.smoke === 'pass' && a.onMain !== false && !a.superseded) ?? rows.find((a) => a.smoke === 'pass' && a.onMain !== false);
     if (!best) continue;
     out.push({ id: `deploy-${site}-${best.commit}`, kind: 'deploy', title: `Go live: ${site}`, detail: `${best.subject ?? best.summary}${best.summary && best.subject ? ` · ${best.summary}` : ''}`, hash: best.commit, at: best.at, older: rows.length - 1, action: { type: 'deploy', site, commit: best.commit, dist: best.dist, url: best.url, smoke: best.smoke } });
@@ -90,7 +92,7 @@ export type Overview = Awaited<ReturnType<typeof station.overview>>;
 /** Station: Prepare when main moved or nothing is prepared; Switch when the station does not run the checkout yet. */
 export function stationItems(o: Overview | null, mainHash: string | null = null): Item[] {
   if (!o || o.data !== 'live' || !o.status || !o.view) return [];
-  const s = o.status, w = o.view, busy = o.job != null && o.job.endedAt == null;
+  const s = o.status, w = { ...o.view, upToDate: o.view.upToDate || (!s.targetMain && !!mainHash && !!s.targetHash && mainHash.startsWith(s.targetHash.slice(0, 7))) }, busy = o.job != null && o.job.endedAt == null;
   const hash = s.targetMain || mainHash || s.targetHash || null;
   const items: Item[] = [];
   const base = { hash, at: null as string | null };
@@ -101,13 +103,14 @@ export function stationItems(o: Overview | null, mainHash: string | null = null)
 }
 
 export function askItems(r: ReturnType<typeof readRecords>, pr: (a: Ask) => Promise<PrInfo | null>): Promise<Item[]> {
-  return Promise.all(r.asks.filter((a) => !r.answers[a.id]).map(async (a): Promise<Item> => {
+  return Promise.all(r.asks.filter((a) => !r.answers[a.id]).map(async (a): Promise<Item | null> => {
     if (a.kind === 'decision') return { id: a.id, kind: 'decision', title: a.title, detail: a.detail, hash: a.hash, at: a.at, action: { type: 'decision', choices: a.choices } };
     const info = await pr(a);
+    if (info && info.state !== 'OPEN') return null;   // merged or closed: done, the row goes
     const hash = info?.head ?? a.hash;
-    const blocked = !info ? 'GitHub did not answer (gh)' : info.state !== 'OPEN' ? `the pull request is ${info.state.toLowerCase()}` : info.checks === 'fail' ? 'a check failed' : info.checks === 'pending' ? 'checks are still running' : undefined;
+    const blocked = !info ? 'GitHub did not answer (gh)' : info.checks === 'fail' ? 'a check failed' : info.checks === 'pending' ? 'checks are still running' : undefined;
     return { id: a.id, kind: 'pr', title: `Merge ${a.repo}#${a.number}: ${info?.title ?? a.title}`, detail: `${a.detail ? `${a.detail} · ` : ''}Checks: ${info ? info.checksText : 'unknown'}. Merge is fast-forward through Umbra (author viviv-io, UTC).`, hash, at: a.at, ...(blocked ? { blocked } : {}), action: { type: 'pr', repo: a.repo, number: a.number, checks: info?.checksText ?? 'unknown' } };
-  }));
+  })).then((l) => l.filter((x): x is Item => x !== null));
 }
 
 export interface PrInfo { state: string; head: string; title: string; checks: 'pass' | 'fail' | 'pending' | 'none'; checksText: string }
@@ -152,7 +155,9 @@ export async function mergePr(a: Ask, hash: string, run: Sh = sh): Promise<{ ok:
   if (info.checks === 'fail' || info.checks === 'pending') return { ok: false, message: `checks are not green (${info.checksText})` };
   const head = (await run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], repo)).out;
   if (head !== 'main') return { ok: false, message: `the clone is on ${head}, not main; nothing was merged` };
-  const f = await run(['git', 'fetch', '-q', 'origin', 'main', `pull/${n}/head`], repo);
+  // Two fetches: with both refs in one fetch, FETCH_HEAD names main, not the pull request.
+  const fm = await run(['git', 'fetch', '-q', 'origin', 'main'], repo);
+  const f = fm.code === 0 ? await run(['git', 'fetch', '-q', 'origin', `pull/${n}/head`], repo) : fm;
   if (f.code !== 0) return { ok: false, message: 'could not fetch the branch from GitHub' };
   const tip = (await run(['git', 'rev-parse', 'FETCH_HEAD'], repo)).out;
   if (!tip.startsWith(hash) && tip !== info.head) return { ok: false, message: 'the fetched branch is not the one you confirmed' };
