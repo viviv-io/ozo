@@ -65,7 +65,29 @@ export interface VovovSound {
   style: string | null;
 }
 
+/** Effect automation, EDM-style (8 Dec 2026: "build in automations for the effects on the instruments ... learning from
+ *  how edm does automations and blending"): moves the engine plays on the sections, each switchable. */
+export const AUTO_MOVES = [
+  { id: 'filterBuild', name: 'Filter build', what: 'high-pass and low-pass sweeps into a drop, open on the downbeat' },
+  { id: 'riser', name: 'Riser', what: 'noise/pitch riser and snare-roll lift over the last bars of a build' },
+  { id: 'sidechain', name: 'Sidechain pump', what: 'pads, bass and texture duck on the kick' },
+  { id: 'throws', name: 'Reverb and delay throws', what: 'a last note or word thrown into a long tail before a gap' },
+  { id: 'wobble', name: 'Wobble', what: 'tempo-synced LFO on the bass filter (dubstep, riddim)' },
+  { id: 'breakdown', name: 'Breakdown fade', what: 'drums out, pads opened and widened, then back in' },
+  { id: 'rides', name: 'Long rides', what: 'slow filter, send and width rides across a whole section' },
+  { id: 'transitions', name: 'Blend transitions', what: 'EQ swaps and filter fades when the blend changes genre (DJ-style)' },
+] as const;
+export type AutoMove = (typeof AUTO_MOVES)[number]['id'];
+
+export interface AutomationSound {
+  on: boolean;
+  /** 0..1: how deep the moves go (0.5 = as designed). */
+  amount: number;
+  moves: Record<AutoMove, boolean>;
+}
+
 export interface StreamSound {
+  automation: AutomationSound;
   /** The mixer: one strip per engine. An off strip makes no sound and starts no voices. */
   engines: Record<EngineId, EngineStrip>;
   vovov: VovovSound;
@@ -87,6 +109,7 @@ export const defaultMurum = (): MurumSound => ({
 
 /** Fewer instruments by default: the arps (the steady blip on nearly every station) are off and the lead sits lower. */
 export const defaultSound = (): StreamSound => ({
+  automation: { on: true, amount: 0.5, moves: Object.fromEntries(AUTO_MOVES.map((m) => [m.id, true])) as Record<AutoMove, boolean> },
   engines: Object.fromEntries(ENGINES.map((e) => [e.id, { on: true, level: 1 }])) as Record<EngineId, EngineStrip>,
   vovov: { amount: 0.5, style: null },
   layers: {
@@ -133,7 +156,11 @@ export function readSound(raw: unknown): StreamSound {
     engines[id] = { on: bool(x.on, d.engines[id].on), level: num(x.level, 0, 2, d.engines[id].level) };
   }
   const v = obj(r.vovov);
+  const a = obj(r.automation);
+  const moves = { ...d.automation.moves };
+  for (const { id } of AUTO_MOVES) moves[id] = bool(obj(a.moves)[id], d.automation.moves[id]);
   return {
+    automation: { on: bool(a.on, d.automation.on), amount: num(a.amount, 0, 1, d.automation.amount), moves },
     engines,
     vovov: { amount: num(v.amount, 0, 1, d.vovov.amount), style: typeof v.style === 'string' && v.style ? v.style : null },
     layers,
@@ -151,6 +178,7 @@ export function mergeSound(cur: StreamSound, patch: unknown): StreamSound {
   const pm = obj(p.murum);
   return readSound({
     ...cur, ...p,
+    automation: { ...cur.automation, ...obj(p.automation), moves: { ...cur.automation.moves, ...obj(obj(p.automation).moves) } },
     engines: Object.fromEntries(ENGINES.map(({ id }) => [id, { ...cur.engines[id], ...obj(obj(p.engines)[id]) }])),
     vovov: { ...cur.vovov, ...obj(p.vovov) },
     layers: Object.fromEntries(MIX_LAYERS.map((l) => [l, { ...cur.layers[l], ...obj(pl[l]) }])),

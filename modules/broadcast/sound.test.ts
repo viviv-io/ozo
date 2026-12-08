@@ -46,3 +46,11 @@ test('likes: kept with their context, found per station', () => {
   expect(likesFor([a, b], { station: 'garage-nights' }).map((l) => l.id)).toEqual(['a']);
   expect(likesFor([a, b], {}).map((l) => l.id)).toEqual(['b', 'a']);
 });
+
+test('automation: on by default, each move switchable', () => {
+  const s = mergeSound(defaultSound(), { automation: { amount: 0.8, moves: { wobble: false } } });
+  expect(s.automation.on).toBe(true);
+  expect(s.automation.amount).toBe(0.8);
+  expect(s.automation.moves.wobble).toBe(false);
+  expect(s.automation.moves.filterBuild).toBe(true);
+});
