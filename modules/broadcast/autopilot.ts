@@ -73,7 +73,7 @@ export const rideHold = (energy: number): number => Math.round(120 - 75 * Math.m
 /** What the pages hear with the blend (GET /api/broadcast/blend?play=1) while the autopilot steers; null: you steer. */
 export interface PilotNow { folof: boolean; scenes: boolean }
 /** The ozo fm station the stream plays (null: its own mix, the blend or Generate), who tuned it and when. */
-export interface Tuned { id: string; at: number; by: 'you' | 'autopilot' }
+export interface Tuned { id: string; at: number; by: 'you' | 'autopilot' | 'chat' }
 
 interface Drift { on: boolean; looks: { id: string; weight: number }[]; follow: boolean; hold: number }
 interface DriftAsk { on?: boolean; replace?: boolean; weights?: Record<string, number>; follow?: boolean; hold?: number }

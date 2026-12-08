@@ -2,13 +2,14 @@
 // for display; a command carries only ids, fixed words or numbers.
 import { findGenre } from './owner';
 import { findFmGenre } from '../fmGenres';
+import { findStation } from './stations';
 
 export type Vibe = 'calm' | 'steady' | 'drive';
 export const VIBES: readonly Vibe[] = ['calm', 'steady', 'drive'];
 export const VOWELS = ['a', 'e', 'i', 'o', 'u'] as const;
 export type Trigger = 'drive' | 'calm' | 'hue' | 'burst';
 /** Every viewer command kind (the registry test checks each has a viewer entry). */
-export const VIEWER_KINDS = ['look', 'vibe', 'vowel', 'next', 'vote', 'theme', 'more', 'nospotlight', 'spotlightok'] as const;
+export const VIEWER_KINDS = ['look', 'vibe', 'vowel', 'next', 'vote', 'theme', 'more', 'genre', 'station', 'stations', 'looks', 'commands', 'nospotlight', 'spotlightok'] as const;
 export type Command =
   | { kind: 'look'; id: string }
   | { kind: 'vibe'; vibe: Vibe }
@@ -18,6 +19,12 @@ export type Command =
   | { kind: 'theme' }
   /** A vote toward a genre in the blend (it leans the blend's weights; it never switches the genre outright). */
   | { kind: 'more'; q: string }
+  /** !genre: the same gentle lean as !more (a vote toward a genre in the blend). */
+  | { kind: 'genre'; q: string }
+  /** An ozo fm station for the stream (synced stations only; a vote in a busy chat). */
+  | { kind: 'station'; id: string }
+  /** The lists, on stream for a few seconds and in a short chat reply. */
+  | { kind: 'stations' } | { kind: 'looks' } | { kind: 'commands' }
   | { kind: 'nospotlight' }
   | { kind: 'spotlightok' };
 export interface Look { id: string; name: string }
@@ -47,6 +54,11 @@ export function parseCommand(text: string, looks: readonly Look[]): Command | nu
     case 'vote': { const n = Number(arg); return n === 1 || n === 2 || n === 3 || n === 4 ? { kind: 'vote', choice: n } : null; }
     case 'theme': return { kind: 'theme' };
     // the words, kept only when they name a genre in either catalogue (the blend resolves them against the one playing)
+    case 'station': { const st = findStation(arg); return st ? { kind: 'station', id: st.id } : null; }
+    case 'stations': return { kind: 'stations' };
+    case 'looks': return { kind: 'looks' };
+    case 'commands': case 'help': return { kind: 'commands' };
+    case 'genre': { const q = arg.replace(/[^a-z0-9 &-]/g, '').trim().slice(0, 32); return q && (findGenre(q) || findFmGenre(q)) ? { kind: 'genre', q } : null; }
     case 'more': { const q = arg.replace(/[^a-z0-9 &-]/g, '').trim().slice(0, 32); return q && (findGenre(q) || findFmGenre(q)) ? { kind: 'more', q } : null; }
     case 'nospotlight': return { kind: 'nospotlight' };
     case 'spotlightok': return { kind: 'spotlightok' };
@@ -82,6 +94,11 @@ export function describe(c: Command, looks: readonly Look[] = []): string {
     case 'vote': return `!vote ${c.choice}`;
     case 'theme': return '!theme';
     case 'more': return `!more ${c.q}`;
+    case 'genre': return `!genre ${c.q}`;
+    case 'station': return `!station ${c.id}`;
+    case 'stations': return '!stations';
+    case 'looks': return '!looks';
+    case 'commands': return '!commands';
     case 'nospotlight': return '!nospotlight';
     case 'spotlightok': return '!spotlightok';
   }
