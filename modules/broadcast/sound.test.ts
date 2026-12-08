@@ -54,3 +54,13 @@ test('automation: on by default, each move switchable', () => {
   expect(s.automation.moves.wobble).toBe(false);
   expect(s.automation.moves.filterBuild).toBe(true);
 });
+
+test('eq: flat master by default; a strip EQ is set whole and removed with null', () => {
+  const d = defaultSound();
+  expect(d.eq.master.bands).toEqual([]);
+  const band = { type: 'bell', freq: 300, gain: -3, q: 1 };
+  const s = mergeSound(d, { eq: { strips: { pipip: { version: 1, bands: [band] } } } });
+  expect(s.eq.strips.pipip?.bands.length).toBe(1);
+  expect(s.eq.master.bands).toEqual([]);
+  expect(mergeSound(s, { eq: { strips: { pipip: null } } }).eq.strips.pipip).toBeUndefined();
+});
