@@ -13,6 +13,8 @@
 // Whose turn it is follows from the last touch and the settings alone (`steering`), so a restart starts the clock again.
 // This file is pure (pages and the server both read it); the server's one autopilot and its routes are in pilot.ts.
 
+import { isVoxelDefaultSeed } from '../folof/drift';
+
 export interface AutopilotSettings {
   /** The autopilot may take over at all. */
   on: boolean;
@@ -115,12 +117,14 @@ export interface Tuned { id: string; at: number; by: 'you' | 'autopilot' | 'chat
 
 interface Drift { on: boolean; looks: { id: string; weight: number }[]; follow: boolean; hold: number }
 interface DriftAsk { on?: boolean; replace?: boolean; weights?: Record<string, number>; follow?: boolean; hold?: number }
+
 /** The autopilot takes folof's drift: on, following the music's sections, over the running set (or `fallback`, the
- *  loved looks, when there is none). Pure (tested). */
+ *  loved looks at weight 1 each, when there is none / still the early voxel seed). Pure (tested). */
 export function rideStart(d: Drift, fallback: readonly string[]): DriftAsk {
-  if (d.on) return { follow: true };
-  const ids = d.looks.length ? null : fallback;
-  return { on: true, follow: true, ...(ids ? { replace: true, weights: Object.fromEntries(ids.map((id) => [id, 1])) } : {}) };
+  const bare = isVoxelDefaultSeed(d.looks);
+  const equal = fallback.length ? { replace: true as const, weights: Object.fromEntries(fallback.map((id) => [id, 1])) } : {};
+  if (d.on) return bare ? { follow: true, ...equal } : { follow: true };
+  return { on: true, follow: true, ...(bare ? equal : {}) };
 }
 /** Puts the drift back as it was before the autopilot took it. Pure (tested). */
 export function rideBack(d: Drift): DriftAsk {

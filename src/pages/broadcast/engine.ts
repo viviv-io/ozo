@@ -17,7 +17,7 @@ import type { LookRow } from '../../../modules/broadcast/looks';
 import type { NextSlot, PageReport } from '../../../modules/broadcast/types';
 import { bugAlpha, Bursts, drawOverlay, H, NO_OWNER, W, type ListCard, type OverlayGlyph, type OverlayState, type OwnerVisuals } from './overlay';
 import { OwnerFx, TAPE_WORKLET, type GenLike, type VoicesApi } from './ownerfx';
-import { driftFirst } from '../../../modules/folof/drift';
+import { driftFirst, isVoxelDefaultSeed, type DriftSettings } from '../../../modules/folof/drift';
 import { ingestUrl, parseFolof, parseVirtual, seedFor, virtualSet, type VirtualOpts } from './virtual';
 import type { StationFolof } from '../../../modules/folof/station';
 import { applyHide } from '../../../modules/broadcast/overlayPick';
@@ -28,7 +28,6 @@ import { buildSpace, correlation, type Space } from './space';
 import { registerTap } from '../../../modules/bus/taps';
 import { blendStep, densityAt, Evolver, fmDensityBias, genreName, morphScale, pickNext, resolveGenre, type BlendView } from '../../../modules/broadcast/blend';
 import { rideBack, rideHold, rideStart, type PilotNow } from '../../../modules/broadcast/autopilot';
-import type { DriftSettings } from '../../../modules/folof/drift';
 import { fmGenre } from '../../../modules/broadcast/fmGenres';
 import { postEvent } from '../../../modules/folof/events';
 import type { FmRadio } from '../../../modules/ozo-fm/engine';
@@ -510,9 +509,13 @@ export class BroadcastEngine {
     if (!was !== !p) this.event('autopilot', p ? 'autopilot: steering' : 'autopilot: you steer');
     const f = this.folof && !this.folof.gone ? this.folof : null;
     if (p?.folof && f) {
+      const loved = (f.constructor as typeof StationFolof).loved();
       if (!this.pilotDrift) {
         this.pilotDrift = { ...f.driftSettings, looks: f.driftSettings.looks.map((l) => ({ ...l })) };
-        f.ask({ drift: rideStart(this.pilotDrift, (f.constructor as typeof StationFolof).loved()) }); this.pilotRideAt = 0;
+        f.ask({ drift: rideStart(this.pilotDrift, loved) }); this.pilotRideAt = 0;
+      } else if (isVoxelDefaultSeed(f.driftSettings.looks)) {
+        // Live recovery: early voxel-only seed still running — expand to equal-weight loved peers without cutting.
+        f.ask({ drift: rideStart({ ...f.driftSettings, on: true }, loved) });
       }
       const now = performance.now();
       if (now - this.pilotRideAt > 10_000) { this.pilotRideAt = now; f.ask({ drift: { hold: rideHold(this.energy) } }); }

@@ -3,14 +3,14 @@
 import { useState } from 'react';
 import { ExperimentalToggle, Note, Select, Slider, useExperimental } from 'maia-ui';
 import { FolofLayer } from './FolofLayer';
-import { PRESETS, presetById } from './presets';
+import { DEFAULT_PRESET, PRESETS, presetById } from './presets';
 import './folof.css';
 
 const KEY = 'ozo.folof.pop.preset';
 
 export function Body() {
   const { on } = useExperimental();
-  const [id, setId] = useState(() => localStorage.getItem(KEY) ?? 'voxel-chrome');
+  const [id, setId] = useState(() => localStorage.getItem(KEY) ?? DEFAULT_PRESET);
   const [strength, setStrength] = useState(() => presetById(id)?.strength ?? 0.7);
   const pick = (v: string) => { localStorage.setItem(KEY, v); setId(v); setStrength(presetById(v)?.strength ?? 0.7); };
   return (
@@ -26,4 +26,4 @@ export function Body() {
   );
 }
 
-export function Strip() { return <span className="folof-strip">{presetById(localStorage.getItem(KEY) ?? 'voxel-chrome')?.name ?? 'folof look'}</span>; }
+export function Strip() { return <span className="folof-strip">{presetById(localStorage.getItem(KEY) ?? DEFAULT_PRESET)?.name ?? 'folof look'}</span>; }
