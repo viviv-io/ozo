@@ -44,6 +44,7 @@ export class ChipPlayer {
     if (!this.ctx) {
       this.ctx = new AudioContext({ latencyHint: 'interactive' });
       this.master = new Master(this.ctx, this.volume);
+      this.master!.label = 'pipip';
       this.loading = this.ctx.audioWorklet.addModule(PROCESSOR_URL.href);
     }
     if (this.ctx.state === 'suspended') await this.ctx.resume();

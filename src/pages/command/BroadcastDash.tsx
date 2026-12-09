@@ -165,7 +165,7 @@ function Health({ s, frameT, remote }: { s: StationStatus | null; frameT: number
   const setSp = (v: { on: boolean; amount: number }) => { setSpace(v); void post('/api/broadcast/feed/settings', { space: v }); };
   const level = (db: number) => Math.max(0, Math.min(1, (db + 60) / 60));
   return <>
-    <div className="bd-grid">
+    <div className="bd-health-tiles">
       <GlassCard variant="panel" className="bd-card">
         <h2>What goes out</h2>
         {remote ? <p className="bd-note">The preview shows on the station itself.</p> : <Preview frameT={frameT} on={Boolean(p)} />}
@@ -215,7 +215,7 @@ function Health({ s, frameT, remote }: { s: StationStatus | null; frameT: number
         <p className="bd-note">Fresh songs haven't played inside the no-repeat window; once they run out, Generate fills.</p>
       </GlassCard>
     </div>
-    <div className="bd-grid">
+    <div className="bd-health-sparks">
       <Spark label="Bitrate" points={h} pick={(x) => x.kbps} unit=" kb/s" min={0} />
       <Spark label="Frames/s" points={h} pick={(x) => x.fps} unit="" min={0} />
       <Spark label="RMS" points={h} pick={(x) => x.rms} unit=" dB" />
@@ -365,6 +365,7 @@ function StreamOutRow({ s }: { s: StationStatus | null }) {
     {o.device ? <Badge tone={/blackhole/i.test(o.device.label) ? 'live' : 'warn'} dot>Stream audio → {o.device.label || 'an unnamed output'}</Badge> : <Badge tone="error" dot>Stream audio: no output device</Badge>}
     {o.needsPermission && <Badge tone="warn">On the output page, click Allow audio devices (once)</Badge>}
     {!o.needsPermission && !o.blackhole && <Badge tone="error">BlackHole 2ch not found: the capture gets no sound</Badge>}
+    {(o.needsPermission || !o.device || !o.blackhole) && <LinkButton href="#/broadcast?devices=1" variant="pill" size="sm">Allow audio devices</LinkButton>}
     {o.devices.length > 0 && !o.needsPermission && <Select label="Stream audio to" value={o.device?.id ?? ''} onChange={(id: string) => { const d = o.devices.find((x) => x.id === id); if (d) void post('/api/broadcast/sink', d).catch(() => {}); }}
       options={[...(o.device ? [] : [{ value: '', label: 'Pick an output' }]), ...o.devices.map((d) => ({ value: d.id, label: d.label || 'Unnamed output' }))]} />}
     <span className="dim">Hear it here stays on the default output.</span>

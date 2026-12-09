@@ -22,6 +22,7 @@ import type { ChatController } from './chat/controller';
 import { BlendStore } from './blend';
 import { steeredBlend } from './autopilot';
 import { pilot, pilotRoutes } from './pilot';
+import { ownMixInstruments, stationInstrumentPatch } from './stationInstruments';
 import { SoundStore } from './soundStore';
 import { voiceCatalog, voiceName } from '../ozo-fm/leadPick';
 
@@ -38,6 +39,8 @@ export const blend = (G.__ozoBlend ??= new BlendStore(readJson(BLEND_FILE), (s) 
 const SOUND_FILE = join(DATA, 'sound.json'), LIKES_FILE = join(DATA, 'sound-likes.json');
 const saveJson = (f: string, v: unknown, what: string) => { try { mkdirSync(DATA, { recursive: true }); writeFileSync(f, JSON.stringify(v, null, 2) + '\n'); } catch (e) { station.log.add('warn', `${what}: could not save (${(e as Error).message})`); } };
 export const sound = (G.__ozoSound ??= new SoundStore(readJson(SOUND_FILE), readJson(LIKES_FILE), (s) => saveJson(SOUND_FILE, s, 'sound'), (l) => saveJson(LIKES_FILE, l, 'sound likes')));
+// A new station puts its own instruments back (the cockpit's last mix does not carry over).
+pilot.onTuned = (id) => { const patch = id ? stationInstrumentPatch(id) : ownMixInstruments(); if (patch) sound.set(patch); };
 /** The lead voices the cockpit can offer (leadPick's catalog), pipip first. */
 const leadVoices = () => [{ id: 'pipip', name: 'pipip · chip', engine: 'chip' }, ...voiceCatalog().map((v) => ({ id: v.id, name: voiceName(v), engine: v.engine }))];
 export const chat = (G.__ozoChat ??= makeController({ genreVote: (u, g) => blend.vote(u, g), looks: onAirLooks, songs: () => (feed?.onAir() ?? []).map((t) => ({ id: t.id, title: t.title })), dataDir: DATA, ownerMods: () => readConfig().chat.ownerMods, onOwner: (kind) => pilot.touch(`chat !${kind}`), stationPick: (id) => pilot.tune(id, 'chat'), tuned: () => pilot.tuned?.id ?? null, reply: (platform, text) => { if (platform === 'twitch') chat.twitch?.say(text); }, theme: () => feed?.cat.settings.overlay.theme ?? 'D' }));

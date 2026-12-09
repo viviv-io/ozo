@@ -59,7 +59,7 @@ export function voiceCatalog(): LeadVoice[] {
 export const voiceName = (v: LeadVoice): string => `${v.preset} · ${ENGINE_LABEL[v.engine].split(' ')[0]}`;
 
 /** Genres that really are chip: pipip leads them, unchanged. */
-export const CHIP_GENRES: ReadonlySet<string> = new Set(['chiptune-keygen-tracker', 'hyperpop', 'chip-metal', 'chip-deathcore']);
+export const CHIP_GENRES: ReadonlySet<string> = new Set(['chiptune-keygen-tracker', 'hyperpop', 'chip-metal', 'chip-deathcore', 'chip-gabber', 'chip-hardcore', 'acid-blast', 'acid-chug', 'chip-swing', 'chip-jump', 'chip-amen', 'chip-rinse', 'chip-dembow', 'chip-baile']);
 /** A blend with this much weight in chip genres keeps pipip. */
 export const CHIP_KEEP = 0.4;
 
@@ -80,6 +80,8 @@ export const FAMILY_VOICES: Record<string, W> = {
   'jazz-adjacent': [['ziriz-tine', 5], ['humuh-organ', 2], ['tabat-keys', 2]],
   'swing / big band': [['ziriz-brass', 5], ['wawaw-brass', 4], ['humuh-organ', 2], ['ziriz-tine', 1]],
   'world rhythms': [['ziriz-bell', 3], ['humuh-organ', 2], ['wawaw-pluck', 2], ['ziriz-tine', 2]],
+  'vox / dream': [['humuh-hollow', 5], ['humuh-bell', 3], ['ziriz-bell', 2]],
+  'hypno / trance': [['humuh-hollow', 5], ['humuh-bell', 4], ['ziriz-bell', 2]],
   others: [['wawaw-brass', 2], ['ziriz-brass', 2], ['tabat-keys', 2], ['humuh-hollow', 1]],
 };
 /** Genres whose character says more than their family. */

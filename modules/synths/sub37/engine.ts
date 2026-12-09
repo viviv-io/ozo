@@ -43,6 +43,7 @@ export class Sub37Synth implements SynthEngine {
     if (!this.ctx) {
       const ctx = (this.ctx = this.host?.ctx ?? new AudioContext({ latencyHint: 'interactive' }));
       this.master = new Master(ctx, this.volume, this.host?.dest);
+      this.master!.label = this.name;
       if (this.insert) this.master.setInsert(this.insert);
       void ctx.audioWorklet.addModule(PROCESSOR_URL.href).then(() => {
         const node = new AudioWorkletNode(ctx, 'sub37-synth', {

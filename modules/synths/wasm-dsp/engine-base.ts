@@ -80,6 +80,7 @@ export abstract class WasmEngine implements SynthEngine, Patchable {
     if (!this.ctx) {
       const ctx = (this.ctx = this.host?.ctx ?? new AudioContext({ latencyHint: 'interactive' }));
       this.master = new Master(ctx, this.volume, this.host?.dest);
+      this.master!.label = this.name;
       if (this.insert) this.master.setInsert(this.insert);
       const s = this.spec;
       void Promise.all([loadWasm(s.wasm), ctx.audioWorklet.addModule(s.processor.href)]).then(([module]) => {

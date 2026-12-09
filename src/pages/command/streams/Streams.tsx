@@ -181,7 +181,7 @@ export default function Streams() {
       {/* One TileLayout for the whole cockpit (Live + Visuals + Mixer): Split right / Split down / drag-dock H or V. */}
       <div className="st-cockpit" data-on-air={live.length > 0 || undefined}>
         {d?.manager && d.rows.length === 0 && <EmptyState title="No streams yet">Add one: it renders headless and records to a local file until you take it live.</EmptyState>}
-        {main && <TileLayout label="Streams cockpit" storageKey="ozo.streams.cockpit.tiles:v3" initial={COCKPIT_TILES} stackBelow={760} reveal={reveal} dismiss={dismiss} pickMode="free" panes={{
+        {main && <TileLayout label="Streams cockpit" storageKey="ozo.streams.cockpit.tiles:v4" initial={COCKPIT_TILES} stackBelow={760} reveal={reveal} dismiss={dismiss} pickMode="free" panes={{
           live: { title: 'Live', tools: <span className="dim st-pane-on">{main.spec.id}</span>, render: () => <StreamCard r={main} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} part="live" /> },
           queue: { title: 'Queued', render: () => <StreamCard r={main} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} part="queue" /> },
           controls: { title: 'Visual controls', render: () => (

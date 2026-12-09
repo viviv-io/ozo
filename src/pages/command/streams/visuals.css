@@ -17,6 +17,7 @@
   max-width: 100%;
 }
 .vz-row > * { min-width: 0; max-width: 100%; }
+.vz-hold-label { margin: 0; font-size: 0.72rem; }
 .vz-cuts {
   display: flex;
   flex-wrap: wrap;

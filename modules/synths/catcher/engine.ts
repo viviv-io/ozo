@@ -139,6 +139,7 @@ export class CatcherEngine implements SynthEngine, Patchable {
     if (!this.ctx) {
       const ctx = this.ctx = this.host?.ctx ?? new AudioContext({ latencyHint: 'interactive' });
       this.master = new Master(ctx, this.volume, this.host?.dest);
+      this.master!.label = this.name;
       this.lofi = createRackNode(ctx, { rack: lofiRack(this.values) });
       this.applyInsert();
       for (const e of [this.sampler, this.grains]) { e.hostIn(ctx, this.master.input); e.setVolume(0.9); e.start(); }

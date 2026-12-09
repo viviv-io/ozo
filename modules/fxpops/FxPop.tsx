@@ -54,6 +54,8 @@ export function Meters({ store }: { store: FxPopStore }) {
 /** Where the effect works (a mixer node, or a captured buffer), its on/off buttons and what it is on now. */
 export function Where({ store }: { store: FxPopStore }) {
   const s = useSyncExternalStore(store.subscribe, store.get, store.get);
+  // An effect already sitting on the master picks up instruments that were playing before it was put on.
+  useEffect(() => { if (s.where === 'bus' && s.attached) store.attach(s.target); }, [store, s.where, s.attached, s.target]);
   return (
     <>
       <Segmented label="Works on" value={s.where} onChange={(w) => store.choose(w)}

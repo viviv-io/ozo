@@ -11,11 +11,11 @@ import { airWords, playlistUrl, readPlaylist, staleAfter } from './live';
 const H = 3600_000;
 
 describe('stations', () => {
-  it('has eighteen stations: sixteen synced on the shipped playlists, two live', () => {
-    expect(STATIONS.map((s) => s.id)).toEqual(['garage-nights', 'deep-and-dubby', 'warp-field', 'hyper-bloom', 'amen-rinse', 'footwork-circle', 'slow-tide', 'dust-and-tape', 'sunday-house', 'night-shift', 'broken-glass', 'pixel-pop', 'low-pressure', 'neon-dusk', 'pulse-pit', 'retro-swing', 'ozo-live', 'void-token']);
-    expect(STATIONS.filter((s) => s.kind === 'synced').length).toBe(16);
-    expect(new Set(STATIONS.map((s) => s.title)).size).toBe(18);
-    expect(new Set(STATIONS.filter((s) => s.seed !== undefined).map((s) => s.seed)).size).toBe(16);
+  it('has twenty-five stations: twenty-three synced on the shipped playlists, two live', () => {
+    expect(STATIONS.map((s) => s.id)).toEqual(['garage-nights', 'deep-and-dubby', 'warp-field', 'hyper-bloom', 'amen-rinse', 'footwork-circle', 'slow-tide', 'dust-and-tape', 'sunday-house', 'night-shift', 'broken-glass', 'pixel-pop', 'low-pressure', 'neon-dusk', 'pulse-pit', 'retro-swing', 'square-wall', 'acid-blast', 'chip-parlour', 'byte-jungle', 'dembow-chip', 'vowel-dream', 'theta-hush', 'ozo-live', 'void-token']);
+    expect(STATIONS.filter((s) => s.kind === 'synced').length).toBe(23);
+    expect(new Set(STATIONS.map((s) => s.title)).size).toBe(25);
+    expect(new Set(STATIONS.filter((s) => s.seed !== undefined).map((s) => s.seed)).size).toBe(23);
     for (const s of STATIONS.filter((x) => x.kind === 'synced')) {
       expect(SHIPPED_PLAYLISTS.some((p) => p.id === s.playlist)).toBe(true);
       expect(Number.isInteger(s.seed)).toBe(true);
@@ -332,6 +332,34 @@ const CORNER: Record<string, string[]> = {
  "retro-swing": [
   "swing-era",
   "big-band"
+ ],
+ "square-wall": [
+  "chip-gabber",
+  "chip-hardcore"
+ ],
+ "acid-blast": [
+  "acid-blast",
+  "acid-chug"
+ ],
+ "chip-parlour": [
+  "chip-swing",
+  "chip-jump"
+ ],
+ "byte-jungle": [
+  "chip-amen",
+  "chip-rinse"
+ ],
+ "dembow-chip": [
+  "chip-dembow",
+  "chip-baile"
+ ],
+ "vowel-dream": [
+  "throat-break",
+  "glass-clean"
+ ],
+ "theta-hush": [
+  "hypno-theta",
+  "hypno-drift"
  ]
 };
 

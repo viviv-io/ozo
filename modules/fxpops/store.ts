@@ -6,6 +6,7 @@
 // Meters read the rack's input and output. Settings changes go straight to the live rack, and the graph slot's saved
 // state is kept in step so a rebuilt chain starts where the pop is.
 import { MASTER, routing, routingStarted } from '../bus';
+import { pullSpeakersOntoBus } from '../bus/pull';
 import type { RackNode } from '../fx/node';
 import { createRackNode } from '../fx/node';
 import { decodeAudio, takeCapture, type Taken } from '../pops/capture';
@@ -72,7 +73,12 @@ export class FxPopStore {
     this.stopBuffer();
     const r = routing();
     void (r.ctx as AudioContext).resume?.();
-    if (this.live && this.live.target === target && r.inserts(target).some((s) => s.slot === this.live!.slot)) return;
+    try { pullSpeakersOntoBus(); } catch { /* the insert still goes on; the note below covers an empty bus */ }
+    if (this.live && this.live.target === target && r.inserts(target).some((s) => s.slot === this.live!.slot)) {
+      const heard = r.graph.nodes.some((n) => n.kind === 'channel' && !n.id.startsWith('pop:'));
+      if (heard) this.set({ problem: null });
+      return;
+    }
     this.detach();
     let slot = '';
     r.update((g) => { slot = g.addInsert(target, 'fx.rack', this.rack()).id; });

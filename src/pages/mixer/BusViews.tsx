@@ -9,6 +9,7 @@ import {
 import {
   busRouted, CpuMeter, dbText, dbToFader, faderToDb, insertTypes, LoudnessMeter, makeNode, MASTER, routing, setBusRouted, type Level, type RouteNode,
 } from '../../../modules/bus';
+import { pullSpeakersOntoBus } from '../../../modules/bus/pull';
 
 const KIND: Record<RouteNode['kind'], string> = { channel: 'Channel', group: 'Group', aux: 'Aux', master: 'Master' };
 /** kerek effects offered straight from the insert picker: a one-slot FX rack, fully wet on aux returns. */
@@ -195,7 +196,7 @@ export function RoutingView() {
   return (
     <>
       <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
-        <Toggle label="Route sources through the bus" description="The Instruments player, Generate, the shared player and the Mixer’s stems mount on the routing core. Takes effect for engines started after this (reload to apply everywhere)." checked={flag} onChange={(on) => { setBusRouted(on); setFlag(on); }} />
+        <Toggle label="Route sources through the bus" description="Instruments already playing move onto the bus now. Generate, the shared player and the Mixer’s stems follow for engines started after this." checked={flag} onChange={(on) => { if (on) pullSpeakersOntoBus(); else setBusRouted(false); setFlag(on); }} />
         <PrimaryButton size="sm" onClick={() => void r.resume()}>{r.ctx.state === 'running' ? 'Audio on' : 'Start audio'}</PrimaryButton>
       </div>
       <Meters />

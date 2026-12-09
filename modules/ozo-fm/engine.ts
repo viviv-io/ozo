@@ -22,7 +22,8 @@ import type { HoloSignal } from '../holo/signal';
 import { Composer, ROWS, songOf, type Phrase, type Sweep } from './compose';
 import { FM_ENGINES, gatePhrase, PAD_ENGINE_STRIP, stripOn, voxBoostOf, type FmEngine, type Gate } from './gate';
 import { louder, MeterTap, type Level } from '../broadcast/meterTap';
-import { voxLive, writeVox } from './vovov';
+import { twinPart, voxLive, writeVox } from './vovov';
+import { BinauralBed, binauralOf } from './binauralBed';
 import { LEAD_BUS_GAIN } from './leadPick';
 import { blendAt, lead, travel, type PadEngine } from './genres';
 import { Strain } from './tier';
@@ -105,6 +106,10 @@ export class FmRadio {
   private get target2(): { x: number; y: number } | null { return this.targets.explore ?? this.targets.playlist; }
   private analyser: AnalyserNode | null = null;
   private vovov: VoxLayer | null = null;
+  /** The second vovov (a counter-melody on its own preset). Loads only when a phrase has one. */
+  private vovov2: VoxLayer | null = null;
+  /** Hypno stations: the binaural sines. Silent until a phrase asks. */
+  private binaural: BinauralBed | null = null;
   /** vovov's boost from the playlist stop (1: the genre matrix's own weight). Part of the composition (in the path). */
   private voxBoost = 1;
   private seq: Sequencer | null = null;
@@ -239,7 +244,7 @@ export class FmRadio {
     // the phrase not yet sounding gets its part again (writeVox is seeded by the phrase, so the composer stays put)
     const i = this.seq ? 1 - this.seq.order : 1;
     this.slots[i] = this.withVox(this.slots[i]!);
-    if (this.seq) { this.seq.setSong(this.song()); this.vovov?.prepare(this.gated(this.slots[i]!).vox ?? null); }
+    if (this.seq) { this.seq.setSong(this.song()); const v = this.gated(this.slots[i]!).vox ?? null; this.vovov?.prepare(v); this.vovov2?.prepare(v ? twinPart(v) : null); }
   }
   /** A phrase's vovov part under the stream's amount and style. */
   private withVox(p: Phrase): Phrase {
@@ -384,6 +389,8 @@ export class FmRadio {
     this.leads?.stop();
     this.breaks?.stop();
     this.vovov?.stop();
+    this.vovov2?.stop();
+    this.binaural?.stop(ctx.currentTime);
     this.held = null;
     this.now = [];
     setTimeout(() => { if (!this.timer) { this.chip?.port.postMessage({ type: 'flush' }); this.drums?.clear(); this.texture?.stop(); if (!this.host) void ctx.suspend(); } }, 400);
@@ -438,6 +445,8 @@ export class FmRadio {
     const voxBus = bus(VOX_BUS.gain, 'vox', filt('highshelf', VOX_BUS.deessHz, 0.707, VOX_BUS.deessDb), filt('lowpass', VOX_BUS.lowpassHz, 0.5));
     this.stripNodes.vovov = this.lastStrip!;
     this.vovov = new VoxLayer(ctx, this.auto.strip(ctx, 'vox', voxBus, tlp)); // [automation] strip
+    this.vovov2 = new VoxLayer(ctx, voxBus);
+    this.binaural = new BinauralBed(ctx, tlp);
     this.sendNodes.push(send(this.stripNodes.vovov!, 0.6));
 
     // pipip: the chip core in its worklet, NES-like (two pulses, triangle, noise), set up as pipip's own player does.
@@ -474,7 +483,7 @@ export class FmRadio {
     for (const s of this.slots) this.prepareNext(s);
     this.applyTune();
     this.applyStrips();
-    this.vovov.prepare(this.gated(this.slots[0]).vox ?? null);
+    { const v = this.gated(this.slots[0]).vox ?? null; this.vovov.prepare(v); this.vovov2.prepare(v ? twinPart(v) : null); }
   }
 
   /**
@@ -607,7 +616,7 @@ export class FmRadio {
   /** Lite: fewer engines from the next phrase (vovov, the breaks layer and the atmosphere return stop). */
   setLite(on: boolean): void {
     this.lite = on;
-    if (on) { this.vovov?.stop(); this.breaks?.stop(); for (const s of this.sends) s.node.gain.value = 0; }
+    if (on) { this.vovov?.stop(); this.vovov2?.stop(); this.breaks?.stop(); for (const s of this.sends) s.node.gain.value = 0; }
   }
   get isLite(): boolean { return this.lite; }
 
@@ -651,7 +660,7 @@ export class FmRadio {
         this.slotGen[1 - slot] = this.gen;
         this.seq!.setSong(this.song());
         this.prepareNext(this.slots[1 - slot]!);
-        this.vovov?.prepare(this.gated(this.slots[1 - slot]!).vox ?? null);
+        { const v = this.gated(this.slots[1 - slot]!).vox ?? null; this.vovov?.prepare(v); this.vovov2?.prepare(v ? twinPart(v) : null); }
       }
       this.seq!.groove = p.groove ? [...p.groove] : null;
       this.drums?.setKit(p.kit);
@@ -667,7 +676,11 @@ export class FmRadio {
     if (r % 16 === 0) this.pads?.chord(p.padEngine, p.pad[r / 16] ?? [], t);
     this.leads?.row(p.lead, r, t, d);
     for (const h of p.drums[r] ?? []) this.drums?.hit(h, t);
-    if (!this.lite) this.vovov?.row(p.vox ?? null, r, t, p.tempo);
+    if (!this.lite) {
+      this.vovov?.row(p.vox ?? null, r, t, p.tempo);
+      this.vovov2?.row(p.vox ? twinPart(p.vox) : null, r, t, p.tempo);
+    }
+    if (r === 0) this.binaural?.follow(binauralOf(p.blend), t);
     this.transitionStep(t);
 
     const nextP = r + 1 < ROWS ? p : this.gated(this.slots[1 - slot]!);
@@ -888,6 +901,8 @@ export class FmRadio {
     this.pads?.stop();
     this.leads?.stop();
     this.vovov?.stop();
+    this.vovov2?.stop();
+    if (this.ctx) this.binaural?.stop(this.ctx.currentTime);
     this.held = null;
     this.now = [];
   }

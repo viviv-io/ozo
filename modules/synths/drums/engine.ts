@@ -58,6 +58,7 @@ export class DrumMachine implements SynthEngine {
     if (!this.ctx) {
       const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' }));
       this.master = new Master(ctx, this.volume);
+      this.master!.label = this.name;
       void ctx.audioWorklet.addModule(PROCESSOR_URL.href).then(() => {
         this.node = new AudioWorkletNode(ctx, 'drum-core', { numberOfInputs: 0, outputChannelCount: [2] });
         this.node.connect(this.master!.input);

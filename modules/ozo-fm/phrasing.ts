@@ -22,15 +22,16 @@ export type Phrasing = 'short' | 'long' | 'epic';
 export const PHRASING: Readonly<Record<string, Phrasing>> = {
   // 16-bar arcs: drones, slow dub, liquid, and the metal's twin-lead epics.
   'ambient-drone': 'epic', 'ambient-bass': 'epic', 'vaporwave': 'epic', 'dub-techno': 'epic', 'liquid-dnb': 'epic', 'ambient-glitch': 'epic',
-  'chip-metal': 'epic',
+  'chip-metal': 'epic', 'acid-blast': 'epic', 'glass-clean': 'epic', 'hypno-theta': 'epic', 'hypno-drift': 'epic',
   // 8-bar periods.
   'trip-hop': 'long', 'synthwave-darksynth': 'long', 'wave': 'long', 'melodic-dubstep': 'long', 'deep-dubstep': 'long',
   'witch-house': 'long', 'dub-reggae': 'long', 'chip-deathcore': 'long',
   'swing-era': 'long', 'big-band': 'long',
+  'chip-gabber': 'long', 'acid-chug': 'long', 'chip-swing': 'long', 'throat-break': 'long',
 };
 
 /** Genres whose lead is doubled a third under (twin guitars) and gets shred runs. */
-export const TWIN: ReadonlySet<string> = new Set(['chip-metal', 'chip-deathcore']);
+export const TWIN: ReadonlySet<string> = new Set(['chip-metal', 'chip-deathcore', 'chip-gabber', 'acid-blast', 'acid-chug']);
 
 /** The blend's phrasing: the weighted vote of its genres (epic counts as long too). */
 export function phrasingOf(b: Pick<Blend, 'weights'>): Phrasing {

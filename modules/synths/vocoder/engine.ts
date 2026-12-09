@@ -51,6 +51,7 @@ export class VocoderEngine implements SynthEngine {
       const ctx = new AudioContext({ latencyHint: 'interactive' });
       this.ctx = ctx;
       this.master = new Master(ctx, this.volume);
+      this.master!.label = this.name;
       if (this.insert) this.master.setInsert(this.insert);
       this.carrierBus = ctx.createGain();
       this.talkerBus = ctx.createGain();

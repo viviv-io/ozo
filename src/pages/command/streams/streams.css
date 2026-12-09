@@ -196,6 +196,12 @@
 .pp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--hairline-soft); background: var(--glass-strong, rgb(20 24 40 / 0.92)); }
 .pp-bar-line { flex: 1 1 140px; min-width: 0; font-size: 12px; }
 .pp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; max-height: 360px; overflow: auto; padding: 2px; }
+.pp-look-box { min-height: 0; }
+.pp-look-box .pp-grid { height: 100%; max-height: none; box-sizing: border-box; }
+.pp-look-resize { height: 14px; margin: 2px 28px 0; display: flex; align-items: center; justify-content: center; cursor: ns-resize; touch-action: none; }
+.pp-look-resize span { width: 64px; height: 5px; border-radius: 999px; background: var(--ink-dim); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55); }
+.pp-look-resize:hover span, .pp-look-resize:focus-visible span { background: var(--ink); }
+.pp-look-resize:focus-visible { outline: none; }
 .pp-grid-wide { grid-template-columns: minmax(0, 1fr); max-height: none; }
 .pp-hover { display: contents; }
 .pp-grid .thumb-card { width: 100%; }
@@ -366,6 +372,8 @@
 .dv-strips { flex: 0 1 auto; max-width: 58%; display: flex; align-items: flex-start; gap: 6px; overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; border-right: 1px solid var(--hairline-soft); padding-right: 10px; }
 .dv-strips .ck-mixer { flex-wrap: nowrap; }
 .ck-strip[data-selected] .channel-strip { outline: 2px solid var(--engine, var(--info)); outline-offset: 1px; border-radius: 10px; }
+.ck-strip[data-drop] .channel-strip { outline: 2px dashed var(--info, #8fb3ff); outline-offset: 2px; }
+.ck-strip .channel-strip-head { cursor: grab; }
 /* Room for the selected outline so the first/last strip's left/right edge isn't clipped by the scroller. */
 .bottom-panel .hscroll-row .ck-mixer,
 .bottom-panel .tile-body .ck-mixer { padding-inline: 6px; }
@@ -559,6 +567,11 @@ html.stream-backdrop-on .st-banner { position: relative; z-index: 1; }
 .st-middle, .st-cockpit { height: calc(100dvh - 118px - var(--space-3, 12px)); min-height: 420px; min-width: 0; overflow: hidden; }
 .st-middle .tile-layout, .st-cockpit .tile-layout { height: 100%; min-height: 0; min-width: 0; }
 .st-middle .tile, .st-cockpit .tile { min-height: 0; min-width: 0; overflow: hidden; }
+/* The shader sits behind these panes. maia-ui's tile is almost clear (1.5% white), so the look reads through the
+   controls. Keep the windows nearly solid. */
+.st-middle .tile, .st-cockpit .tile {
+  background: rgb(8 8 12 / 0.97);
+}
 .st-cockpit .tile-layout > .tile,
 .st-cockpit .tile-layout .split-pane-a > .tile,
 .st-cockpit .tile-layout .split-pane-b > .tile { border-radius: 0; border-left: 0; border-right: 0; }
@@ -621,9 +634,6 @@ html.stream-backdrop-on .st-banner { position: relative; z-index: 1; }
 /* One grip for every strip: sits on the seam under the effects. Dragging it drops all the faders together. */
 .ck-split { position: absolute; z-index: 8; left: 28px; right: 28px; height: 18px; top: 0; display: flex; align-items: center; justify-content: center; cursor: ns-resize; touch-action: none; pointer-events: auto; }
 .ck-split span { width: 64px; height: 5px; border-radius: 999px; background: var(--ink-dim); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55); }
-.dv-hear { display: inline-flex; align-items: center; gap: 8px; }
-.dv-hear .slider-row { width: 108px; min-height: 0; margin: 0; padding: 0; gap: 4px; }
-.dv-hear .slider-value { font-size: 10.5px; min-width: 2.4em; }
 .ck-split:hover span, .ck-split:focus-visible span { background: var(--ink); }
 .ck-split:focus-visible { outline: none; }
 .dv-strips-pane .hscroll { flex: 1 1 auto; min-height: 0; }

@@ -26,9 +26,9 @@ export interface StationDef {
 /** The shared clock's start: every synced station's loop 0 began at midnight UTC on 1 Dec 2026. */
 export const EPOCH = Date.UTC(2026, 11, 1);
 
-/** The eighteen stations, in the order the home lists them (sixteen synced, then the two broadcast ones; the first
- *  four synced ones and the broadcasts are from 6 Dec 2026, the next ten from 7 Dec 2026, Pulse pit, the chip metal
- *  one, from 8 Dec 2026, Retro swing from 8 Dec 2026). The broadcast one with his
+/** The twenty-five stations, in the order the home lists them (twenty-three synced, then the two broadcast ones; the first
+ *  four synced ones and the broadcasts are from 6 Dec 2026, the next ten from 7 Dec 2026, Pulse pit and Retro swing
+ *  from 8 Dec 2026, the seven after those from 9 Dec 2026). The broadcast one with his
  *  own songs keeps its id from the Parcel; its shown title stays plain (the built page never names his music project,
  *  see check-dist). Each synced station's stops are chosen so the blend under them stays in its own corner of the
  *  genre map (stations.test.ts checks every stop against the station's `genres`). */
@@ -49,6 +49,13 @@ export const STATIONS: readonly StationDef[] = [
   { id: 'neon-dusk', title: 'Neon dusk', kind: 'synced', line: 'Synthwave, darksynth, witch house', playlist: 'neon-dusk', seed: 0x6a7a0e },
   { id: 'pulse-pit', title: 'Pulse pit', kind: 'synced', line: 'Chip metal into chip deathcore: twin pulse leads, blasts, breakdowns', playlist: 'pulse-pit', seed: 0x6a7a0f },
   { id: 'retro-swing', title: 'Retro swing', kind: 'synced', line: '1930s–50s swing and big band: walking bass, brushes, muted brass', playlist: 'retro-swing', seed: 0x6a7a10 },
+  { id: 'square-wall', title: 'Square wall', kind: 'synced', line: 'Gabber kicks and twin pipip leads, then a harder four-on-the-floor', playlist: 'square-wall', seed: 0x6a7a11 },
+  { id: 'acid-blast', title: 'Acid blast', kind: 'synced', line: 'Blasts and chugs with a 303 under the riff', playlist: 'acid-blast', seed: 0x6a7a12 },
+  { id: 'chip-parlour', title: 'Chip parlour', kind: 'synced', line: 'Swing drums and a walking bass, pipip on top', playlist: 'chip-parlour', seed: 0x6a7a13 },
+  { id: 'byte-jungle', title: 'Byte jungle', kind: 'synced', line: 'Amen breaks on the Chip Kit, pipip over the rinse', playlist: 'byte-jungle', seed: 0x6a7a14 },
+  { id: 'dembow-chip', title: 'Dembow chip', kind: 'synced', line: 'Dembow and baile, square leads and a chip bass', playlist: 'dembow-chip', seed: 0x6a7a15 },
+  { id: 'vowel-dream', title: 'Vowel dream', kind: 'synced', line: 'Heavy breaks, then a clean humuh bed and two vovov lines', playlist: 'vowel-dream', seed: 0x6a7a16 },
+  { id: 'theta-hush', title: 'Theta hush', kind: 'synced', line: 'Slow hypno trance with a binaural bed and vowel drift', playlist: 'theta-hush', seed: 0x6a7a17 },
   { id: 'ozo-live', title: 'ozo live', kind: 'live', line: 'The live stream, simulcast', nearest: 'deep-and-dubby' },
   { id: 'void-token', title: 'Studio songs', kind: 'live', line: 'Our own cleared songs, in rotation', nearest: 'warp-field' },
 ];

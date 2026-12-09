@@ -9,6 +9,7 @@
 // real words, no lyrics, nothing from a song. No s, sh, z, ts, ch or t/k onsets either (sibilance and clicks are
 // the harsh band's worst offenders); the bus adds a de-ess shelf on top.
 import { MODES, ROWS, rng, type ModeId, type Phrase } from './compose';
+import { padFormants } from '../vox/vowelSpace';
 
 export type VoxRole = 'chops' | 'lead' | 'choir' | 'morph';
 /** Where chop hits land in a bar (sixteenths). */
@@ -26,6 +27,12 @@ export interface VoxPart {
   /** The layer's level, 0..1 (the blend's vovov weight shapes it). */
   level: number;
   notes: VoxNote[];
+  /** Move the sounding vowel around the pad (a slow loop), instead of one syllable per note. */
+  lfo?: boolean;
+  /** Where that loop starts, 0..1, so a second voice is not on the same vowel. */
+  lfoPhase?: number;
+  /** A second vovov, its own style and line (the counter-melody). */
+  twin?: { role: VoxRole; style: string; syl: string[]; level: number; notes: VoxNote[] };
 }
 
 /** The syllables vovov may sing in fm: open vowels, vowel morphs and neutral, non-lexical sounds. */
@@ -76,6 +83,12 @@ export const VOX_FIT: Record<string, Fit> = {
   'maqam-voices': { w: 1, main: leadU('maqam_hijaz_ornament', ['ah', 'aa', 'oh']), soft: leadU('maqam_rast_melisma', ['ah', 'oh']) },
   'filmi-voices': { w: 1, main: leadU('filmi_meend_glide_line', ['aa', 'ah', 'oh', 'na']), soft: leadU('filmi_gamaka_bend', ['ah', 'oh']) },
   'gamelan-voices': { w: 1, main: choir('pelog_bell_vowels', ['oh', 'ooh', 'ah']), soft: choir('pelog_bell_vowels', ['ooh', 'oh']) },
+  // Heavy breaks into a clean vowel bed (Vowel dream): chops, then a choir, both with a second voice.
+  'throat-break': { w: 1, main: chop('jungle_rapid_stutter', 'hyper', ['oh', 'uh', 'ah', 'ya']), soft: leadU('halftime_dark_growl_vowel', ['uh', 'oh', 'ah']) },
+  'glass-clean': { w: 1, main: choir('ambient_slow_vowel_bloom', [':ɑ>o>u:', ':i>e>a:', 'ooh', 'ah']), soft: choir('ambient_breath_drift', ['ooh', 'oh', 'ah']) },
+  // Slow hypno: a choir and an alien morph under the binaural bed.
+  'hypno-theta': { w: 1, main: choir('ambient_breath_drift', ['ah', 'ooh', 'oh']), soft: choir('choir_pad_dark_ooh', ['ooh', 'oh']) },
+  'hypno-drift': { w: 1, main: morph('psy_alien_vowel_morph', [':u>a:', ':o>ɛ:', ':ɑ>o>u:']), soft: choir('ambient_slow_vowel_bloom', [':ɑ>o>u:', 'ooh']) },
 };
 
 /** The blend's vovov weight: each genre's fit times its weight in the blend. */
@@ -192,7 +205,32 @@ export function writeVox(p: Phrase, seed: number, o: VoxOptions = {}): VoxPart |
   if (!notes.length) return null;
   const syl = [...use.syl];
   for (let i = syl.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [syl[i], syl[j]] = [syl[j]!, syl[i]!]; }
-  return { role: use.role, style: use.style, syl, mode: use.role === 'lead' || use.role === 'morph' ? 'mono' : 'poly', stack: STACK[use.role], level, notes };
+  const part: VoxPart = { role: use.role, style: use.style, syl, mode: use.role === 'lead' || use.role === 'morph' ? 'mono' : 'poly', stack: STACK[use.role], level, notes };
+  // Vowel dream and hypno: a second voice on its own preset, off the beat, and a slow vowel loop.
+  const heavy = p.blend.some((b) => b.id === 'throat-break' && b.w >= 0.45);
+  const clean = p.blend.some((b) => b.id === 'glass-clean' && b.w >= 0.45);
+  const hypno = p.blend.some((b) => (b.id === 'hypno-theta' || b.id === 'hypno-drift') && b.w >= 0.45);
+  if (heavy || clean || hypno) {
+    part.lfo = true;
+    part.lfoPhase = heavy ? 0 : clean ? 0.2 : 0.45;
+    const tones = chordTones(p, 64, 79);
+    const grid = [2, 6, 11, 14, 18, 23, 27];
+    const counter = grid.map((row, i) => ({ row, note: tones[row < 16 ? 0 : 1]![(i + 1) % 3]!, len: 3, vel: clean || hypno ? 0.42 : 0.55 }));
+    part.twin = heavy
+      ? { role: 'morph', style: 'psy_alien_vowel_morph', syl: [':u>a:', ':o>ɛ:', 'uh'], level: 0.5, notes: counter }
+      : { role: 'lead', style: clean ? 'ambient_breath_drift' : 'trance_angel_ah', syl: ['ooh', 'oh', 'ah'], level: clean ? 0.48 : 0.4, notes: counter };
+  }
+  return part;
+}
+
+/** The second voice as its own part, a third of a vowel-loop behind the first. */
+export function twinPart(v: VoxPart): VoxPart | null {
+  const t = v.twin;
+  if (!t) return null;
+  return {
+    role: t.role, style: t.style, syl: t.syl, mode: t.role === 'lead' || t.role === 'morph' ? 'mono' : 'poly', stack: 2, level: t.level, notes: t.notes,
+    lfo: v.lfo, lfoPhase: ((v.lfoPhase ?? 0) + 0.37) % 1,
+  };
 }
 
 /** vovov's public switch (vox-gate.ts): dev server only until the owner approves the sound. */
@@ -228,6 +266,7 @@ async function loadHost(ctx: BaseAudioContext, dest: AudioNode) {
       post({ type: 'controls', values: { mode: role === 'lead' || role === 'morph' ? 'mono' : 'poly', layers: true, stutter: role === 'chops', gate: false, bpm: Math.round(Math.min(220, Math.max(40, tempo))), reverb } });
     },
     syllables(list: string[]) { post({ type: 'syllables', list, own: true }); },
+    pad(F: number[]) { post({ type: 'pad', F }); },
     tempo(bpm: number) { post({ type: 'controls', values: { bpm: Math.round(Math.min(220, Math.max(40, bpm))) } }); },
     on(key: number, vel: number, at: number) { post({ type: 'on', key, vel, at }); },
     off(key: number, at: number) { post({ type: 'off', key, at }); },
@@ -266,10 +305,16 @@ export class VoxLayer {
       if (sk !== this.styleKey) { this.host.style(v.style, v.stack, tempo, v.role); this.styleKey = sk; this.tempoNow = tempo; this.sylKey = ''; }
       if (tempo !== this.tempoNow) { this.host.tempo(tempo); this.tempoNow = tempo; }
       const syk = v.syl.join(' ');
-      if (syk !== this.sylKey) { this.host.syllables(v.syl); this.sylKey = syk; }
+      if (!v.lfo && syk !== this.sylKey) { this.host.syllables(v.syl); this.sylKey = syk; }
       this.g.gain.setTargetAtTime(v.level, t, 0.08);
     }
     if (!v || !this.host) return;
+    if (v.lfo) {
+      const phase = ((r / 32) + (v.lfoPhase ?? 0)) * Math.PI * 2;
+      const x = 0.5 + 0.38 * Math.sin(phase);
+      const y = 0.48 + 0.32 * Math.cos(phase * 0.73);
+      this.host.pad(padFormants(Math.max(0.04, Math.min(0.96, x)), Math.max(0.04, Math.min(0.96, y))));
+    }
     const rowSec = 15 / tempo;
     for (const n of v.notes) {
       if (n.row !== r) continue;

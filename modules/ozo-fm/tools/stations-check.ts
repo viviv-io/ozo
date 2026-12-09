@@ -54,11 +54,11 @@ try {
   say('2. The stations home (/), desktop 1280 and phone 390');
   await view(1280, 900, false);
   await go('/');
-  check(await until(`document.querySelectorAll('.station-grid .station-tile').length === 18`), 'eighteen station tiles');
+  check(await until(`document.querySelectorAll('.station-grid .station-tile').length === 25`), 'twenty-five station tiles');
   check(await run(`${cols} === 4`), 'four columns on a desktop');
-  check(await run(`document.querySelectorAll('.station-tile .glyph-mark').length === 18`), 'a glyph on every tile');
+  check(await run(`document.querySelectorAll('.station-tile .glyph-mark').length === 25`), 'a glyph on every tile');
   check(await run(`[...document.querySelectorAll('.station-tile')].every((t) => /^(Tune in|Listening)/.test(t.getAttribute('aria-label') ?? '') && t.getBoundingClientRect().height >= 44)`), 'every tile is named and at least 44 px');
-  check(await run(`[...document.querySelectorAll('.station-tile')].filter((t) => /bar \\d+ of \\d+/.test(t.getAttribute('aria-label') ?? '')).length === 16`), 'sixteen synced tiles say what is on now');
+  check(await run(`[...document.querySelectorAll('.station-tile')].filter((t) => /bar \\d+ of \\d+/.test(t.getAttribute('aria-label') ?? '')).length === 23`), 'twenty-three synced tiles say what is on now');
   check(await until(`[...document.querySelectorAll('.station-tile .on-air')].some((x) => x.dataset.state === 'live')`, 8000), 'the test stream shows on air');
   check(await run(`!!document.querySelector('a[href="/wander"]')`), 'a way into the free-wander player');
   check(await run(`getComputedStyle(document.body).backgroundColor`).then((c: string) => /rgb\(5, 5, 10\)|rgba\(0, 0, 0, 0\)/.test(c)), 'dark ground');
@@ -67,7 +67,7 @@ try {
   await click('^Line$');
   await view(390, 844, true);
   await go('/');
-  check(await until(`document.querySelectorAll('.station-grid .station-tile').length === 18`), 'phone: eighteen tiles');
+  check(await until(`document.querySelectorAll('.station-grid .station-tile').length === 25`), 'phone: twenty-five tiles');
   check(await run(`${cols} === 2`), 'phone: two columns');
   check(await run(`document.documentElement.scrollWidth <= 391`), 'phone: nothing wider than the screen');
   await shot('home-phone.png');
@@ -79,7 +79,7 @@ try {
   await go('/wander');
   check(await until(`!!document.querySelector('.fm-stations-open')`), 'a Stations button');
   await click('^Stations');
-  check(await until(`document.querySelectorAll('.modal .station-tile').length === 18`), 'the dialog shows the eighteen tiles');
+  check(await until(`document.querySelectorAll('.modal .station-tile').length === 25`), 'the dialog shows the twenty-five tiles');
   await shot('wander-stations.png');
 
   say('3. A synced station: /s/deep-and-dubby');

@@ -24,6 +24,13 @@ export const STATION_ALIASES: Readonly<Record<string, string>> = Object.fromEntr
   'pulse-pit': ['metal', 'chip metal', 'chiptune metal', 'deathcore', 'chip deathcore', 'blast', 'mosh', 'pit', 'pulse'],
   // Keep "swing" / "big band" here; leave "jazz" and "retro" on dust-and-tape / neon-dusk.
   'retro-swing': ['swing', 'big band', 'bigband', 'swing era', 'jump blues', 'brass band', 'parlour', 'foxtrot'],
+  'square-wall': ['square', 'gabber', 'square wall', 'chip gabber'],
+  'acid-blast': ['squelch', 'acid blast', '303 metal'],
+  'chip-parlour': ['cartridge', 'chip parlour', 'chip swing'],
+  'byte-jungle': ['byte', 'byte jungle', 'amen chip'],
+  'dembow-chip': ['dembow', 'baile chip', 'chip dembow'],
+  'vowel-dream': ['vowel', 'vowel dream', 'throat'],
+  'theta-hush': ['theta', 'hypno', 'binaural', 'theta hush'],
 }).flatMap(([id, words]) => words.map((w) => [norm(w), id] as const)));
 
 /** Edit distance, capped (cheap: names are short). */

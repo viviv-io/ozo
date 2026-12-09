@@ -11,9 +11,8 @@
 // Streams page (8 Dec 2026): the same mixer panes live in the page cockpit TileLayout with Live / Visuals (H/V split
 // the whole cockpit). Pop-out cockpit (#/command/streams/cockpit) still uses the BottomPanel shell.
 import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { BottomPanel, bottomPanel, ContextMenu, Knob, PillButton, Select, Slider, TileLayout, Toggle, Tooltip, type ContextMenuSection, type Tile, type TilePane } from 'maia-ui';
+import { BottomPanel, bottomPanel, ContextMenu, Knob, PillButton, Select, TileLayout, Toggle, Tooltip, type ContextMenuSection, type Tile, type TilePane } from 'maia-ui';
 import { jamRelay } from '../../../../modules/kekek/airTx';
-import { JAM_VOLUME, jamLocalEnabled, jamLocalSubscribe, jamLocalVersion, jamSettings, jamStart, jamVolume } from '../../../../modules/kekek/jamSound';
 import { HScroll } from './HScroll';
 import { RoleSlots } from './RoleSlots';
 import { EFFECTS, FAMILIES, effectByType } from '../../../../modules/fx/effects/index';
@@ -118,7 +117,7 @@ export function useMixerPanes({ s, change, meters, extras }: { s: StreamSound; c
     strips: { title: 'Strips', render: () => (
       <div className="dv-strips-pane">
         <HScroll label="Mixer strips">
-          <MixerStrips s={s} change={change} meters={meters} selected={sel} onSelect={(id) => openDevices(id)} />
+          <MixerStrips s={s} change={change} meters={meters} selected={sel} onSelect={(id) => { openDevices(id); showConsolePane('eq'); }} />
           <Tooltip content="Master EQ and bus effects, before the limiter" side="top">
             <button
               type="button"
@@ -209,7 +208,6 @@ export function useMixerPanes({ s, change, meters, extras }: { s: StreamSound; c
   const tools = (
     <span className="dv-rail-tools">
       <StripSize />
-      <HearHere />
       <KeysOnStream />
       <SoundsGood onLike={extras.likes.like} compact />
     </span>
@@ -332,54 +330,6 @@ function StripSize() {
           <button type="button" role="radio" aria-checked={v === n} aria-label={SIZE_TIP[n]} className="dv-size-btn" onClick={() => pick(n)}>{n.toUpperCase()}</button>
         </Tooltip>
       ))}
-    </span>
-  );
-}
-
-/** Zero-delay local jam monitor (same path as kekek “Hear myself here”): interactive latency, not the late stream loopback. */
-function HearHere() {
-  useSyncExternalStore(jamRelay.subscribe, jamRelay.version, jamRelay.version);
-  const air = jamRelay.get();
-  useSyncExternalStore(air?.subscribe ?? (() => () => {}), air?.version ?? (() => 0), () => 0);
-  useSyncExternalStore(jamLocalSubscribe, jamLocalVersion, jamLocalVersion);
-  // jamSound.localOn is the audible mute (shared store); hear stays mirrored for stream speaker tap.
-  const on = jamSettings().localOn;
-  const [vol, setVol] = useState(() => jamSettings().volume);
-  const tip = on
-    ? 'Local monitor on — jam / keys at interactive latency (not the delayed stream)'
-    : 'Local monitor off — turn on for zero-delay kekek; off = listen through the stream’s Hear it here (late)';
-  return (
-    <span className="dv-hear">
-      <Tooltip content={tip} side="top">
-        <PillButton
-          size="sm"
-          pressed={on}
-          aria-pressed={on}
-          aria-label="Hear Here"
-          title={tip}
-          onClick={() => {
-            const next = !on;
-            // Always drive jamSound.localOn from this pill (don't rely only on syncLocalVoice / HMR).
-            if (air) air.setOpts({ hear: next ? 'local' : 'stream' });
-            jamLocalEnabled(next);
-            if (next) void jamStart();
-          }}
-        >
-          Hear Here
-        </PillButton>
-      </Tooltip>
-      <Slider
-        label="Hear Here volume"
-        hideLabel
-        value={vol}
-        min={0}
-        max={1}
-        step={0.01}
-        defaultValue={JAM_VOLUME}
-        display={`${Math.round(vol * 100)}%`}
-        effects={false}
-        onChange={(v) => { setVol(v); jamVolume(v); }}
-      />
     </span>
   );
 }

@@ -34,6 +34,8 @@ import { FullscreenStage, PAD_KEYS_4X4, padKeyIndex } from 'maia-ui';
 import { gmVoice } from '../synths/drums/gm';
 import type { Playable } from './types';
 import { SpacePanel } from '../space/SpacePanel';
+import { ModPanel } from './ModPanel';
+import { ModRunner } from './modulate';
 import '../keys/keys.css';
 import './instruments.css';
 
@@ -180,15 +182,25 @@ function Control({ spec, value, onChange }: { spec: ParamSpec; value: number; on
 const readValues = (e: Playable) => Object.fromEntries(e.params.map((p) => [p.id, e.getParam(p.id)]));
 
 /** The engine's own controls, grouped as its params say. `rev` changes when a preset loads. */
-function Controls({ engine, display, rev, hide }: { engine: Playable; display: ParamDisplay; rev: number; hide?: (id: string) => boolean }) {
+function Controls({ engine, display, rev, hide, onUser }: { engine: Playable; display: ParamDisplay; rev: number; hide?: (id: string) => boolean; onUser?: (id: string, v: number) => void }) {
   const [values, setValues] = useState(() => readValues(engine));
-  useEffect(() => { setValues(readValues(engine)); }, [engine, rev]);
+  // Read during render, in the same turn a preset lands, so a running LFO cannot show its swung value as the knob.
+  const seen = useRef({ engine, rev });
+  if (seen.current.engine !== engine || seen.current.rev !== rev) {
+    seen.current = { engine, rev };
+    setValues(readValues(engine));
+  }
   const groups = useMemo(() => {
     const m = new Map<string, ParamSpec[]>();
     for (const p of engine.params) if (!hide?.(p.id)) m.set(p.group, [...(m.get(p.group) ?? []), p]);
     return [...m];
   }, [engine, hide]);
-  const set = (id: string, v: number) => { engine.setParam(id, v); setValues((s) => ({ ...s, [id]: engine.getParam(id) })); };
+  const set = (id: string, v: number) => {
+    engine.setParam(id, v);
+    const next = engine.getParam(id);
+    onUser?.(id, next);
+    setValues((s) => ({ ...s, [id]: next }));
+  };
   return (
     <div className="syn-groups">
       {groups.map(([group, specs]) => (
@@ -321,6 +333,7 @@ function Player({ id, prefs, setPrefs }: { id: string; prefs: InstrumentPrefs; s
   const engine = useEngine(id, prefs.presets[id] ?? def.featured[0]);
   const layer = useEngine(layerDef?.id ?? '', layerDef ? prefs.presets[layerDef.id] ?? layerDef.featured[0] : undefined);
   const host = useRef(new InstrumentHost()).current;
+  const modRef = useRef<ModRunner | null>(null);
   const [held, setHeld] = useState<ReadonlySet<number>>(new Set());
   const [display, setDisplay] = useState<ParamDisplay>('dial');
   const [rev, setRev] = useState(0);
@@ -376,6 +389,7 @@ function Player({ id, prefs, setPrefs }: { id: string; prefs: InstrumentPrefs; s
     cap.raw(data);
     const ev = mapMidi(data);
     if (ev?.kind === 'bend') host.pitchBend(ev.semis);
+    else if (ev?.kind === 'wheel') modRef.current?.setWheel(ev.value);
   }, [host, cap.raw]), `instruments:${id}`);
 
   // Computer keys; Z and X move the octave. The first key or click anywhere starts (or resumes) audio, silently.
@@ -463,7 +477,12 @@ function Player({ id, prefs, setPrefs }: { id: string; prefs: InstrumentPrefs; s
       {engine && (def.panel === 'vocoder' || def.panel === 'texture' || def.panel === 'granular' || def.panel === 'catcher' || def.panel === 'nature') && <BarPanel kind={def.panel} engine={engine} rev={rev} />}
       {engine && def.panel === 'sampler' && <SamplerPanel engine={engine} rev={rev} onParams={() => setRev((r) => r + 1)} />}
       {layer && layerDef?.panel === 'vox' && <VoxPanel engine={layer} rev={layerRev} />}
-      {engine && <SpacePanel engine={engine} id={id} name={def.name} bpm={def.phrase.bpm} />}
+      {engine && (
+        <div className="ins-stage">
+          <SpacePanel engine={engine} id={id} name={def.name} bpm={def.phrase.bpm} />
+          <ModPanel engine={engine} engineId={id} rev={rev} modRef={modRef} />
+        </div>
+      )}
       {layer && layerDef && <SpacePanel engine={layer} id={layerDef.id} name={layerDef.name} bpm={def.phrase.bpm} />}
 
       <section aria-label="Keyboard" className="ins-keys">
@@ -478,7 +497,7 @@ function Player({ id, prefs, setPrefs }: { id: string; prefs: InstrumentPrefs; s
         </div>
         <p className="ins-dim ins-small">
           <Keycap>A</Keycap> to <Keycap>'</Keycap> play from C{octave} (<Keycap>W</Keycap> <Keycap>E</Keycap> <Keycap>T</Keycap> <Keycap>Y</Keycap> <Keycap>U</Keycap> the black keys),
-          {' '}<Keycap>Z</Keycap> and <Keycap>X</Keycap> change octave. MIDI: velocity, the sustain pedal and the pitch wheel (±2 semitones). Input only: nothing is sent to your synths.
+          {' '}<Keycap>Z</Keycap> and <Keycap>X</Keycap> change octave. MIDI: velocity, the sustain pedal, the pitch wheel (±2 semitones) and the mod wheel. Input only: nothing is sent to your synths.
         </p>
         </PadSection>
       </section>
@@ -502,7 +521,7 @@ function Player({ id, prefs, setPrefs }: { id: string; prefs: InstrumentPrefs; s
         <h2>{def.name} controls</h2>
         <Segmented label="Control style" value={display} onChange={setDisplay} options={[{ value: 'dial', label: 'Dials' }, { value: 'slider', label: 'Sliders' }]} />
       </div>
-      {engine ? <Controls engine={engine} display={display} rev={rev} hide={def.hide} /> : <p className="ins-dim" role="status">Loading {def.name}…</p>}
+      {engine ? <Controls engine={engine} display={display} rev={rev} hide={def.hide} onUser={(pid, v) => modRef.current?.rebase(pid, v)} /> : <p className="ins-dim" role="status">Loading {def.name}…</p>}
       {layer && layerDef && (
         <>
           <h2 className="ins-controls-head">{layerDef.name} controls (layer)</h2>

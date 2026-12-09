@@ -41,14 +41,14 @@ export function useJam(rows: readonly Row[] | undefined): JamSender {
       frame: (cb) => { if (typeof document !== 'undefined' && document.hidden) setTimeout(cb, 16); else requestAnimationFrame(() => cb()); },
     });
     const p = readPrefs();
-    // Prefer hear=local on a fresh cockpit so Hear Here starts ON; keep an explicit saved 'stream'.
-    s.opts = { ...p.opts, hear: p.opts.hear === 'stream' ? 'stream' : 'local' };
+    // Listening is the broadcast page (#/broadcast). Do not open a second local monitor from the mixer.
+    s.opts = { ...p.opts, hear: 'stream' };
     s.show = p.show;
     return s;
   }, []);
   useEffect(() => {
     const detach = jamRelay.attach(sender);
-    sender.syncLocalVoice(); // pill + jamSound mute match saved hear as soon as the relay attaches
+    sender.syncLocalVoice(); // jam stays in the broadcast monitor; no second local speaker path
     const save = sender.subscribe(() => { try { localStorage.setItem(PREFS, JSON.stringify({ opts: sender.opts, show: sender.show })); } catch { /* private mode */ } });
     const beat = setInterval(() => sender.beat(), 100);
     const bye = () => sender.closing();

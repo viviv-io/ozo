@@ -74,6 +74,7 @@ export abstract class PolyEngine implements SynthEngine {
     if (!this.ctx) {
       this.ctx = this.host?.ctx ?? new AudioContext({ latencyHint: 'interactive' });
       this.master = new Master(this.ctx, this.volume, this.host?.dest);
+      this.master!.label = this.name;
       if (this.insert) this.master.setInsert(this.insert);
       const ctx = this.ctx;
       if (typeof ctx.createStereoPanner === 'function') {

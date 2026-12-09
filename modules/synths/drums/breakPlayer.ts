@@ -16,7 +16,7 @@ export class BreakPlayer {
   get playing(): boolean { return this.src !== null; }
 
   start(): AudioContext {
-    if (!this.ctx) { this.ctx = new AudioContext({ latencyHint: 'interactive' }); this.master = new Master(this.ctx, this.volume); }
+    if (!this.ctx) { this.ctx = new AudioContext({ latencyHint: 'interactive' }); this.master = new Master(this.ctx, this.volume); this.master!.label = 'break'; }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
     return this.ctx;
   }

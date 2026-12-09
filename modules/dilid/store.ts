@@ -5,6 +5,7 @@
 //     or a dropped audio file, decoded in memory only. Nothing is saved or sent.
 // Settings are shared by every dilid node (node.ts dilidValues), so the mixer's own dilid inserts follow them too.
 import { MASTER, routing, routingStarted } from '../bus';
+import { pullSpeakersOntoBus } from '../bus/pull';
 import { STRETCH_PRESETS } from '../fx/effects/stretch';
 import { decodeAudio, takeCapture, type Taken } from '../pops/capture';
 import { createDilidNode, dilidMix, dilidValues, setDilid, setDilidMix, setDilidTempo, type DilidNode, type DilidReport } from './node';
@@ -54,7 +55,12 @@ class DilidStore {
     this.stopBuffer();
     const r = routing();
     void (r.ctx as AudioContext).resume?.();
-    if (this.insert && this.insert.target === target && r.inserts(target).some((s) => s.slot === this.insert!.slot)) { this.set({ mode: 'live', attached: true }); return; }
+    try { pullSpeakersOntoBus(); } catch { /* the insert still goes on */ }
+    if (this.insert && this.insert.target === target && r.inserts(target).some((s) => s.slot === this.insert!.slot)) {
+      const heard = r.graph.nodes.some((n) => n.kind === 'channel' && !n.id.startsWith('pop:'));
+      if (heard && this.snap.problem) this.set({ problem: null });
+      return;
+    }
     this.detachLive();
     let slot = '';
     r.update((g) => { slot = g.addInsert(target, 'dilid').id; });

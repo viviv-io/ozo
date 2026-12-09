@@ -51,6 +51,7 @@ export class VoxEngine implements SynthEngine {
       const ctx = new AudioContext({ latencyHint: 'interactive' });
       this.ctx = ctx;
       this.master = new Master(ctx, this.volume);
+      this.master!.label = this.name;
       void ctx.audioWorklet.addModule(processorUrl).then(() => {
         const node = new AudioWorkletNode(ctx, 'vox-synth', { numberOfInputs: 0, outputChannelCount: [2] });
         node.port.onmessage = (e: MessageEvent) => {

@@ -8,7 +8,7 @@
 //   shows, then disposed and its context let go, so the Mac encoding the stream isn't loaded for nothing.
 //   Themes and lockups are drawn by the stream's own overlay renderer (src/pages/broadcast/overlay.ts) onto small
 //   canvases, once. Moods and folof presets are chips with their one-line description.
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Badge, Chip, ChipRow, Collapsible, PillButton, PrimaryButton, Select, ThumbCard, Toggle, type Option } from 'maia-ui';
 import { FeatureBus, Thumbs } from 'holo-arsenal';
 import { LOCKS, OVERLAY_DEFAULTS, THEMES, type LockId, type ThemeId } from '../../../../modules/broadcast/layout';
@@ -22,6 +22,16 @@ import { filterByQuery } from './filterQuery';
 import { PickerFilter } from './PickerFilter';
 
 const AUTO = '';
+/** The look grid's height, dragged from the bar under it (saved on this machine). */
+const LOOK_H_KEY = 'ozo.streams.picture.lookHeight';
+const LOOK_H_MIN = 180;
+const LOOK_H_MAX = 1400;
+function readLookH(): number {
+  try {
+    const n = Number(localStorage.getItem(LOOK_H_KEY));
+    return Number.isFinite(n) ? Math.min(LOOK_H_MAX, Math.max(LOOK_H_MIN, Math.round(n))) : 360;
+  } catch { return 360; }
+}
 const loseContext = (gl: WebGL2RenderingContext | null | undefined) => { try { gl?.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* already gone */ } };
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -138,6 +148,20 @@ export function PicturePicker({ id, s, running, looks, genres, apply, part = 'al
   const [draft, setDraft] = useShared(id, 'draft');
   const [hover, setHover] = useShared(id, 'hover');
   const [lookOpen, setLookOpen] = useState(false);
+  const [lookH, setLookH] = useState(readLookH);
+  const resizeLook = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startY = e.clientY, startH = lookH;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => setLookH(Math.round(Math.min(LOOK_H_MAX, Math.max(LOOK_H_MIN, startH + ev.clientY - startY))));
+    const up = () => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      setLookH((v) => { try { localStorage.setItem(LOOK_H_KEY, String(v)); } catch { /* private mode */ } return v; });
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+  };
   const [lookQ, setLookQ] = useState('');
   const [moodQ, setMoodQ] = useState('');
   const [folofQ, setFolofQ] = useState('');
@@ -236,13 +260,39 @@ export function PicturePicker({ id, s, running, looks, genres, apply, part = 'al
           <PickerFilter label="Find a look" placeholder={`Find a look (${lookChoices.length})`} value={lookQ} onChange={setLookQ} shown={lookList.length} total={lookChoices.length} noun="look" />
           <Hover on={peek('look', AUTO)} off={unpeek}><Chip label="Rotation" active={(draft.look ?? current.look) === AUTO} onClick={() => pick('look', AUTO)} /></Hover>
         </div>
-        <div className="pp-grid">
-          {lookList.map((o) => (
-            <Hover key={o.value} on={peek('look', o.value)} off={unpeek}>
-              <ThumbCard thumb={<span className="pp-thumb">{thumbs ? <LookCanvas thumbs={thumbs} id={o.value} focus={hover.look === o.value} label={o.label} /> : null}</span>}
-                title={o.label} selected={(draft.look ?? current.look) === o.value} badge={current.look === o.value ? <Badge tone="live">on air</Badge> : undefined} onClick={() => pick('look', o.value)} />
-            </Hover>
-          ))}
+        <div className="pp-look-box" style={{ height: lookH }}>
+          <div className="pp-grid">
+            {lookList.map((o) => (
+              <Hover key={o.value} on={peek('look', o.value)} off={unpeek}>
+                <ThumbCard thumb={<span className="pp-thumb">{thumbs ? <LookCanvas thumbs={thumbs} id={o.value} focus={hover.look === o.value} label={o.label} /> : null}</span>}
+                  title={o.label} selected={(draft.look ?? current.look) === o.value} badge={current.look === o.value ? <Badge tone="live">on air</Badge> : undefined} onClick={() => pick('look', o.value)} />
+              </Hover>
+            ))}
+          </div>
+        </div>
+        <div
+          className="pp-look-resize"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-valuemin={LOOK_H_MIN}
+          aria-valuemax={LOOK_H_MAX}
+          aria-valuenow={lookH}
+          aria-label="Drag to show more looks"
+          title="Drag to show more looks"
+          tabIndex={0}
+          onPointerDown={resizeLook}
+          onKeyDown={(e) => {
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+            e.preventDefault();
+            const step = e.shiftKey ? 80 : 24;
+            setLookH((v) => {
+              const n = Math.min(LOOK_H_MAX, Math.max(LOOK_H_MIN, v + (e.key === 'ArrowDown' ? step : -step)));
+              try { localStorage.setItem(LOOK_H_KEY, String(n)); } catch { /* private mode */ }
+              return n;
+            });
+          }}
+        >
+          <span />
         </div>
       </Collapsible>
       <div className="pp-row">

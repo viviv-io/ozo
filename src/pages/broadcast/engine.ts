@@ -503,17 +503,40 @@ export class BroadcastEngine {
       this.event('station', `ozo fm: ${st.stationById(id)?.title ?? id}`);
     } catch (e) { this.event('warn', `ozo fm station did not start: ${(e as Error).message}`); }
   }
-  /** The stream was tuned elsewhere (a card, or Auto blend): crossfade at the playing station's next bar line. */
+  /** The stream was tuned elsewhere (a card, or Auto blend). Station to station stays on this engine and joins the
+   *  new one where the clock says (no outro, no second engine). Leaving for the mix, or arriving from Generate or a
+   *  song, crossfades on the playing bar. */
   private retuneAt = 0;
+  private switching: string | null = null;
   private retune() {
     const want = this.blend?.station ?? null, cur = this.decks.filter((d) => !d.ending).at(-1);
     if (!cur || this.loading || (cur.station?.id ?? null) === want || performance.now() < this.retuneAt) return;
     if (!cur.station && !want) return;
+    if (cur.station && cur.fm && want) { void this.switchStation(cur, want); return; }
     // a Generate or song deck has no bar line here: crossfade now; a station waits for its next bar
     let wait = 0;
     if (cur.station) { const p = cur.station.driver.position(); wait = Math.max(0, p.slot.bar - (p.inStop % p.slot.bar)); }
     this.retuneAt = performance.now() + wait * 1000 + XFADE * 1000;
-    setTimeout(() => { if (cur.ending || this.disposed) return; cur.fm?.automationOut(2); /* DJ-style outro: bass cut, filters close, echo-out */ this.endDeck(cur); void this.playNext(); }, wait * 1000);
+    setTimeout(() => { if (cur.ending || this.disposed) return; this.endDeck(cur); void this.playNext(); }, wait * 1000);
+  }
+  /** Join another synced station on the engine already playing. */
+  private async switchStation(deck: Deck, id: string) {
+    if (!deck.fm || this.switching === id) return;
+    this.switching = id;
+    try {
+      const st = await import('../../../modules/ozo-fm/stations');
+      const sched = st.stationSchedule(id);
+      if (!sched || deck.ending || this.disposed || this.switching !== id) return;
+      const driver = new st.StationDriver(deck.fm, sched);
+      driver.onStop = (p) => this.section(p.slot.label.split(' · ')[0]!.replace(/^\d+% /, ''));
+      driver.tune();
+      if (this.switching !== id || deck.ending) { driver.stop(); return; }
+      deck.station = { id, driver };
+      deck.slot = { ...deck.slot, seconds: 1e9, title: st.stationById(id)?.title ?? id };
+      this.event('station', `ozo fm: ${deck.slot.title}`);
+      this.emit();
+    } catch (e) { this.event('warn', `ozo fm station did not start: ${(e as Error).message}`); }
+    finally { if (this.switching === id) this.switching = null; }
   }
   /** The autopilot's hands on folof: takes the drift (following the music's sections) when it starts steering, rides
    *  its hold on the music's energy every 10 s (longer when quiet, shorter when busy), puts it back as it was when you
@@ -642,14 +665,22 @@ export class BroadcastEngine {
     const md = navigator.mediaDevices;
     try {
       if (!md?.enumerateDevices) throw new Error('this browser cannot list audio devices');
-      if (ask) { const s = await md.getUserMedia({ audio: true }); s.getTracks().forEach((t) => t.stop()); }
+      let permErr: string | null = null;
+      // Ask for mic so labels appear; if the OS/site blocks it, still list what we can and surface needsPermission.
+      if (ask) {
+        try { const s = await md.getUserMedia({ audio: true }); s.getTracks().forEach((t) => t.stop()); }
+        catch (e) { permErr = (e as Error).message || 'microphone permission blocked'; }
+      }
       const all = (await md.enumerateDevices()).filter((d) => d.kind === 'audiooutput' && d.deviceId !== 'default' && d.deviceId !== 'communications');
       const devices: StreamOutPick[] = all.map((d) => ({ id: d.deviceId, label: d.label }));
-      const needsPermission = devices.length > 0 && devices.every((d) => !d.label);
+      const needsPermission = Boolean(permErr) || (devices.length > 0 && devices.every((d) => !d.label));
       let saved: StreamOutPick | null = null; try { saved = JSON.parse(localStorage.getItem(STREAM_OUT_KEY) ?? 'null'); } catch { /* none */ }
-      this.streamOut = { ...this.streamOut, devices, needsPermission, blackhole: devices.some((d) => /blackhole/i.test(d.label)), error: null };
+      this.streamOut = { ...this.streamOut, devices, needsPermission, blackhole: devices.some((d) => /blackhole/i.test(d.label)), error: permErr && needsPermission ? permErr : null };
       const pick = pickStreamOut(devices, saved);
-      if (pick && pick.id !== this.streamOut.device?.id) await this.playTo(pick);
+      if (pick && pick.id !== this.streamOut.device?.id) {
+        try { await this.playTo(pick); }
+        catch (e) { this.streamOut = { ...this.streamOut, error: (e as Error).message }; }
+      }
       if (!pick && this.streamOut.device && !devices.some((d) => d.id === this.streamOut.device!.id)) { this.outEl.pause(); this.streamOut.device = null; this.event('warn', 'stream audio device went away'); }
     } catch (e) { this.streamOut = { ...this.streamOut, error: (e as Error).message }; }
     this.emit();
@@ -675,8 +706,8 @@ export class BroadcastEngine {
   // ---------- picture ----------
   private loop = (now: number) => { if (this.disposed) return; this.raf = requestAnimationFrame(this.loop); this.frame(now); };
   private frame(now: number) {
-    if (this.lastFrame && now - this.lastFrame < 14) return; // at most ~60 a second, whatever the display
-    const dt = this.lastFrame ? Math.min(0.1, (now - this.lastFrame) / 1000) : 1 / 60; this.lastFrame = now;
+    if (this.lastFrame && now - this.lastFrame < 1000 / FPS - 2) return; // the capture is FPS; a faster paint only contends with the encoder
+    const dt = this.lastFrame ? Math.min(0.1, (now - this.lastFrame) / 1000) : 1 / FPS; this.lastFrame = now;
     this.frames++;
     this.measure(now);
     const g = this.g;

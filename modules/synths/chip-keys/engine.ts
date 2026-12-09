@@ -40,6 +40,7 @@ export class ChipKeysEngine implements SynthEngine {
       const ctx = new AudioContext({ latencyHint: 'interactive' });
       this.ctx = ctx;
       this.master = new Master(ctx, this.volume);
+      this.master!.label = this.name;
       void ctx.audioWorklet.addModule(PROCESSOR_URL.href).then(() => {
         const node = new AudioWorkletNode(ctx, 'chip-core', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { channels: CHANNELS } });
         node.port.postMessage({ type: 'samples', samples: SAMPLES.map((s) => ({ kind: s.kind, data: s.data, rate: s.rate })) });

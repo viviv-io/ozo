@@ -98,9 +98,17 @@ export function stepVisualPilot(s: VisualPilotState, d: VisualDrive): { state: V
   return { state: next, look, changed: true };
 }
 
+/** How long a look holds, in words: "8s", "1 min", "2 min". */
+export function holdWords(sec: number): string {
+  if (sec >= 60 && sec % 60 === 0) return sec === 60 ? '1 min' : `${sec / 60} min`;
+  if (sec >= 60) return `${Math.round(sec / 6) / 10} min`;
+  return `${sec}s`;
+}
+
 export function visualSummary(s: VisualPilotState): string {
   if (!s.on) return 'manual';
   if (s.mode === 'stutter' || s.stutterLeft > 0) return `stutter · ${s.stutterLeft} left`;
-  if (s.mode === 'rotate') return `rotate · every ${s.everySec}s`;
-  return `auto cut · every ${s.everySec}s`;
+  const every = holdWords(s.everySec);
+  if (s.mode === 'rotate') return `rotate · every ${every}`;
+  return `auto cut · every ${every}`;
 }

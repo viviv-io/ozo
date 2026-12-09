@@ -17,6 +17,7 @@ export type TimedVoxMessage =
   | { type: 'params'; values: Partial<VoiceParams> }
   | { type: 'controls'; values: Partial<SynthControls> }
   | { type: 'syllables'; list: string[]; own: boolean }
+  | { type: 'pad'; F: number[] }
   | { type: 'on'; key: number; vel: number; at: number }
   | { type: 'off'; key: number; at: number }
   | { type: 'alloff' };
@@ -43,6 +44,7 @@ class TimedVox extends AudioWorkletProcessor {
           case 'params': s.setParams(m.values); break;
           case 'controls': s.setControls(m.values); break;
           case 'syllables': s.setSyllables(m.list); s.useOwnSyllables(m.own); break;
+          case 'pad': s.setPad(m.F); break;
           case 'alloff': this.due = []; s.allOff(); break;
           case 'on': case 'off': {
             const frame = Math.max(currentFrame, Math.round(m.at * sampleRate));

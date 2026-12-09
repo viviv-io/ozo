@@ -14,6 +14,8 @@ const WORD: Record<string, string> = {
   'footwork-circle': 'footwork', 'slow-tide': 'ambient', 'dust-and-tape': 'lofi', 'sunday-house': 'house', 'night-shift': 'techno',
   'broken-glass': 'breaks', 'pixel-pop': 'chiptune', 'low-pressure': 'dubstep', 'neon-dusk': 'synthwave',
   'pulse-pit': 'metal', 'retro-swing': 'swing',
+  'square-wall': 'square', 'acid-blast': 'squelch', 'chip-parlour': 'cartridge', 'byte-jungle': 'byte',
+  'dembow-chip': 'dembow', 'vowel-dream': 'vowel', 'theta-hush': 'theta',
 };
 /** The commands viewers see first (the rest are in the full list). */
 const FIRST = ['station', 'stations', 'look', 'looks', 'vibe', 'genre', 'vote', 'commands'];

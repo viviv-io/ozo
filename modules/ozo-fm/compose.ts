@@ -313,6 +313,15 @@ export class Composer {
         }
       }
     }
+    // Chip bass under tumut (gabber, amen, dembow): the triangle line, without taking the drum channel.
+    // Thrash and blast already write that channel in metalRiff.
+    if (bass === 'chip' && !chipDrums && drums !== 'thrash' && drums !== 'blast' && section !== 'break') {
+      for (let r = 0; r < ROWS; r++) {
+        const s = r % 16, root = bars[Math.floor(r / 16)]!;
+        if (s % 2 === 0) rows[r]![2] = cell(this.fit(this.pitch(root, 36), 36, 48), I.bass, 58);
+        else if (s === 15) rows[r]![2] = cell('off');
+      }
+    }
     rows[0]![3] = withFx(rows[0]![3]!, `F${hex2(this.tempo)}`);
 
     const leadNotes: LeadNote[] = [];

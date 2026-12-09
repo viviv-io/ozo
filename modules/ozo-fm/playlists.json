@@ -830,6 +830,90 @@
      "atmos": 1
     }
    ]
+  },
+  {
+   "v": 1,
+   "id": "square-wall",
+   "title": "Square wall",
+   "subtitle": "Gabber kicks and twin pipip leads, then a harder four-on-the-floor.",
+   "keywords": ["gabber", "hardcore", "pipip", "chip"],
+   "stops": [
+    { "genres": { "chip-gabber": 1 }, "bars": 48, "atmos": 0, "look": { "look": "aberration-shards", "theme": "D", "lockup": "L3" } },
+    { "genres": { "chip-hardcore": 1 }, "bars": 48, "atmos": 0 },
+    { "zone": { "x": 0.24, "y": 0.065 }, "bars": 32, "atmos": 0 }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "acid-blast",
+   "title": "Acid blast",
+   "subtitle": "Blast beats and chugs with a 303 under the riff.",
+   "keywords": ["acid", "blast", "303", "chip"],
+   "stops": [
+    { "genres": { "acid-blast": 1 }, "bars": 48, "atmos": 0, "look": { "look": "aberration-shards", "theme": "D", "lockup": "L3" } },
+    { "genres": { "acid-chug": 1 }, "bars": 48, "atmos": 0 },
+    { "zone": { "x": 0.8, "y": 0.05 }, "bars": 32, "atmos": 0 }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "chip-parlour",
+   "title": "Chip parlour",
+   "subtitle": "Swing drums and a walking bass, with pipip instead of brass.",
+   "keywords": ["swing", "chip", "walking bass", "pipip"],
+   "stops": [
+    { "genres": { "chip-swing": 1 }, "bars": 48, "atmos": 1, "look": { "look": "tape-wake", "theme": "D", "lockup": "L3" } },
+    { "genres": { "chip-jump": 1 }, "bars": 48, "atmos": 1 },
+    { "zone": { "x": 0.65, "y": 0.938 }, "bars": 32, "atmos": 1 }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "byte-jungle",
+   "title": "Byte jungle",
+   "subtitle": "Amen breaks played on the Chip Kit, pipip over the top.",
+   "keywords": ["amen", "jungle", "chip", "breaks"],
+   "stops": [
+    { "genres": { "chip-amen": 1 }, "bars": 48, "atmos": 0, "look": { "look": "aberration-shards", "theme": "D", "lockup": "L3" } },
+    { "genres": { "chip-rinse": 1 }, "bars": 48, "atmos": 0 },
+    { "zone": { "x": 0.387, "y": 0.13 }, "bars": 32, "atmos": 0 }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "dembow-chip",
+   "title": "Dembow chip",
+   "subtitle": "Dembow into baile, square leads and a chip bass.",
+   "keywords": ["dembow", "baile", "chip", "pipip"],
+   "stops": [
+    { "genres": { "chip-dembow": 1 }, "bars": 48, "atmos": 1, "look": { "look": "foil-smear", "theme": "D", "lockup": "L3" } },
+    { "genres": { "chip-baile": 1 }, "bars": 48, "atmos": 1 },
+    { "zone": { "x": 0.585, "y": 0.07 }, "bars": 32, "atmos": 1 }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "vowel-dream",
+   "title": "Vowel dream",
+   "subtitle": "Heavy breakbeats, then a slow clean section: two vovov lines, humuh pads, tempo on the move.",
+   "keywords": ["vovov", "breaks", "humuh", "vowels"],
+   "stops": [
+    { "genres": { "throat-break": 1 }, "bars": 48, "atmos": 1, "vox": 3, "look": { "look": "foil-smear", "theme": "D", "lockup": "L3" } },
+    { "genres": { "glass-clean": 1 }, "bars": 64, "atmos": 2, "vox": 3 },
+    { "zone": { "x": 0.22, "y": 0.305 }, "bars": 40, "atmos": 2, "vox": 3 }
+   ]
+  },
+  {
+   "v": 1,
+   "id": "theta-hush",
+   "title": "Theta hush",
+   "subtitle": "A slow experimental hypno trance. The binaural bed is on. Vowels drift. Tempo drops, then lifts.",
+   "keywords": ["hypno", "binaural", "theta", "meditation"],
+   "stops": [
+    { "genres": { "hypno-theta": 1 }, "bars": 64, "atmos": 2, "vox": 3, "look": { "look": "tape-wake", "theme": "D", "lockup": "L3" } },
+    { "genres": { "hypno-drift": 1 }, "bars": 64, "atmos": 2, "vox": 3 },
+    { "zone": { "x": 0.021, "y": 0.85 }, "bars": 48, "atmos": 2, "vox": 3 }
+   ]
   }
  ]
 }

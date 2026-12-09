@@ -1,19 +1,46 @@
 /* The station dashboard (#/command/broadcast) and its card. Layout only; the controls are maia-ui's. */
-.bd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
-.bd-card { display: flex; flex-direction: column; gap: 10px; }
-.bd-card h2 { margin: 0; font-size: 15px; }
+.bd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; align-items: stretch; }
+.bd-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.bd-card > h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.25; min-height: 1.25em; flex: 0 0 auto; }
+.bd-card > .bd-note:last-child { margin-top: auto; }
 .bd-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .bd-spread { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.bd-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px 14px; }
-.bd-stat { display: flex; flex-direction: column; gap: 2px; }
+.bd-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+.bd-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .bd-stat span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .6; }
-.bd-stat b { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; }
+.bd-stat b { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
 .bd-preview { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; display: block; object-fit: contain; }
 .bd-alerts { display: flex; flex-direction: column; gap: 6px; }
 .bd-note { margin: 0; font-size: 12px; opacity: .7; }
 .bd-wide { grid-column: 1 / -1; }
 .bd-meter { display: grid; grid-template-columns: 70px 1fr 64px; align-items: center; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .bd-section { margin-bottom: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+/* Health tab: one tile language for the four panels + spark row under them. */
+.bd-health-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+  align-items: stretch;
+}
+.bd-health-tiles > .bd-card { height: 100%; }
+.bd-health-sparks {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+  align-items: end;
+}
+.bd-health-sparks > * { min-width: 0; }
+@media (max-width: 1200px) {
+  .bd-health-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bd-health-sparks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .bd-health-tiles,
+  .bd-health-sparks { grid-template-columns: minmax(0, 1fr); }
+}
 /* Streams cockpit tile: station controls fill the pane; Autopilot / Blend stay on Streams. */
 .bd-flat { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; height: 100%; overflow: auto; padding: 8px 10px 12px; box-sizing: border-box; }
 .bd-flat .bd-flat-card { margin-bottom: 0; }

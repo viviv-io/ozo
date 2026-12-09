@@ -53,8 +53,11 @@ export class Autopilot {
     }
     this.tuned = id ? { id, at: this.now(), by } : null;
     this.save();
+    this.onTuned?.(id);
     return true;
   }
+  /** Called when the tuned station actually changes (the cockpit puts that station's instruments back). */
+  onTuned: ((id: string | null) => void) | null = null;
   /** The stations played before this one, oldest first (Previous walks back through them). */
   history: string[] = [];
   /** Next (the cockpit's button): Auto blend's next station now, by its order; the page crossfades on the playing

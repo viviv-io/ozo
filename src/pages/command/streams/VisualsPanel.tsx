@@ -1,13 +1,23 @@
 // Compact visual control for Streams: auto-cut / stutter / rotate looks with autopilot "change often".
 // Flat like the Queued pane (no nested CockpitSection / card wrapper) — the TileLayout pane is the only chrome.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PillButton, Select, Toggle, Tooltip, useComfort } from 'maia-ui';
+import { Chip, ChipRow, PillButton, Select, Toggle, Tooltip, useComfort } from 'maia-ui';
 import { get, post, toast } from '../../../api';
 import type { LookRow } from '../../../../modules/broadcast/looks';
 import {
-  CHANGE_OFTEN_AUTOPILOT, emptyVisualPilot, stepVisualPilot, visualSummary, type VisualCutMode, type VisualPilotState,
+  CHANGE_OFTEN_AUTOPILOT, emptyVisualPilot, holdWords, stepVisualPilot, visualSummary, type VisualCutMode, type VisualPilotState,
 } from '../../../../modules/ozomatic/visualPilot';
 import './visuals.css';
+
+/** How long one look holds before the next. 8s is the short end; the rest let a shader sit. */
+const HOLDS = [8, 15, 30, 60, 120, 240, 480, 960] as const;
+const HOLD_KEY = 'ozo.streams.visuals:hold';
+function readHold(): number {
+  try {
+    const n = Number(localStorage.getItem(HOLD_KEY));
+    return Number.isFinite(n) && n >= 4 && n <= 3600 ? Math.round(n) : 8;
+  } catch { return 8; }
+}
 
 const MODE_OPTS: { value: VisualCutMode; label: string }[] = [
   { value: 'cut', label: 'Auto cut' },
@@ -21,7 +31,7 @@ const isChromeLook = (id: string) => id === 'voxel-chrome' || id === 'folof:voxe
 export function VisualsPanel({ streamId, currentLook }: { streamId: string | null; currentLook: string | null }) {
   const { state: comfort } = useComfort();
   const [pool, setPool] = useState<{ id: string; name: string }[]>([]);
-  const [pilot, setPilot] = useState<VisualPilotState>(() => emptyVisualPilot());
+  const [pilot, setPilot] = useState<VisualPilotState>(() => ({ ...emptyVisualPilot(), everySec: readHold() }));
   const pilotRef = useRef(pilot);
   pilotRef.current = pilot;
   const streamRef = useRef(streamId);
@@ -116,6 +126,15 @@ export function VisualsPanel({ streamId, currentLook }: { streamId: string | nul
             }))}
           />
         </div>
+        <p className="dim vz-hold-label">Hold each look</p>
+        <ChipRow>
+          {HOLDS.map((n) => (
+            <Chip key={n} label={holdWords(n)} active={pilot.everySec === n} onClick={() => {
+              setPilot((p) => ({ ...p, everySec: n }));
+              try { localStorage.setItem(HOLD_KEY, String(n)); } catch { /* private mode */ }
+            }} />
+          ))}
+        </ChipRow>
         <div className="vz-row">
           <Tooltip content="Engage autopilot now with short holds — folof and looks move often">
             <PillButton size="sm" onClick={() => void changeOften()}>Change often</PillButton>

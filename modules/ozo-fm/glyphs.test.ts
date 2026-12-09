@@ -12,7 +12,7 @@ describe('station glyphs', () => {
     expect(GLYPH_STYLES.map((s) => s.look)).toEqual(['line', 'duo', 'hub']);
   });
   it('every one of the eighteen stations has a glyph in every style', () => {
-    expect(STATIONS.length).toBe(18);
+    expect(STATIONS.length).toBe(25);
     STATIONS.forEach((s, i) => { for (const st of GLYPH_STYLES) { const g = stationGlyph(s.id, st.id, i); expect(g).not.toBeNull(); expect(g!.parts.length).toBeGreaterThan(0); } });
     expect(stationGlyph('nope', 'A', 0)).toBeNull();
   });
@@ -26,7 +26,7 @@ describe('station glyphs', () => {
       seen.add(rows.join());
     }
     const lines = new Set(STATIONS.map((s) => JSON.stringify(GLYPH_DATA.LINE[s.id])));
-    expect(lines.size).toBe(18);
+    expect(lines.size).toBe(25);
   });
   it('pixel cells become squares on the 48 grid, "+" in the second tone', () => {
     const p = pixelParts(['#+', '..']);

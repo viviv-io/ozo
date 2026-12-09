@@ -51,6 +51,7 @@ export class TextureEngine implements SynthEngine {
       const ctx = this.host?.ctx ?? new AudioContext({ latencyHint: 'interactive' });
       this.ctx = ctx;
       this.master = new Master(ctx, this.volume, this.host?.dest);
+      this.master!.label = this.name;
       if (this.insert) this.master.setInsert(this.insert);
       void ctx.audioWorklet.addModule(processorUrl).then(() => {
         const node = new AudioWorkletNode(ctx, 'texture-core', { numberOfInputs: 0, outputChannelCount: [2] });

@@ -5,7 +5,6 @@ import { ContextMenu, Tooltip, type ContextMenuSection } from 'maia-ui';
 import {
   ENGINES,
   MIDI_ROLES,
-  ROLE_ENGINES,
   assignRolePatch,
   type EngineId,
   type MidiRole,
@@ -57,51 +56,33 @@ export function RoleSlots({
     openDevices(engine);
   };
 
-  const sections = (role: MidiRole): ContextMenuSection[] => {
-    const preferred = ROLE_ENGINES[role];
-    const rest = ENGINES.map((e) => e.id).filter((id) => !preferred.includes(id));
-    return [
-      {
-        title: 'Instruments that fit',
-        items: preferred.map((id) => ({
-          id,
-          label: nameOf(id),
-          sub: ENGINES.find((e) => e.id === id)?.what,
-          checked: s.roles[role] === id,
-          run: () => assign(role, id),
-        })),
-      },
-      ...(rest.length
-        ? [{
-            title: 'Other strips',
-            items: rest.map((id) => ({
-              id,
-              label: nameOf(id),
-              sub: ENGINES.find((e) => e.id === id)?.what,
-              checked: s.roles[role] === id,
-              run: () => assign(role, id),
-            })),
-          }]
-        : []),
-    ];
-  };
+  const sections = (role: MidiRole): ContextMenuSection[] => [
+    {
+      title: 'Any instrument',
+      items: ENGINES.map((e) => ({
+        id: e.id,
+        label: e.name,
+        sub: e.what,
+        checked: s.roles[role] === e.id,
+        run: () => assign(role, e.id),
+      })),
+    },
+  ];
 
   return (
     <div className="ck-roles" role="list" aria-label="MIDI role slots">
-      <p className="ck-roles-hint dim">MIDI channels · drag a strip here, or click a slot to reassign live</p>
+      <p className="ck-roles-hint dim">MIDI channels · drag any strip here, or click a slot and pick any instrument</p>
       <div className="ck-roles-rail">
         {MIDI_ROLES.map((r) => {
           const engine = s.roles[r.id];
           const on = selected === engine;
-          const fit = ROLE_ENGINES[r.id].includes(engine);
           return (
-            <Tooltip key={r.id} content={`${r.label} (MIDI ${r.midi}) · ${nameOf(engine)} — ${r.line}. Drop a strip or click to pick.`} side="top">
+            <Tooltip key={r.id} content={`${r.label} (MIDI ${r.midi}) · ${nameOf(engine)} — ${r.line}. Drop any strip or click to pick any instrument.`} side="top">
               <button
                 type="button"
                 role="listitem"
                 className="ck-role"
                 data-on={on || undefined}
-                data-fit={fit ? '' : undefined}
                 style={engineStyle(engine)}
                 aria-label={`${r.label}: ${nameOf(engine)}`}
                 aria-pressed={on}
@@ -136,16 +117,12 @@ export function RoleSlots({
           find={(q) => {
             const role = menu.role;
             const t = q.trim().toLowerCase();
-            const preferred = new Set(ROLE_ENGINES[role]);
-            const rank = (id: EngineId) => (preferred.has(id) ? 0 : 1);
             return ENGINES
               .filter((e) => !t || `${e.name} ${e.what} ${e.id}`.toLowerCase().includes(t))
-              .slice()
-              .sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name))
               .map((e) => ({
                 id: e.id,
                 label: e.name,
-                sub: preferred.has(e.id) ? e.what : `${e.what} · other strip`,
+                sub: e.what,
                 checked: s.roles[role] === e.id,
                 run: () => assign(role, e.id),
               }));
