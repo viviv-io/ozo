@@ -53,7 +53,7 @@ jobs:
         run: bun run check
       - name: Skip check (no private-deps token)
         if: steps.deps.outputs.ready != 'true'
-        run: echo "::warning title=check skipped::VIVIV_IO_READ_TOKEN missing; private link: deps cannot resolve. See CI-CD.md."
+        run: echo "::warning title=check skipped::VIVIV_IO_READ_TOKEN missing; private link deps cannot resolve. See CI-CD.md."
 
   privacy:
     name: Umbra privacy scan
