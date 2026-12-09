@@ -181,7 +181,7 @@ export default function Streams() {
       {/* One TileLayout for the whole cockpit (Live + Visuals + Mixer): Split right / Split down / drag-dock H or V. */}
       <div className="st-cockpit" data-on-air={live.length > 0 || undefined}>
         {d?.manager && d.rows.length === 0 && <EmptyState title="No streams yet">Add one: it renders headless and records to a local file until you take it live.</EmptyState>}
-        {main && <TileLayout label="Streams cockpit" storageKey="ozo.streams.cockpit.tiles:v2" initial={COCKPIT_TILES} stackBelow={760} reveal={reveal} dismiss={dismiss} pickMode="free" panes={{
+        {main && <TileLayout label="Streams cockpit" storageKey="ozo.streams.cockpit.tiles:v3" initial={COCKPIT_TILES} stackBelow={760} reveal={reveal} dismiss={dismiss} pickMode="free" panes={{
           live: { title: 'Live', tools: <span className="dim st-pane-on">{main.spec.id}</span>, render: () => <StreamCard r={main} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} part="live" /> },
           queue: { title: 'Queued', render: () => <StreamCard r={main} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} part="queue" /> },
           controls: { title: 'Visual controls', render: () => (
@@ -239,24 +239,25 @@ const GRID_LAYOUTS = {
 };
 
 /** Whole cockpit starting tree: Live | Pops on top, Broadcast station band, Mixer Strips / EQ / Roles below.
- *  Split right / Split down / drag-dock to rearrange. Fold Live closes the live tile; Broadcast rail button reveals it. */
+ *  In-pane Tabs (maia-ui TileLayout): switch Queued / Visuals / Blend / FX / … in a tile without stealing another.
+ *  Split right / Split down / drag-dock to rearrange. Fold Live closes the live leaf; Broadcast rail button reveals it. */
 const COCKPIT_TILES: Tile = {
   kind: 'split', dir: 'column', ratio: 0.34,
   a: {
     kind: 'split', dir: 'row', ratio: 0.55,
-    a: { kind: 'pane', id: 'live' },
-    b: { kind: 'pane', id: 'pops' },
+    a: { kind: 'pane', id: 'live', tabs: ['live', 'queue', 'controls'] },
+    b: { kind: 'pane', id: 'pops', tabs: ['pops', 'blend', 'jam'] },
   },
   b: {
     kind: 'split', dir: 'column', ratio: 0.42,
-    a: { kind: 'pane', id: 'broadcast' },
+    a: { kind: 'pane', id: 'broadcast', tabs: ['broadcast', 'stations', 'viewer', 'streams'] },
     b: {
       kind: 'split', dir: 'column', ratio: 0.5,
       a: { kind: 'pane', id: 'strips' },
       b: {
         kind: 'split', dir: 'row', ratio: 0.48,
-        a: { kind: 'pane', id: 'roles' },
-        b: { kind: 'pane', id: 'eq' },
+        a: { kind: 'pane', id: 'roles', tabs: ['roles', 'sound', 'automation', 'likes'] },
+        b: { kind: 'pane', id: 'eq', tabs: ['eq', 'fx', 'murum'] },
       },
     },
   },

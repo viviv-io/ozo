@@ -34,14 +34,14 @@ const EqEditor = lazy(() => import('./EqEditor'));
 const FLAT: BelebState = { ...EMPTY_STATE, bands: [] };
 
 /** Fixed zones — Strips / Effects (EQ) / Instruments (Roles). pickMode=free so picking Strips elsewhere
- *  cannot steal it and leave an empty EQ shell. Sound / FX stay available via Split or free pick. */
+ *  cannot steal it and leave an empty EQ shell. EQ / Roles leaves start with Tabs for FX · Sound · … */
 const MIXER_TILES: Tile = {
   kind: 'split', dir: 'column', ratio: 0.52,
   a: { kind: 'pane', id: 'strips' },
   b: {
     kind: 'split', dir: 'row', ratio: 0.48,
-    a: { kind: 'pane', id: 'eq' },
-    b: { kind: 'pane', id: 'roles' },
+    a: { kind: 'pane', id: 'eq', tabs: ['eq', 'fx', 'murum'] },
+    b: { kind: 'pane', id: 'roles', tabs: ['roles', 'sound', 'automation', 'likes'] },
   },
 };
 
@@ -235,7 +235,7 @@ export function DeviceView({ s, change, meters, extras }: { s: StreamSound; chan
       tools={m.tools}
       strip={<span className="dim dv-strip-line">{m.summary}</span>}
     >
-      <TileLayout label="Mixer panes" storageKey="ozo.streams.mixer.tiles:v6" initial={MIXER_TILES} stackBelow={720} reveal={m.reveal} pickMode="free" panes={m.panes} />
+      <TileLayout label="Mixer panes" storageKey="ozo.streams.mixer.tiles:v7" initial={MIXER_TILES} stackBelow={720} reveal={m.reveal} pickMode="free" panes={m.panes} />
       {m.menu}
     </BottomPanel>
   );
