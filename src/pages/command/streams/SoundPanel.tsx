@@ -4,7 +4,7 @@
 // ChannelStrip per synth engine (ENGINES in modules/broadcast/sound.ts), a fader 0..2 with unity marked, its meter when
 // the server reports levels; vovov's amount and style; "Sounds good", which keeps this mix with what was playing, and
 // the liked mixes. Everything applies live through useStreamSound (a partial POST the server merges).
-import { Suspense, lazy, useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useRef, useState } from 'react';
 import { Badge, ChannelStrip, Checkbox, Collapsible, Combobox, ConfirmDialog, ContextMenu, PillButton, PrimaryButton, Select, Slider, StarIcon, TextField, Toggle, Tooltip, type Option } from 'maia-ui';
 import { StripFx } from './StripFx';
 import { beginEngineDrag, endEngineDrag } from './RoleSlots';
@@ -102,14 +102,20 @@ export function MixerStrips({ s, change, meters, selected, onSelect }: { s: Stre
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; id: EngineId | null } | null>(null);
   const name = (id: EngineId) => ENGINES.find((e) => e.id === id)?.name ?? id;
   const openStripMenu = (id: EngineId, at: { x: number; y: number }) => setMenu({ at, id });
-  /** Have `to` take every MIDI role currently on `from` — sticks live via change → POST sound. */
+  // Latest sound for menu `run` closures — meters re-render the strips often; never hand off from a stale snapshot.
+  const soundRef = useRef(s);
+  soundRef.current = s;
+  /** Swap MIDI jobs between `from` and `to` — patch first (sticks via change → POST + local bits), then focus. */
   const handoff = (from: EngineId, to: EngineId) => {
-    const patch = handoffRolesPatch(s, from, to);
+    const patch = handoffRolesPatch(soundRef.current, from, to);
     if (!Object.keys(patch).length) return;
+    // Close before focus so a leftover menu cannot eat the next pointer or look like a no-op.
+    setMenu(null);
     change(patch as SoundPatch);
     onSelect(to);
   };
   const attachRole = (role: (typeof MIDI_ROLES)[number]['id'], engine: EngineId) => {
+    setMenu(null);
     change(assignRolePatch(role, engine) as SoundPatch);
     onSelect(engine);
   };
@@ -195,7 +201,7 @@ export function MixerStrips({ s, change, meters, selected, onSelect }: { s: Stre
             .map((e) => ({
               id: `eng:${e.id}`,
               label: e.name,
-              sub: `Take ${name(id)}'s MIDI jobs · ${e.what}`,
+              sub: `Swap with ${name(id)} · ${e.what}`,
               run: () => handoff(id, e.id),
             }));
           const roles = MIDI_ROLES
@@ -215,10 +221,10 @@ export function MixerStrips({ s, change, meters, selected, onSelect }: { s: Stre
         sections={menu.id ? [
           {
             title: 'Have another instrument play these jobs',
-            items: ENGINES.filter((e) => e.id !== menu.id && !gone.includes(e.id)).slice(0, 8).map((e) => ({
+            items: ENGINES.filter((e) => e.id !== menu.id && !gone.includes(e.id)).map((e) => ({
               id: `eng:${e.id}`,
               label: e.name,
-              sub: e.what,
+              sub: `Swap with ${name(menu.id!)} · ${e.what}`,
               run: () => handoff(menu.id!, e.id),
             })),
           },

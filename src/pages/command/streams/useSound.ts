@@ -41,14 +41,16 @@ const writeBits = (s: StreamSound) => {
   try { localStorage.setItem(LOCAL_BITS, JSON.stringify({ fx: s.fx, roles: s.roles })); } catch { /* private mode */ }
 };
 
-/** Fold a server snapshot onto local state. If the station omitted fx/roles, keep the cockpit's. */
+/** Fold a server snapshot onto local state. If the station omitted fx/roles, keep the cockpit's.
+ *  Prefer `prev` over localStorage bits for roles/fx: an optimistic strip swap must not be clobbered by a
+ *  stale bits file when the live station (47137) still omits those keys. */
 export function adoptServerSound(raw: unknown, prev: StreamSound): StreamSound {
   const data = unwrap(raw, 'sound');
   const next = readSound(data);
   const obj = data && typeof data === 'object' && !Array.isArray(data) ? data as Record<string, unknown> : {};
   const bits = readBits();
   if (!('fx' in obj)) next.fx = Object.keys(prev.fx).length ? prev.fx : (bits?.fx ?? next.fx);
-  if (!('roles' in obj)) next.roles = bits?.roles ?? prev.roles;
+  if (!('roles' in obj)) next.roles = prev.roles ?? bits?.roles ?? next.roles;
   return next;
 }
 

@@ -93,19 +93,29 @@ test('MIDI role slots: defaults, defensive read, assign patch', () => {
   expect(rolePadEngine(mergeSound(d, assignRolePatch('chords', 'ziriz')))).toBeNull();
 });
 
-test('handoffRolesPatch: move every role from one strip onto another (live reassign)', () => {
+test('handoffRolesPatch: swap every role between two strips (live reassign)', () => {
   const d = defaultSound();
-  // pipip owns arps + chip by default — hand those to vovov
+  // pipip owns arps + chip; vovov owns vocals — swap so each takes the other's jobs
   const p = handoffRolesPatch(d, 'pipip', 'vovov');
   expect(p).toMatchObject({
-    roles: { arps: 'vovov', chip: 'vovov' },
-    engines: { vovov: { on: true } },
+    roles: { arps: 'vovov', chip: 'vovov', vocals: 'pipip' },
+    engines: { pipip: { on: true }, vovov: { on: true } },
   });
   const next = mergeSound(d, p);
   expect(next.roles.arps).toBe('vovov');
   expect(next.roles.chip).toBe('vovov');
-  expect(next.roles.vocals).toBe('vovov'); // unchanged
+  expect(next.roles.vocals).toBe('pipip');
   expect(next.engines.vovov.on).toBe(true);
   // Same strip → empty patch
   expect(handoffRolesPatch(d, 'pipip', 'pipip')).toEqual({});
+});
+
+test('handoffRolesPatch: empty from still claims default jobs (not focus-only)', () => {
+  const d = mergeSound(defaultSound(), { roles: { arps: 'ziriz', chip: 'ziriz' } });
+  // pipip owns nothing now; defaults still say arps+chip belong to pipip — claim them onto vovov
+  const p = handoffRolesPatch(d, 'pipip', 'vovov');
+  expect(p).toMatchObject({
+    roles: { arps: 'vovov', chip: 'vovov' },
+    engines: { pipip: { on: true }, vovov: { on: true } },
+  });
 });

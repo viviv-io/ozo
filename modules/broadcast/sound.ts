@@ -393,27 +393,44 @@ export function assignRolePatch(role: MidiRole, engine: EngineId): Record<string
   return patch;
 }
 
-/** Move every MIDI role currently on `from` onto `to` (strip name → typeahead reassign). Turns `to` on; Lead gets a default voice when that slot moves. */
+/** Swap MIDI roles between two strips (strip name → typeahead reassign): every job on `from` moves to `to`, and
+ *  every job on `to` moves back onto `from`. Turns both on. Lead gets a default voice when that slot lands on a strip
+ *  with one. If `from` currently owns nothing, claim the roles that default to `from` onto `to` so the click still
+ *  commits a swap instead of only focusing the pick. */
 export function handoffRolesPatch(s: StreamSound, from: EngineId, to: EngineId): Record<string, unknown> {
   if (from === to) return {};
   const roles: Partial<Record<MidiRole, EngineId>> = {};
-  let leadMoved = false;
+  let leadOn: EngineId | null = null;
+  let fromHad = false;
   for (const { id } of MIDI_ROLES) {
     if (s.roles[id] !== from) continue;
+    fromHad = true;
     roles[id] = to;
-    if (id === 'lead') leadMoved = true;
+    if (id === 'lead') leadOn = to;
+  }
+  if (fromHad) {
+    for (const { id } of MIDI_ROLES) {
+      if (s.roles[id] !== to) continue;
+      roles[id] = from;
+      if (id === 'lead') leadOn = from;
+    }
+  } else {
+    // Nothing parked on `from` — claim its default jobs onto `to` (not a focus-only engines.on).
+    for (const { id } of MIDI_ROLES) {
+      if (DEFAULT_ROLE_ENGINE[id] !== from) continue;
+      roles[id] = to;
+      if (id === 'lead') leadOn = to;
+    }
   }
   if (!Object.keys(roles).length) {
-    // Nothing parked on `from` yet — still park `to` on the roles that prefer it least-surprisingly: leave roles alone,
-    // just ensure the destination strip is on so the owner can attach channels next.
-    return { engines: { [to]: { on: true } } };
+    return { engines: { [from]: { on: true }, [to]: { on: true } } };
   }
   const patch: Record<string, unknown> = {
     roles,
-    engines: { [to]: { on: true } },
+    engines: { [from]: { on: true }, [to]: { on: true } },
   };
-  if (leadMoved && Object.prototype.hasOwnProperty.call(ROLE_LEAD_VOICE, to)) {
-    patch.lead = ROLE_LEAD_VOICE[to] ?? null;
+  if (leadOn && Object.prototype.hasOwnProperty.call(ROLE_LEAD_VOICE, leadOn)) {
+    patch.lead = ROLE_LEAD_VOICE[leadOn] ?? null;
   }
   return patch;
 }
