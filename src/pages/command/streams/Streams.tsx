@@ -13,11 +13,11 @@
 // Viewer commands) and Add stream. Every section is a maia-ui Collapsible that remembers open or closed, in an element
 // with the id cockpit-<name>. Pop out opens the cockpit's controls alone (#/command/streams/cockpit, CockpitPage.tsx).
 // The Picture tab previews picks locally and applies them only on Apply (PicturePicker.tsx).
-import { useCallback, useEffect, useState } from 'react';
-import { Badge, CodeBlock, Collapsible, Combobox, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Select, ShareLink, Tabs, TextField, Toggle, Workbench, type Option, PanelGrid, PanelGridItem, TileLayout, type Tile } from 'maia-ui';
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Badge, CodeBlock, Collapsible, Combobox, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Select, ShareLink, Tabs, TextField, Toggle, Tooltip, Workbench, type Option, PanelGrid, PanelGridItem, TileLayout, type Tile } from 'maia-ui';
 import { LiveControls, MonitorButton, PopOutButton, TuneSound } from './CockpitControls';
 import { MonitorDock } from './MonitorDock';
-import { DeviceToggle } from './DeviceView';
+import { DeviceToggle, devicePanel } from './DeviceView';
 import { StreamHealth } from './StreamHealth';
 import { StreamBackdrop } from './StreamBackdrop';
 import { SteerSwitch } from './SteerSwitch';
@@ -48,6 +48,42 @@ const OWNER_OPTS = ownerTypeaheadOptions();
 const MORE_PILLS = moreOwnerPills();
 const OWNER_SHEET = ownerCheatSheet();
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Fold the Visuals middle away so Mixer gets the room; Pop out / Monitor stay in the bar (8 Dec 2026). */
+const MIDDLE_FOLD_KEY = 'ozo.streams.middle:folded';
+const Gmid = globalThis as unknown as { __ozoStreamsMiddle?: { folded: boolean; subs: Set<() => void> } };
+const streamsMiddle = (Gmid.__ozoStreamsMiddle ??= {
+  folded: (() => { try { return localStorage.getItem(MIDDLE_FOLD_KEY) === '1'; } catch { return false; } })(),
+  subs: new Set(),
+});
+function setStreamsFolded(folded: boolean) {
+  streamsMiddle.folded = folded;
+  try { localStorage.setItem(MIDDLE_FOLD_KEY, folded ? '1' : '0'); } catch { /* private mode */ }
+  for (const f of streamsMiddle.subs) f();
+  if (folded) {
+    const cur = devicePanel.get();
+    devicePanel.set({ mode: 'docked', height: Math.max(cur.height ?? 520, 640) });
+  }
+}
+function useStreamsFolded() {
+  return useSyncExternalStore((cb) => { streamsMiddle.subs.add(cb); return () => streamsMiddle.subs.delete(cb); }, () => streamsMiddle.folded, () => false);
+}
+function StreamsViewToggle() {
+  const folded = useStreamsFolded();
+  return (
+    <Tooltip content={folded ? 'Show Live / Queued / Visual controls again' : 'Fold Visuals away so Mixer has the room — use Monitor or Pop out for the stream picture'}>
+      <PillButton pressed={!folded} onClick={() => setStreamsFolded(!folded)}>{folded ? 'Show streams' : 'Fold streams'}</PillButton>
+    </Tooltip>
+  );
+}
+function StreamsMiddle({ children }: { children: ReactNode }) {
+  const folded = useStreamsFolded();
+  return <div className="st-middle" data-folded={folded || undefined} hidden={folded || undefined}>{children}</div>;
+}
+function StreamsMonitor({ rows }: { rows: Row[] }) {
+  const folded = useStreamsFolded();
+  return <MonitorDock rows={rows} force={folded} />;
+}
 
 const AUTO = '';
 const THEME_OPTS: Option<string>[] = THEMES.map((t) => ({ value: t.id, label: `${t.id} · ${t.name}` }));
@@ -98,7 +134,7 @@ export default function Streams() {
       {/* The Streams loupe (⌘K on this page): it jumps to the sections by their ids, cockpit-<name> (cockpit.ts). */}
       <StreamsLoupe />
       {onAir && <StreamBackdrop look={onAir.status?.look ?? onAir.spec.look ?? null} folof={onAir.spec.folof ?? null} meters={meters} />}
-      {d && <MonitorDock rows={d.rows} />}
+      {d && <StreamsMonitor rows={d.rows} />}
       {d && !d.manager && <GlassCard variant="panel" className="st-banner"><p>The stream manager isn't running. It holds the browsers and encoders, so streams keep going when the dev server restarts.</p><PrimaryButton onClick={() => void act('/api/streams/manager')}>Start the manager</PrimaryButton></GlassCard>}
       {d?.ready && <GlassCard variant="panel" className="st-banner"><p>{d.ready}</p></GlassCard>}
       {d && d.problems.length > 0 && <GlassCard variant="panel" className="st-banner"><p>Config: {d.problems.join(' · ')}</p></GlassCard>}
@@ -107,13 +143,13 @@ export default function Streams() {
         <AutopilotCard
           bar
           meta={streamMeta}
-          actions={<><DeviceToggle /><MonitorButton /><PopOutButton /><PillButton size="sm" onClick={() => { location.hash = '#/command/broadcast'; }}>Broadcast</PillButton></>}
+          actions={<><StreamsViewToggle /><DeviceToggle /><MonitorButton /><PopOutButton /><PillButton size="sm" onClick={() => { location.hash = '#/command/broadcast'; }}>Broadcast</PillButton></>}
         />
       </div>
       {/* Every panel on one grid the owner arranges (8 Dec 2026: "let me move around the panels ... resize and adjust them"). */}
       {/* the middle: Live + Queued stack on the left (split down for more Visual controls room), Visual controls on the right;
-          TileLayout already lets the owner re-dock Live/Queued horizontally or vertically. */}
-      <div className="st-middle">
+          TileLayout already lets the owner re-dock Live/Queued horizontally or vertically. Fold streams hides this for Mixer room. */}
+      <StreamsMiddle>
         {d?.manager && d.rows.length === 0 && <EmptyState title="No streams yet">Add one: it renders headless and records to a local file until you take it live.</EmptyState>}
         {main && <TileLayout label="Visuals" storageKey="ozo.streams.middle.tiles:v2" initial={MIDDLE_TILES} stackBelow={760} panes={{
           live: { title: 'Live', tools: <span className="dim st-pane-on">{main.spec.id}</span>, render: () => <StreamCard r={main} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} part="live" /> },
@@ -138,7 +174,7 @@ export default function Streams() {
             </div>
           ) },
         }} />}
-      </div>
+      </StreamsMiddle>
       <TuneSound snd={snd} />
     </Page>
   );
