@@ -8,8 +8,10 @@
 // EQ. Clicking a strip (its name, EQ or an effect chip) selects it. Pinned (the owner: "doesnt have to float, I
 // should be able to collapse the whole pane but it should always be available and take the full width"): always
 // there across the full width, folding to a strip and resizing, never floating or closed.
-import { Suspense, lazy, useState, useSyncExternalStore } from 'react';
-import { BottomPanel, bottomPanel, Combobox, ContextMenu, Knob, PillButton, Select, TileLayout, Toggle, Tooltip, type ContextMenuSection, type Tile } from 'maia-ui';
+// Streams page (8 Dec 2026): the same mixer panes live in the page cockpit TileLayout with Live / Visuals (H/V split
+// the whole cockpit). Pop-out cockpit (#/command/streams/cockpit) still uses the BottomPanel shell.
+import { Suspense, lazy, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { BottomPanel, bottomPanel, Combobox, ContextMenu, Knob, PillButton, Select, TileLayout, Toggle, Tooltip, type ContextMenuSection, type Tile, type TilePane } from 'maia-ui';
 import { jamRelay } from '../../../../modules/kekek/airTx';
 import { jamLocalEnabled, jamLocalSubscribe, jamLocalVersion, jamSettings, jamStart } from '../../../../modules/kekek/jamSound';
 import { HScroll } from './HScroll';
@@ -81,7 +83,21 @@ export interface ConsoleExtras {
   load: (l: SoundLike) => void;
 }
 
-export function DeviceView({ s, change, meters, extras }: { s: StreamSound; change: (p: SoundPatch) => void; meters: Meters | null; extras: ConsoleExtras }) {
+const PANE_OPTS = [
+  { value: 'strips', label: 'Strips' }, { value: 'roles', label: 'Roles' }, { value: 'sound', label: 'Sound' },
+  { value: 'eq', label: 'EQ' }, { value: 'fx', label: 'Effects' },
+  { value: 'automation', label: 'Automation' }, { value: 'murum', label: 'Murum' },
+  { value: 'pops', label: 'Pops' }, { value: 'likes', label: 'Liked mixes' },
+];
+
+/** Mixer tile map + rail tools for the Streams cockpit TileLayout (same panes as the BottomPanel shell). */
+export function useMixerPanes({ s, change, meters, extras }: { s: StreamSound; change: (p: SoundPatch) => void; meters: Meters | null; extras: ConsoleExtras }): {
+  panes: Record<string, TilePane>;
+  tools: ReactNode;
+  menu: ReactNode;
+  reveal: { id: string; n: number } | null;
+  summary: string;
+} {
   const sel = useSyncExternalStore(sub, () => focus.id, () => focus.id);
   const reveal = useSyncExternalStore(sub, () => focus.reveal, () => focus.reveal);
   const [adding, setAdding] = useState<{ x: number; y: number } | null>(null);
@@ -104,13 +120,127 @@ export function DeviceView({ s, change, meters, extras }: { s: StreamSound; chan
   const find = (q: string) => { const t = q.trim().toLowerCase(); return EFFECTS.filter((d) => !t || `${d.name} ${d.type} ${d.line}`.toLowerCase().includes(t)).map((d) => ({ id: d.type, label: d.name, sub: d.line, run: () => add(d.type) })); };
   const style = engine ? engineStyle(engine) : undefined;
   const summary = `${name}: EQ ${eq?.bands.length ? `${eq.bands.length} band${eq.bands.length === 1 ? '' : 's'}` : 'flat'}${slots.length ? ` → ${slots.map((x) => effectByType(x.type)?.name ?? x.type).join(' → ')}` : ''}`;
-  const paneOpts = [
-    { value: 'strips', label: 'Strips' }, { value: 'roles', label: 'Roles' }, { value: 'sound', label: 'Sound' },
-    { value: 'eq', label: 'EQ' }, { value: 'fx', label: 'Effects' },
-    { value: 'automation', label: 'Automation' }, { value: 'murum', label: 'Murum' },
-    { value: 'pops', label: 'Pops' }, { value: 'likes', label: 'Liked mixes' },
-  ];
-  const paneId = reveal?.id && paneOpts.some((o) => o.value === reveal.id) ? reveal.id : 'strips';
+  const paneId = reveal?.id && PANE_OPTS.some((o) => o.value === reveal.id) ? reveal.id : 'strips';
+  const panes: Record<string, TilePane> = {
+    strips: { title: 'Strips', render: () => (
+      <div className="dv-strips-pane">
+        <HScroll label="Mixer strips">
+          <MixerStrips s={s} change={change} meters={meters} selected={sel} onSelect={(id) => openDevices(id)} />
+          <Tooltip content="Master EQ and bus effects, before the limiter" side="top">
+            <button
+              type="button"
+              className="dv-master"
+              aria-pressed={master}
+              onClick={() => openDevices('master')}
+              data-fx-drop="master"
+              onDragOver={(e) => { if (e.dataTransfer.types.includes(FX_DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
+              onDrop={(e) => {
+                const type = e.dataTransfer.getData(FX_DRAG_TYPE) || e.dataTransfer.getData('text/plain');
+                if (!type) return;
+                e.preventDefault();
+                addEffectTo(s, change, 'master', type);
+              }}
+            >
+              <b>Master</b>
+              <span className="dim">EQ {s.eq.master.bands.length ? `${s.eq.master.bands.length} bands` : 'flat'}{s.fx.master?.slots.length ? ` · ${s.fx.master.slots.length} fx` : ''}</span>
+            </button>
+          </Tooltip>
+        </HScroll>
+      </div>
+    ) },
+    roles: { title: 'Roles', render: () => <RoleSlots s={s} change={change} selected={sel} /> },
+    eq: { title: 'EQ', tools: <span className="dv-on" style={style}>{name}</span>, render: () => (
+      <div className="dv-chain" style={style}>
+        <section className="dv-device dv-eq" data-on={eq?.bands.length ? '' : undefined} aria-label={`${name}'s EQ`}>
+          <header className="dv-head">
+            <b className="dv-name">EQ <span className="dim">beleb</span></b>
+            {!master && eq ? (
+              <Tooltip content="Remove the EQ" side="bottom">
+                <button type="button" className="dv-icon" onClick={() => setEq(null)} aria-label={`Remove ${name}'s EQ`}>×</button>
+              </Tooltip>
+            ) : null}
+          </header>
+          <Suspense fallback={<p className="dim">Loading beleb…</p>}>
+            <EqEditor title={`${name} EQ`} state={eq ?? FLAT} color={engine ? engineColor(engine) : undefined} height={200} onChange={(st) => setEq(st)} />
+          </Suspense>
+        </section>
+      </div>
+    ) },
+    fx: { title: 'Effects', tools: <span className="dv-on" style={style}>{name}</span>, render: () => (
+      <div className="dv-chain" style={style} aria-label={`${name}'s effects, after its EQ, in the order the sound goes through them`}>
+        {engine === 'vovov' && <section className="dv-device dv-own" data-on="" aria-label="vovov's own controls"><header className="dv-head"><b className="dv-name">Vocals <span className="dim">vovov</span></b></header><VovovControls s={s} change={change} /></section>}
+        {engine === 'murum' && <section className="dv-device dv-own" data-on="" aria-label="murum's own controls"><header className="dv-head"><b className="dv-name">Nature bed <span className="dim">murum</span></b></header><MurumPanel s={s} change={change} connected={extras.connected} /></section>}
+        {slots.map((x, i) => {
+          const d = effectByType(x.type);
+          return (
+            <section key={x.id} className="dv-device" data-on={x.on || undefined} aria-label={d?.name ?? x.type}>
+              <header className="dv-head">
+                <Toggle label={d?.name ?? x.type} checked={x.on} onChange={(on) => edit(x.id, (y) => ({ ...y, on }))} />
+                <span className="dv-tools">
+                  <Tooltip content="Earlier in the chain" side="bottom">
+                    <button type="button" className="dv-icon" disabled={i === 0} onClick={() => move(x.id, -1)} aria-label={`Move ${d?.name ?? x.type} earlier`}>←</button>
+                  </Tooltip>
+                  <Tooltip content="Later in the chain" side="bottom">
+                    <button type="button" className="dv-icon" disabled={i === slots.length - 1} onClick={() => move(x.id, 1)} aria-label={`Move ${d?.name ?? x.type} later`}>→</button>
+                  </Tooltip>
+                  <Tooltip content="Remove this effect" side="bottom">
+                    <button type="button" className="dv-icon" onClick={() => edit(x.id, () => null)} aria-label={`Remove ${d?.name ?? x.type}`}>×</button>
+                  </Tooltip>
+                </span>
+              </header>
+              <div className="dv-params">
+                <Knob label="Mix" value={x.mix} min={0} max={1} step={0.01} defaultValue={1} display={`${Math.round(x.mix * 100)}%`} onChange={(mix) => edit(x.id, (y) => ({ ...y, mix }))} effects={false} />
+                {(d?.params ?? []).map((p) => (
+                  <ParamControl key={p.id} p={p} value={x.params[p.id] ?? p.default}
+                    onChange={(v) => edit(x.id, (y) => ({ ...y, params: { ...y.params, [p.id]: Math.min(p.max, Math.max(p.min, v)) } }))} />
+                ))}
+              </div>
+            </section>
+          );
+        })}
+        {canFx && slots.length < FX_MAX_SLOTS && (
+          <button type="button" className="dv-add" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setAdding({ x: r.left, y: r.top }); }} aria-label={`Add an effect to ${name}`}>
+            <span aria-hidden="true">+</span><span>Add effect</span>
+          </button>
+        )}
+        {!master && !canFx && <p className="dim dv-empty">{name} shares a bus with other engines on the stream, so it takes an EQ but no effects of its own yet.</p>}
+      </div>
+    ) },
+    sound: { title: 'Sound', render: () => <><NotConnected connected={extras.connected} /><SoundPanel s={s} change={change} voices={extras.voices} connected={extras.connected} /></> },
+    automation: { title: 'Automation', render: () => <AutomationPanel s={s} change={change} connected={extras.connected} /> },
+    murum: { title: 'Murum', render: () => <MurumPanel s={s} change={change} connected={extras.connected} /> },
+    pops: { title: 'Pops', render: () => <><PopsRail s={s} change={change} /><PopsLauncher /></> },
+    likes: { title: 'Liked mixes', render: () => <LikedMixes likes={extras.likes.likes} onLoad={extras.load} onDelete={(id) => void extras.likes.remove(id)} /> },
+  };
+  const tools = (
+    <span className="dv-rail-tools">
+      <Combobox
+        label="Mixer pane"
+        hideLabel
+        value={paneId}
+        options={PANE_OPTS}
+        onChange={(id) => { if (id) showConsolePane(id); }}
+        placeholder="Strips"
+        emptyText="No pane matches"
+        limit={20}
+      />
+      <StripSize />
+      <HearHere />
+      <KeysOnStream />
+      <SoundsGood onLike={extras.likes.like} compact />
+    </span>
+  );
+  const menu = adding ? <ContextMenu at={adding} title={`Add to ${name}`} sections={addSections} find={find} findPlaceholder="Find an effect" onClose={() => setAdding(null)} /> : null;
+  return { panes, tools, menu, reveal, summary };
+}
+
+export function DeviceView({ s, change, meters, extras }: { s: StreamSound; change: (p: SoundPatch) => void; meters: Meters | null; extras: ConsoleExtras }) {
+  const m = useMixerPanes({ s, change, meters, extras });
+  const sel = useSyncExternalStore(sub, () => focus.id, () => focus.id);
+  const master = sel === 'master';
+  const engine = master ? null : sel;
+  const style = engine ? engineStyle(engine) : undefined;
+  const name = master ? 'Master' : ENGINES.find((e) => e.id === engine)?.name ?? sel;
   return (
     <BottomPanel
       store={devicePanel}
@@ -118,119 +248,11 @@ export function DeviceView({ s, change, meters, extras }: { s: StreamSound; chan
       left="0px"
       label="Mixer"
       title={<span className="dv-title" style={style}>Mixer <span className="dim">· {name}</span></span>}
-      tools={
-        <span className="dv-rail-tools">
-          <Combobox
-            label="Mixer pane"
-            hideLabel
-            value={paneId}
-            options={paneOpts}
-            onChange={(id) => { if (id) showConsolePane(id); }}
-            placeholder="Strips"
-            emptyText="No pane matches"
-            limit={20}
-          />
-          <StripSize />
-          <HearHere />
-          <KeysOnStream />
-          <SoundsGood onLike={extras.likes.like} compact />
-        </span>
-      }
-      strip={<span className="dim dv-strip-line">{summary}</span>}
+      tools={m.tools}
+      strip={<span className="dim dv-strip-line">{m.summary}</span>}
     >
-      {/* Same TileLayout chrome as Visuals: pane heads with Split right / Split down + drag-dock; SplitPane dividers resize. */}
-      <TileLayout label="Mixer panes" storageKey="ozo.streams.mixer.tiles:v6" initial={MIXER_TILES} stackBelow={720} reveal={reveal} pickMode="free" panes={{
-        strips: { title: 'Strips', render: () => (
-        <div className="dv-strips-pane">
-          <HScroll label="Mixer strips">
-            <MixerStrips s={s} change={change} meters={meters} selected={sel} onSelect={(id) => openDevices(id)} />
-            <Tooltip content="Master EQ and bus effects, before the limiter" side="top">
-              <button
-                type="button"
-                className="dv-master"
-                aria-pressed={master}
-                onClick={() => openDevices('master')}
-                data-fx-drop="master"
-                onDragOver={(e) => { if (e.dataTransfer.types.includes(FX_DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
-                onDrop={(e) => {
-                  const type = e.dataTransfer.getData(FX_DRAG_TYPE) || e.dataTransfer.getData('text/plain');
-                  if (!type) return;
-                  e.preventDefault();
-                  addEffectTo(s, change, 'master', type);
-                }}
-              >
-                <b>Master</b>
-                <span className="dim">EQ {s.eq.master.bands.length ? `${s.eq.master.bands.length} bands` : 'flat'}{s.fx.master?.slots.length ? ` · ${s.fx.master.slots.length} fx` : ''}</span>
-              </button>
-            </Tooltip>
-          </HScroll>
-        </div>
-        ) },
-        roles: { title: 'Roles', render: () => <RoleSlots s={s} change={change} selected={sel} /> },
-        eq: { title: 'EQ', tools: <span className="dv-on" style={style}>{name}</span>, render: () => (
-          <div className="dv-chain" style={style}>
-          <section className="dv-device dv-eq" data-on={eq?.bands.length ? '' : undefined} aria-label={`${name}'s EQ`}>
-            <header className="dv-head">
-              <b className="dv-name">EQ <span className="dim">beleb</span></b>
-              {!master && eq ? (
-                <Tooltip content="Remove the EQ" side="bottom">
-                  <button type="button" className="dv-icon" onClick={() => setEq(null)} aria-label={`Remove ${name}'s EQ`}>×</button>
-                </Tooltip>
-              ) : null}
-            </header>
-            <Suspense fallback={<p className="dim">Loading beleb…</p>}>
-              <EqEditor title={`${name} EQ`} state={eq ?? FLAT} color={engine ? engineColor(engine) : undefined} height={200} onChange={(st) => setEq(st)} />
-            </Suspense>
-          </section>
-          </div>
-        ) },
-        fx: { title: 'Effects', tools: <span className="dv-on" style={style}>{name}</span>, render: () => (
-          <div className="dv-chain" style={style} aria-label={`${name}'s effects, after its EQ, in the order the sound goes through them`}>
-            {engine === 'vovov' && <section className="dv-device dv-own" data-on="" aria-label="vovov's own controls"><header className="dv-head"><b className="dv-name">Vocals <span className="dim">vovov</span></b></header><VovovControls s={s} change={change} /></section>}
-            {engine === 'murum' && <section className="dv-device dv-own" data-on="" aria-label="murum's own controls"><header className="dv-head"><b className="dv-name">Nature bed <span className="dim">murum</span></b></header><MurumPanel s={s} change={change} connected={extras.connected} /></section>}
-          {slots.map((x, i) => {
-            const d = effectByType(x.type);
-            return (
-              <section key={x.id} className="dv-device" data-on={x.on || undefined} aria-label={d?.name ?? x.type}>
-                <header className="dv-head">
-                  <Toggle label={d?.name ?? x.type} checked={x.on} onChange={(on) => edit(x.id, (y) => ({ ...y, on }))} />
-                  <span className="dv-tools">
-                    <Tooltip content="Earlier in the chain" side="bottom">
-                      <button type="button" className="dv-icon" disabled={i === 0} onClick={() => move(x.id, -1)} aria-label={`Move ${d?.name ?? x.type} earlier`}>←</button>
-                    </Tooltip>
-                    <Tooltip content="Later in the chain" side="bottom">
-                      <button type="button" className="dv-icon" disabled={i === slots.length - 1} onClick={() => move(x.id, 1)} aria-label={`Move ${d?.name ?? x.type} later`}>→</button>
-                    </Tooltip>
-                    <Tooltip content="Remove this effect" side="bottom">
-                      <button type="button" className="dv-icon" onClick={() => edit(x.id, () => null)} aria-label={`Remove ${d?.name ?? x.type}`}>×</button>
-                    </Tooltip>
-                  </span>
-                </header>
-                <div className="dv-params">
-                  <Knob label="Mix" value={x.mix} min={0} max={1} step={0.01} defaultValue={1} display={`${Math.round(x.mix * 100)}%`} onChange={(mix) => edit(x.id, (y) => ({ ...y, mix }))} effects={false} />
-                  {(d?.params ?? []).map((p) => (
-                    <ParamControl key={p.id} p={p} value={x.params[p.id] ?? p.default}
-                      onChange={(v) => edit(x.id, (y) => ({ ...y, params: { ...y.params, [p.id]: Math.min(p.max, Math.max(p.min, v)) } }))} />
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-          {canFx && slots.length < FX_MAX_SLOTS && (
-            <button type="button" className="dv-add" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setAdding({ x: r.left, y: r.top }); }} aria-label={`Add an effect to ${name}`}>
-              <span aria-hidden="true">+</span><span>Add effect</span>
-            </button>
-          )}
-          {!master && !canFx && <p className="dim dv-empty">{name} shares a bus with other engines on the stream, so it takes an EQ but no effects of its own yet.</p>}
-          </div>
-        ) },
-        sound: { title: 'Sound', render: () => <><NotConnected connected={extras.connected} /><SoundPanel s={s} change={change} voices={extras.voices} connected={extras.connected} /></> },
-        automation: { title: 'Automation', render: () => <AutomationPanel s={s} change={change} connected={extras.connected} /> },
-        murum: { title: 'Murum', render: () => <MurumPanel s={s} change={change} connected={extras.connected} /> },
-        pops: { title: 'Pops', render: () => <><PopsRail s={s} change={change} /><PopsLauncher /></> },
-        likes: { title: 'Liked mixes', render: () => <LikedMixes likes={extras.likes.likes} onLoad={extras.load} onDelete={(id) => void extras.likes.remove(id)} /> },
-      }} />
-      {adding && <ContextMenu at={adding} title={`Add to ${name}`} sections={addSections} find={find} findPlaceholder="Find an effect" onClose={() => setAdding(null)} />}
+      <TileLayout label="Mixer panes" storageKey="ozo.streams.mixer.tiles:v6" initial={MIXER_TILES} stackBelow={720} reveal={m.reveal} pickMode="free" panes={m.panes} />
+      {m.menu}
     </BottomPanel>
   );
 }
