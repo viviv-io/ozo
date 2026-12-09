@@ -28,7 +28,7 @@ export function StripFx({ engine, name, s, change }: { engine: EngineId; name: s
   };
   const edit = (id: string, f: (x: SlotState) => SlotState | null) => put(slots.flatMap((x) => { if (x.id !== id) return [x]; const y = f(x); return y ? [y] : []; }));
   const move = (id: string, step: number) => { const i = slots.findIndex((x) => x.id === id), j = i + step; if (i < 0 || j < 0 || j >= slots.length) return; const next = [...slots]; [next[i], next[j]] = [next[j]!, next[i]!]; put(next); };
-  const open = (slot: string | null) => (e: RMouseEvent<HTMLElement>) => { e.preventDefault(); setMenu({ at: { x: e.clientX, y: e.clientY }, slot }); };
+  const open = (slot: string | null) => (e: RMouseEvent<HTMLElement>) => { e.preventDefault(); e.stopPropagation(); setMenu({ at: { x: e.clientX, y: e.clientY }, slot }); };
   const openKey = (slot: string | null) => (e: RKeyboardEvent<HTMLElement>) => {
     if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
     e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); setMenu({ at: { x: r.left, y: r.bottom }, slot });
@@ -60,7 +60,7 @@ export function StripFx({ engine, name, s, change }: { engine: EngineId; name: s
         return (
           <Tooltip key={x.id} content={`${d?.name ?? x.type}${x.on ? '' : ' (off)'} · ${Math.round(x.mix * 100)}% · click: open in the device view · right-click: more`} side="top">
             <button type="button" className="ck-fx-chip" data-on={x.on || undefined} aria-pressed={x.on}
-              onClick={() => openDevices(engine)} onContextMenu={open(x.id)} onKeyDown={openKey(x.id)}>
+              onClick={(e) => { e.stopPropagation(); openDevices(engine); }} onContextMenu={open(x.id)} onKeyDown={openKey(x.id)}>
               <Glyph name={effectGlyph(x.type)} size={11} />
               <span>{d?.name ?? x.type}</span>
             </button>
@@ -70,7 +70,14 @@ export function StripFx({ engine, name, s, change }: { engine: EngineId; name: s
       {slots.length < FX_MAX_SLOTS && (
         <Tooltip content={`Add an effect to ${name} (after its EQ)`} side="top">
           <button type="button" className="ck-fx-add" aria-label={`Add an effect to ${name}`}
-            onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openDevices(engine); setMenu({ at: { x: r.left, y: r.bottom + 4 }, slot: null }); }} onContextMenu={open(null)}>+</button>
+            onClick={(e) => {
+              e.stopPropagation();
+              const r = e.currentTarget.getBoundingClientRect();
+              // Menu first so openDevices re-render can't drop the click target mid-gesture.
+              setMenu({ at: { x: r.left, y: r.bottom + 4 }, slot: null });
+              openDevices(engine);
+            }}
+            onContextMenu={open(null)}>+</button>
         </Tooltip>
       )}
       {menu && (slot

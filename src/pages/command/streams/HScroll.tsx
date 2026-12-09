@@ -3,7 +3,8 @@
 // dragging its empty background pans it, ‹ and › buttons step a few strips, and its scrollbar stays visible.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-const CONTROL = '[role="slider"], input, select, textarea, .fader, .knob, .channel-strip-fader';
+/** Don't pan-steal clicks from strip FX chips/+, EQ, or other controls. */
+const CONTROL = '[role="slider"], input, select, textarea, .fader, .knob, .channel-strip-fader, .ck-fx, .ck-fx-chip, .ck-fx-add, .ck-eq-btn, .channel-strip-slot[data-slot="inserts"]';
 
 export function HScroll({ label, children }: { label: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
