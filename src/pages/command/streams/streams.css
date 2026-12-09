@@ -90,6 +90,11 @@
 @media (max-width: 1280px) { .ck-tune { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ck-tune-mixer { grid-column: 1 / -1; grid-row: 1; } }
 @media (max-width: 760px) { .ck-tune { grid-template-columns: minmax(0, 1fr); } }
 .ck-sound, .ck-auto, .ck-murum, .ck-mixer-wrap, .ck-pops { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 36rem; }
+/* Inside Mixer TileLayout panes: use the full tile — no 36rem cap leaving a black void beside Sound/Pops. */
+.tile-body > .ck-sound, .tile-body > .ck-pops, .tile-body > .ck-auto, .tile-body > .ck-murum,
+.tile-body .ck-sound, .tile-body .ck-pops { max-width: none; width: 100%; height: 100%; box-sizing: border-box; }
+.tile-body .ck-sound .combobox, .tile-body .ck-sound .select-row, .tile-body .ck-sound .slider-row, .tile-body .ck-sound .toggle-row,
+.tile-body .ck-layers, .tile-body .ck-parts, .tile-body .ck-vovov, .tile-body .ck-checks { max-width: none; }
 .ck-sound .combobox, .ck-sound .select-row, .ck-sound .slider-row, .ck-sound .toggle-row { max-width: 28rem; }
 .ck-layers { display: flex; flex-direction: column; gap: 2px; max-width: 28rem; }
 .ck-layer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding-bottom: 4px; border-bottom: 1px solid var(--hairline-soft); }
@@ -375,10 +380,15 @@
 
 /* Mixer strips: every strip the same height (8 Dec 2026, the owner: "mixer bars should always be same height ... dont
    need the descriptions below ... when multiple effects are added that section can be scrollable"); sizes S, M, L. */
-:root { --ck-strip-w: 78px; --ck-fader-h: 128px; --ck-inserts-h: 96px; }
-:root[data-mixer-size="s"] { --ck-strip-w: 64px; --ck-fader-h: 96px; --ck-inserts-h: 76px; }
-:root[data-mixer-size="l"] { --ck-strip-w: 96px; --ck-fader-h: 176px; --ck-inserts-h: 120px; }
+:root { --ck-strip-w: 84px; --ck-fader-h: 128px; --ck-inserts-h: 96px; }
+:root[data-mixer-size="s"] { --ck-strip-w: 72px; --ck-fader-h: 96px; --ck-inserts-h: 76px; }
+:root[data-mixer-size="l"] { --ck-strip-w: 104px; --ck-fader-h: 176px; --ck-inserts-h: 120px; }
 .bottom-panel .ck-strip .channel-strip { width: var(--ck-strip-w); }
+/* Compact Mixer tile heads: don't let .tile-tools flex-grow leave a black void beside EQ / SOUND. */
+.bottom-panel .tile-head { min-height: 26px; padding: 2px 4px 2px 6px; gap: 6px; }
+.bottom-panel .tile-tools { flex: 0 0 auto; }
+.bottom-panel .tile-btns { margin-left: auto; }
+.bottom-panel .tile-head > .combobox { flex: 0 1 140px; }
 .bottom-panel .ck-strip .fader-track { height: var(--ck-fader-h); }
 /* Fader's ::before grab bleeds upward (inset -10px) and stole clicks from delay/verb/+ — keep sideways only here. */
 .bottom-panel .ck-strip .fader-track::before { inset: 0 -18px; }
@@ -388,7 +398,20 @@
 .bottom-panel .ck-strip .channel-strip-slot[data-slot="inserts"] .ck-eq-btn { width: 100%; position: relative; z-index: 1; }
 .bottom-panel .ck-strip .channel-strip-name { display: inline-flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; min-width: 0; overflow: hidden; }
 .bottom-panel .ck-strip .channel-strip-icon { flex: none; }
-.bottom-panel .ck-strip .channel-strip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Prefer readable names: slightly smaller type, allow 2 lines before ellipsis (icons stay). */
+.bottom-panel .ck-strip .channel-strip-label {
+  min-width: 0; max-width: 100%; overflow: hidden; font-size: 10.5px; line-height: 1.15;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-align: center; word-break: break-word;
+}
+/* Densify Sound in the mixer tile: tighter layer rows so Lead/Arps don't dominate the pane. */
+.tile-body .ck-sound { gap: 4px; }
+.tile-body .ck-layers { gap: 0; }
+.tile-body .ck-layer { padding-bottom: 2px; gap: 0; }
+.tile-body .ck-layer .toggle-row { gap: 4px; padding: 2px 0; }
+.tile-body .ck-layer .toggle-copy { gap: 0; }
+.tile-body .ck-layer .toggle-description { font-size: 10.5px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.tile-body .ck-layer .slider-row { margin: 0; padding: 0; min-height: 0; }
+.tile-body .ck-sound > .combobox { margin-top: 2px; }
 /* the name is in the strip's head; the fader's own "<name> volume" line made strips different heights */
 .bottom-panel .ck-strip .fader-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .bottom-panel .ck-strip-what { display: none; }
@@ -467,7 +490,12 @@ html.stream-backdrop-on .st-banner { position: relative; z-index: 1; }
 .dv-strips-pane .hscroll { flex: 1 1 auto; min-height: 0; }
 .ck-roles { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; height: 100%; padding: 0 2px 2px; box-sizing: border-box; }
 .ck-roles-hint { margin: 0; font-size: 11px; flex: none; }
-.ck-roles-rail { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; align-content: flex-start; }
+.ck-roles-rail {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 6px;
+  flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; align-content: start;
+}
+.ck-roles-rail > .tooltip-anchor { display: flex; min-width: 0; }
+.ck-roles-rail .ck-role { max-width: none; width: 100%; min-width: 0; }
 .ck-roles-rail > .tooltip-anchor { display: flex; }
 .ck-role {
   display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px;

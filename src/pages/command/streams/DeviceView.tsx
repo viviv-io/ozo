@@ -31,19 +31,19 @@ import type { Meters, SoundPatch } from './useSound';
 const EqEditor = lazy(() => import('./EqEditor'));
 const FLAT: BelebState = { ...EMPTY_STATE, bands: [] };
 
-/** Mixer starting panes (Visuals TileLayout pattern): Strips on top; Roles | Sound under them.
- *  Pane heads expose Split right / Split down so EQ, Effects, and the rest dock H or V; dividers drag. */
+/** Fixed zones: instruments (Strips over Roles) on the left; Sound (layers / lead) on the right.
+ *  Split right/down from pane heads docks EQ / Effects into either zone. */
 const MIXER_TILES: Tile = {
-  kind: 'split', dir: 'column', ratio: 0.48,
-  a: { kind: 'pane', id: 'strips' },
-  b: {
-    kind: 'split', dir: 'row', ratio: 0.42,
-    a: { kind: 'pane', id: 'roles' },
-    b: { kind: 'pane', id: 'sound' },
+  kind: 'split', dir: 'row', ratio: 0.58,
+  a: {
+    kind: 'split', dir: 'column', ratio: 0.72,
+    a: { kind: 'pane', id: 'strips' },
+    b: { kind: 'pane', id: 'roles' },
   },
+  b: { kind: 'pane', id: 'sound' },
 };
 
-export const devicePanel = bottomPanel('ozo.streams.devices.v1', { height: 420 });
+export const devicePanel = bottomPanel('ozo.streams.devices.v1', { height: 520 });
 
 type Focus = EngineId | 'master';
 const FOCUS_KEY = 'ozo.streams.devices:engine';
@@ -139,7 +139,7 @@ export function DeviceView({ s, change, meters, extras }: { s: StreamSound; chan
       strip={<span className="dim dv-strip-line">{summary}</span>}
     >
       {/* Same TileLayout chrome as Visuals: pane heads with Split right / Split down + drag-dock; SplitPane dividers resize. */}
-      <TileLayout label="Mixer panes" storageKey="ozo.streams.mixer.tiles:v3" initial={MIXER_TILES} stackBelow={720} reveal={reveal} panes={{
+      <TileLayout label="Mixer panes" storageKey="ozo.streams.mixer.tiles:v5" initial={MIXER_TILES} stackBelow={720} reveal={reveal} panes={{
         strips: { title: 'Strips', render: () => (
         <div className="dv-strips-pane">
           <HScroll label="Mixer strips">

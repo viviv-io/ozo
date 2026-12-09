@@ -73,9 +73,9 @@ export function StripFx({ engine, name, s, change }: { engine: EngineId; name: s
             onClick={(e) => {
               e.stopPropagation();
               const r = e.currentTarget.getBoundingClientRect();
-              // Menu first so openDevices re-render can't drop the click target mid-gesture.
+              // Keep the add menu up until the owner picks — do not openDevices here (re-render/focus was
+              // dismissing ContextMenu before FX apply). Device view opens when they click a chip later.
               setMenu({ at: { x: r.left, y: r.bottom + 4 }, slot: null });
-              openDevices(engine);
             }}
             onContextMenu={open(null)}>+</button>
         </Tooltip>
