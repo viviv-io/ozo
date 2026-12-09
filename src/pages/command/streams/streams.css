@@ -383,30 +383,66 @@
 /* the mixer console's labels never take a text selection (they sit on and between controls) */
 .bottom-panel .ck-strip-what, .bottom-panel .dv-source, .bottom-panel .dv-master, .bottom-panel .dv-name, .bottom-panel .dv-on, .bottom-panel .ck-mixer { -webkit-user-select: none; user-select: none; }
 
-/* Mixer strips: every strip the same height (8 Dec 2026, the owner: "mixer bars should always be same height ... dont
-   need the descriptions below ... when multiple effects are added that section can be scrollable"); sizes S, M, L. */
-:root { --ck-strip-w: 84px; --ck-fader-h: 128px; --ck-inserts-h: 96px; }
-:root[data-mixer-size="s"] { --ck-strip-w: 72px; --ck-fader-h: 96px; --ck-inserts-h: 76px; }
-:root[data-mixer-size="l"] { --ck-strip-w: 104px; --ck-fader-h: 176px; --ck-inserts-h: 120px; }
+/* Mixer strips: equal insert slots so EQ / + / faders align across the row (cockpit TileLayout + BottomPanel shell).
+   Was scoped only to .bottom-panel — Streams cockpit uses .st-cockpit, so labels/waveform pushed heights uneven. */
+:root { --ck-strip-w: 84px; --ck-fader-h: 128px; --ck-inserts-h: 96px; --ck-eq-h: 22px; --ck-head-h: 28px; }
+:root[data-mixer-size="s"] { --ck-strip-w: 72px; --ck-fader-h: 96px; --ck-inserts-h: 76px; --ck-eq-h: 20px; --ck-head-h: 26px; }
+:root[data-mixer-size="l"] { --ck-strip-w: 104px; --ck-fader-h: 176px; --ck-inserts-h: 120px; --ck-eq-h: 24px; --ck-head-h: 30px; }
+.ck-mixer .ck-strip .channel-strip,
+.st-cockpit .ck-strip .channel-strip,
 .bottom-panel .ck-strip .channel-strip { width: var(--ck-strip-w); }
 /* Compact Mixer tile heads: don't let .tile-tools flex-grow leave a black void beside EQ / SOUND. */
-.bottom-panel .tile-head { min-height: 26px; padding: 2px 4px 2px 6px; gap: 6px; }
-.bottom-panel .tile-tools { flex: 0 0 auto; }
-.bottom-panel .tile-btns { margin-left: auto; }
-.bottom-panel .tile-head > .combobox { flex: 0 1 140px; }
+.bottom-panel .tile-head, .st-cockpit .tile-head { min-height: 26px; padding: 2px 4px 2px 6px; gap: 6px; }
+.bottom-panel .tile-tools, .st-cockpit .tile-tools { flex: 0 0 auto; }
+.bottom-panel .tile-btns, .st-cockpit .tile-btns { margin-left: auto; }
+.bottom-panel .tile-head > .combobox, .st-cockpit .tile-head > .combobox { flex: 0 1 140px; }
+.ck-mixer .ck-strip .fader-track,
+.st-cockpit .ck-strip .fader-track,
 .bottom-panel .ck-strip .fader-track { height: var(--ck-fader-h); }
 /* Fader's ::before grab bleeds upward (inset -10px) and stole clicks from delay/verb/+ — keep sideways only here. */
+.ck-mixer .ck-strip .fader-track::before,
+.st-cockpit .ck-strip .fader-track::before,
 .bottom-panel .ck-strip .fader-track::before { inset: 0 -18px; }
+.ck-mixer .ck-strip .channel-strip-body,
+.st-cockpit .ck-strip .channel-strip-body,
 .bottom-panel .ck-strip .channel-strip-body { position: relative; z-index: 0; }
-.bottom-panel .ck-strip .channel-strip-slot[data-slot="inserts"] { height: var(--ck-inserts-h); overflow-y: auto; overflow-x: hidden; align-items: stretch; justify-content: flex-start; scrollbar-width: thin; position: relative; z-index: 2; isolation: isolate; }
+/* Fixed head + inserts: one line name; EQ row + FX area share a fixed inserts box (scroll chips, not grow strips). */
+.ck-mixer .ck-strip .channel-strip-head,
+.st-cockpit .ck-strip .channel-strip-head,
+.bottom-panel .ck-strip .channel-strip-head {
+  height: var(--ck-head-h); min-height: var(--ck-head-h); max-height: var(--ck-head-h);
+  box-sizing: border-box; overflow: hidden; display: flex; align-items: center; justify-content: center;
+}
+.ck-mixer .ck-strip .channel-strip-slot[data-slot="inserts"],
+.st-cockpit .ck-strip .channel-strip-slot[data-slot="inserts"],
+.bottom-panel .ck-strip .channel-strip-slot[data-slot="inserts"] {
+  height: var(--ck-inserts-h); min-height: var(--ck-inserts-h); max-height: var(--ck-inserts-h);
+  overflow-y: auto; overflow-x: hidden; align-items: stretch; justify-content: flex-start;
+  scrollbar-width: thin; position: relative; z-index: 2; isolation: isolate; box-sizing: border-box;
+}
+.ck-mixer .ck-strip .channel-strip-slot[data-slot="inserts"] > .tooltip-anchor,
+.st-cockpit .ck-strip .channel-strip-slot[data-slot="inserts"] > .tooltip-anchor,
 .bottom-panel .ck-strip .channel-strip-slot[data-slot="inserts"] > .tooltip-anchor { display: flex; width: 100%; min-width: 0; flex: none; position: relative; z-index: 1; }
-.bottom-panel .ck-strip .channel-strip-slot[data-slot="inserts"] .ck-eq-btn { width: 100%; position: relative; z-index: 1; }
+.ck-mixer .ck-strip .channel-strip-slot[data-slot="inserts"] .ck-eq-btn,
+.st-cockpit .ck-strip .channel-strip-slot[data-slot="inserts"] .ck-eq-btn,
+.bottom-panel .ck-strip .channel-strip-slot[data-slot="inserts"] .ck-eq-btn {
+  width: 100%; height: var(--ck-eq-h); min-height: var(--ck-eq-h); max-height: var(--ck-eq-h);
+  padding-top: 0; padding-bottom: 0; box-sizing: border-box; position: relative; z-index: 1;
+  display: inline-flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.ck-eq-thumb { display: block; max-width: 100%; max-height: calc(var(--ck-eq-h) - 6px); width: auto; height: auto; }
+.ck-mixer .ck-strip .channel-strip-name,
+.st-cockpit .ck-strip .channel-strip-name,
 .bottom-panel .ck-strip .channel-strip-name { display: inline-flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; min-width: 0; overflow: hidden; }
+.ck-mixer .ck-strip .channel-strip-icon,
+.st-cockpit .ck-strip .channel-strip-icon,
 .bottom-panel .ck-strip .channel-strip-icon { flex: none; }
-/* Prefer readable names: slightly smaller type, allow 2 lines before ellipsis (icons stay). */
+/* One-line names so EQ rows share a baseline (2-line wrap used to staircase the inserts). */
+.ck-mixer .ck-strip .channel-strip-label,
+.st-cockpit .ck-strip .channel-strip-label,
 .bottom-panel .ck-strip .channel-strip-label {
   min-width: 0; max-width: 100%; overflow: hidden; font-size: 10.5px; line-height: 1.15;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-align: center; word-break: break-word;
+  white-space: nowrap; text-overflow: ellipsis; text-align: center;
 }
 /* Densify Sound in the mixer tile: tighter layer rows so Lead/Arps don't dominate the pane. */
 .tile-body .ck-sound { gap: 4px; }
@@ -417,9 +453,12 @@
 .tile-body .ck-layer .toggle-description { font-size: 10.5px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 .tile-body .ck-layer .slider-row { margin: 0; padding: 0; min-height: 0; }
 .tile-body .ck-sound > .combobox { margin-top: 2px; }
-/* the name is in the strip's head; the fader's own "<name> volume" line made strips different heights */
+/* Hide fader's "<name> volume" label — it duplicated the strip name (e.g. wawaw) and pushed gain text. */
+.ck-mixer .ck-strip .fader-label,
+.st-cockpit .ck-strip .fader-label,
 .bottom-panel .ck-strip .fader-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.bottom-panel .ck-strip-what { display: none; }
+.ck-mixer .ck-strip-what, .st-cockpit .ck-strip-what, .bottom-panel .ck-strip-what { display: none; }
+.ck-fx-spacer { flex: none; height: var(--ck-eq-h); min-height: var(--ck-eq-h); }
 .dv-size { display: inline-flex; gap: 2px; margin-left: auto; }
 .dv-size-btn { font: inherit; font-size: 10.5px; width: 22px; height: 20px; border-radius: 5px; border: 1px solid var(--hairline-soft); background: transparent; color: var(--ink-faint); cursor: pointer; }
 .dv-size-btn[aria-checked="true"] { color: var(--ink); border-color: var(--hairline); background: rgb(255 255 255 / 0.06); }

@@ -147,11 +147,12 @@ export function MixerStrips({ s, change, meters, selected, onSelect }: { s: Stre
               inserts={<>
                 <Tooltip content={eq?.bands.length ? `${e.name}'s EQ: ${eq.bands.length} band${eq.bands.length === 1 ? '' : 's'}` : `Add an EQ to ${e.name}`} side="top">
                   <PillButton size="sm" pressed={selected === e.id} className="ck-eq-btn" aria-label={`Show ${e.name}'s EQ and effects`} onClick={() => onSelect(e.id)}>
-                    {eq?.bands.length ? <EqThumb state={eq} color={engineColor(e.id)} w={48} h={14} /> : 'EQ'}
+                    {eq?.bands.length ? <EqThumb state={eq} color={engineColor(e.id)} w={48} h={12} /> : 'EQ'}
                   </PillButton>
                 </Tooltip>
-                {FX_STRIPS.includes(e.id) && <StripFx engine={e.id} name={e.name} s={s} change={change} />}</>
-              } />
+                {/* Spacer when this engine has no FX bus — keeps + / fader rows aligned with FX strips. */}
+                {FX_STRIPS.includes(e.id) ? <StripFx engine={e.id} name={e.name} s={s} change={change} /> : <div className="ck-fx-spacer" aria-hidden="true" />}
+              </>} />
           </div>
         );
       })}
