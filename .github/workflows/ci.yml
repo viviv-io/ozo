@@ -1,0 +1,89 @@
+# CI: resolve private link: deps, then typecheck and tests. Umbra privacy scan when the read token is present.
+# Free: GitHub's included Actions minutes on ubuntu-latest. See CI-CD.md.
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Typecheck and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+      - name: Link private siblings (maia-ui, holo-arsenal, theory, push-mapper)
+        id: deps
+        env:
+          VIVIV_IO_READ_TOKEN: ${{ secrets.VIVIV_IO_READ_TOKEN }}
+        run: |
+          set +e
+          bash tools/ci-deps.sh
+          code=$?
+          set -e
+          if [ "$code" -eq 0 ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ "$code" -eq 2 ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            exit "$code"
+          fi
+      - name: Typecheck and test (bun run check)
+        if: steps.deps.outputs.ready == 'true'
+        run: bun run check
+      - name: Skip check (no private-deps token)
+        if: steps.deps.outputs.ready != 'true'
+        run: echo "::warning title=check skipped::VIVIV_IO_READ_TOKEN missing; private link: deps cannot resolve. See CI-CD.md."
+
+  privacy:
+    name: Umbra privacy scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          persist-credentials: false
+      - name: Is the read token there?
+        id: gate
+        env:
+          TOKEN: ${{ secrets.VIVIV_IO_READ_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else
+            echo "::warning title=Umbra scan skipped::TODO: add the VIVIV_IO_READ_TOKEN secret (read-only on umbra and the link: siblings). See CI-CD.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Fetch Umbra (pinned)
+        if: steps.gate.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: viviv-io/umbra
+          ref: 4696fc0104f6cf1d7b8939c83e55f0ad2271c099
+          token: ${{ secrets.VIVIV_IO_READ_TOKEN }}
+          path: umbra
+          persist-credentials: false
+      - name: Scan (generic rules; the private terms stay on the owner's machine)
+        if: steps.gate.outputs.ready == 'true'
+        working-directory: repo
+        env:
+          UMBRA_NO_MACHINE: '1'
+        run: python3 ../umbra/umbra.py scan .
