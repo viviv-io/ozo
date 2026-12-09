@@ -5,9 +5,10 @@ import type { JamHear } from '../../station-virtual/core/jam';
 
 export type { JamHear };
 
-/** Play the local jam voice: always off-air; on air only while hear is local. */
-export function localVoiceOn(armed: boolean, hear: JamHear): boolean {
-  return !armed || hear === 'local';
+/** Play the local jam voice only while Hear Here is on (hear=local). Off air and on air share one switch so the
+ *  Mixer “Hear Here” pill matches the audible monitor (8 Dec 2026: off meant silent, on must be interactive). */
+export function localVoiceOn(_armed: boolean, hear: JamHear): boolean {
+  return hear === 'local';
 }
 
 /** Feed the stream page's jam strip into Hear-it-here speakers only when hear is stream. */

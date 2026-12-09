@@ -78,7 +78,7 @@ export class JamSender {
     this.syncLocalVoice();
     this.dirty = true; this.changed(); this.schedule();
   }
-  /** Local kekek voice follows hear: on while off air or hear=local; muted when on air with hear=stream. */
+  /** Local kekek voice follows Hear Here (hear=local on, hear=stream muted) on or off air. */
   syncLocalVoice(): void { jamLocalEnabled(localVoiceOn(this.armed, this.opts.hear)); }
 
   /** Call every ~100 ms: while a note is held, a beat goes out every BEAT_MS (the page's dead-cockpit check). */

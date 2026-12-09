@@ -39,9 +39,9 @@ describe('the wire', () => {
 });
 
 describe('jam monitor', () => {
-  test('local voice on while off air or hear=local; speakers tap only for hear=stream', () => {
+  test('local voice follows Hear Here (hear=local) on or off air; speakers tap only for hear=stream', () => {
     expect(localVoiceOn(false, 'local')).toBe(true);
-    expect(localVoiceOn(false, 'stream')).toBe(true);
+    expect(localVoiceOn(false, 'stream')).toBe(false);
     expect(localVoiceOn(true, 'local')).toBe(true);
     expect(localVoiceOn(true, 'stream')).toBe(false);
     expect(jamToSpeakers('local')).toBe(false);
@@ -51,7 +51,7 @@ describe('jam monitor', () => {
     expect(readHear(undefined)).toBe('local');
     expect(readHear('stream')).toBe('stream');
   });
-  test('sender syncs the local voice mute with hear while on air', async () => {
+  test('sender syncs the local voice mute with hear (on or off air)', async () => {
     jamLocalEnabled(true);
     const r = (() => {
       let now = 0; const frames: (() => void)[] = [];
@@ -63,9 +63,9 @@ describe('jam monitor', () => {
     expect(jamSettings().localOn).toBe(true); // default hear=local
     r.s.setOpts({ hear: 'stream' });
     expect(jamSettings().localOn).toBe(false);
-    r.s.setOpts({ hear: 'local' });
-    expect(jamSettings().localOn).toBe(true);
     r.s.arm(false); await Promise.resolve();
+    expect(jamSettings().localOn).toBe(false); // Hear Here still off while off air
+    r.s.setOpts({ hear: 'local' });
     expect(jamSettings().localOn).toBe(true);
     jamLocalEnabled(true);
   });
