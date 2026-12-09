@@ -96,7 +96,11 @@ export default function AutopilotCard({
               <Tooltip content="Master switch: may take over after quiet time">
                 <span className="ap-rail-toggle"><Toggle label="On" checked={s.on} onChange={(on) => void set({ on })} /></span>
               </Tooltip>
-              <span className="ap-rail-step"><Stepper label="After" unit="min" value={s.afterMin} min={0.5} max={60} step={0.5} onChange={(afterMin) => void set({ afterMin })} disabled={!s.on} /></span>
+              <Tooltip content="Quiet time before autopilot takes over">
+                <span className="ap-rail-step">
+                  <Stepper label="After" hideLabel unit="min" value={s.afterMin} min={0.5} max={60} step={0.5} onChange={(afterMin) => void set({ afterMin })} disabled={!s.on} />
+                </span>
+              </Tooltip>
             </>
           )}
           <Tooltip content="Turn every option on, engage now, move about every 2 sections">

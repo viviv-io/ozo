@@ -75,8 +75,12 @@
 .ap-rail[data-steering] .ap-rail-opt[aria-checked="true"] { background: var(--live, #7cf3ff); }
 .ap-rail-toggle { flex: none; }
 .ap-rail-toggle .toggle-row { padding: 0; gap: 6px; }
-.ap-rail-step { flex: none; min-width: 0; }
-.ap-rail-step .stepper-row { padding: 0; gap: 4px; }
+.ap-rail-step { flex: none; min-width: 0; display: inline-flex; align-items: center; }
+/* No stacked “After” label — value stays in − 5 min +; same mid-line as On / Change often. */
+.ap-rail-step .stepper-row { padding: 0; gap: 0; flex-direction: row; align-items: center; }
+.ap-rail-step .stepper { height: 28px; }
+.ap-rail-step .stepper-button { width: 26px; }
+.ap-rail-step .stepper-input { font-size: 12px; }
 .ap-rail-find { flex: 1 1 160px; min-width: 140px; max-width: 280px; margin: 0; }
 .ap-rail-find .search-field { margin: 0; }
 .ap-rail-actions { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-left: auto; }
