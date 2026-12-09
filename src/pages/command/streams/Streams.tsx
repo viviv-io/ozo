@@ -15,7 +15,7 @@
 // The Picture tab previews picks locally and applies them only on Apply (PicturePicker.tsx).
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Badge, CodeBlock, Collapsible, Combobox, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Select, ShareLink, Tabs, TextField, Toggle, Tooltip, Workbench, type Option, PanelGrid, PanelGridItem, TileLayout, type Tile } from 'maia-ui';
-import { MonitorButton, PopOutButton } from './CockpitControls';
+import { MonitorButton, PopOutButton, YouTubeControlButton } from './CockpitControls';
 import { MonitorDock } from './MonitorDock';
 import { useMixerPanes } from './DeviceView';
 import { StreamHealth } from './StreamHealth';
@@ -164,7 +164,7 @@ export default function Streams() {
         <AutopilotCard
           bar
           meta={streamMeta}
-          actions={<><FoldLiveToggle /><MonitorButton /><PopOutButton />{mixer.tools}<PillButton size="sm" onClick={() => { location.hash = '#/command/broadcast'; }}>Broadcast</PillButton></>}
+          actions={<><FoldLiveToggle /><MonitorButton /><PopOutButton /><YouTubeControlButton />{mixer.tools}<PillButton size="sm" onClick={() => { location.hash = '#/command/broadcast'; }}>Broadcast</PillButton></>}
         />
       </div>
       {/* One TileLayout for the whole cockpit (Live + Visuals + Mixer): Split right / Split down / drag-dock H or V. */}

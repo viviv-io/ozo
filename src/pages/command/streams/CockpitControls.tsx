@@ -3,7 +3,8 @@
 // the "tune the sound" band (Sound, Mixer with Sounds good and the liked mixes, Automation), then murum. One
 // useStreamSound for all of them, so a move in one shows in the others at once.
 import { useState } from 'react';
-import { ContextMenu, PillButton, type ContextMenuSection } from 'maia-ui';
+import { ContextMenu, PillButton, Tooltip, type ContextMenuSection } from 'maia-ui';
+import { Glyph } from '../../../ui/glyphs';
 import AutopilotCard from '../autopilot/AutopilotCard';
 import BlendPanel from '../blend/BlendPanel';
 import { CockpitSection } from './Section';
@@ -13,6 +14,7 @@ import { PopsLauncher } from './PopsLauncher';
 import { JamSection } from './JamPanel';
 import { VisualsPanel } from './VisualsPanel';
 import type { JamSender } from '../../../../modules/kekek/airTx';
+import { platformControl } from './model';
 import { useEngineMeters, useLeadVoices, useSoundLikes, useStreamSound } from './useSound';
 
 export type SoundState = ReturnType<typeof useStreamSound>;
@@ -31,10 +33,12 @@ export function openMonitorWindow(kind?: MonitorKind) {
 
 export function MonitorButton() {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const yt = platformControl('youtube');
   const sections: ContextMenuSection[] = [{
     items: [
       { id: 'live', label: 'Live performance', sub: 'Preview, Hear it here, mixer strips, visuals', run: () => openMonitorWindow('live') },
       { id: 'platforms', label: 'Platforms', sub: 'Outputs, viewer counts, glyphs', run: () => openMonitorWindow('platforms') },
+      ...(yt ? [{ id: 'yt-control', label: yt.label, sub: 'YouTube Studio livestreaming', run: () => { window.open(yt.url, 'ozo-yt-control', 'noopener,noreferrer'); } }] : []),
     ],
   }];
   return (
@@ -55,6 +59,24 @@ export function MonitorButton() {
 
 export function PopOutButton() {
   return <PillButton onClick={openCockpitWindow} title="Open the cockpit's controls in a window of their own">Pop out</PillButton>;
+}
+
+/** Pinned YouTube Live Control Room — quick open from the Autopilot rail / platform glyphs (no encoder touch). */
+export function YouTubeControlButton() {
+  const yt = platformControl('youtube');
+  if (!yt) return null;
+  return (
+    <Tooltip content={`${yt.label} — open in a new tab`}>
+      <PillButton
+        size="sm"
+        title={yt.label}
+        aria-label={yt.label}
+        onClick={() => { window.open(yt.url, 'ozo-yt-control', 'noopener,noreferrer'); }}
+      >
+        <span className="st-plat-pin"><Glyph name="play" size={14} title="" /> YT</span>
+      </PillButton>
+    </Tooltip>
+  );
 }
 
 /** Beside the stream: Pops, Visuals, Autopilot and the Genre blend (its genre grid folded). */

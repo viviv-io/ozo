@@ -13,7 +13,7 @@ import { VisualsPanel } from './VisualsPanel';
 import { MixerStrips } from './SoundPanel';
 import { HScroll } from './HScroll';
 import { useEngineMeters, useStreamSound } from './useSound';
-import { destInfo, stateTone, type Dest, type Streams as Data } from './model';
+import { destInfo, platformControl, stateTone, type Dest, type Streams as Data } from './model';
 import { monitorKind } from './cockpit';
 import './streams.css';
 
@@ -157,20 +157,39 @@ function PlatformsMonitor() {
           <b>{v?.twitch.n ?? '—'}</b>
           {v?.twitch.why && <span className="dim mon-plat-why" title={v.twitch.why}>?</span>}
         </div>
-        <div className="mon-plat-svc">
-          <Glyph name="play" size={16} title="YouTube" />
-          <span>YouTube</span>
-          <b>{v?.youtube.n ?? '—'}</b>
-          {v?.youtube.why && <span className="dim mon-plat-why" title={v.youtube.why}>?</span>}
-        </div>
+        {(() => {
+          const yt = platformControl('youtube');
+          const body = (
+            <>
+              <Glyph name="play" size={16} title="YouTube" />
+              <span>YouTube</span>
+              <b>{v?.youtube.n ?? '—'}</b>
+              {v?.youtube.why && <span className="dim mon-plat-why" title={v.youtube.why}>?</span>}
+            </>
+          );
+          return yt ? (
+            <a className="mon-plat-svc mon-plat-link" href={yt.url} target="ozo-yt-control" rel="noopener noreferrer" title={`${yt.label} — open`}>
+              {body}
+            </a>
+          ) : (
+            <div className="mon-plat-svc">{body}</div>
+          );
+        })()}
       </div>
       <ul className="mon-plat-outs">
         {outs.length === 0 && <li className="dim">No running stream outputs.</li>}
         {outs.map((o) => {
           const info = destInfo(o.dest as Dest);
+          const dash = platformControl(o.dest);
           return (
             <li key={`${o.id}-${o.dest}`}>
-              <Glyph name={DEST_GLYPH[o.dest] ?? 'web'} size={16} title={info.label} />
+              {dash ? (
+                <a className="mon-plat-glyph" href={dash.url} target="ozo-yt-control" rel="noopener noreferrer" title={`${dash.label} — open`}>
+                  <Glyph name={DEST_GLYPH[o.dest] ?? 'web'} size={16} title={info.label} />
+                </a>
+              ) : (
+                <Glyph name={DEST_GLYPH[o.dest] ?? 'web'} size={16} title={info.label} />
+              )}
               <span className="mon-plat-dest">{info.label}</span>
               <span className="dim">{o.id}</span>
               <Badge tone={o.mode === 'live' ? 'live' : 'neutral'} dot>{o.mode === 'live' ? 'LIVE' : o.state ?? '—'}</Badge>

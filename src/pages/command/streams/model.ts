@@ -21,6 +21,14 @@ export const DESTS: readonly DestInfo[] = [
   { value: 'kick', label: 'Kick', key: 'ozo-kick-stream-key', needsUrl: true },
 ];
 export const destInfo = (d: string) => DESTS.find((x) => x.value === d) ?? DESTS[0];
+/** Owner-pinned platform dashboards for quick open from Streams Autopilot / Platforms glyphs (8 Dec 2026). */
+export const PLATFORM_CONTROL: Partial<Record<Dest, { label: string; url: string }>> = {
+  youtube: {
+    label: 'YouTube Control Room',
+    url: 'https://studio.youtube.com/video/XwlL7RN68jw/livestreaming',
+  },
+};
+export const platformControl = (d: string) => PLATFORM_CONTROL[d as Dest] ?? null;
 /** The Terminal command that stores a key (it asks for the value, so the key never shows or lands in a file). */
 export const keychainCommand = (service: string) => `security add-generic-password -a "$USER" -s ${service} -w`;
 /** A Kick Stream URL as the page takes it: rtmp(s)://host/app, no spaces, and no key in it (Kick's keys start sk_). */

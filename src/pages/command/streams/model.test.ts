@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { StreamStatus } from '../../../../station-virtual/core/types';
 import { DEFAULT_KEY, DESTS as CONFIG_DESTS, NEEDS_URL } from '../../../../station-virtual/config';
 import { ownerCommands } from '../../../../modules/broadcast/chat/registry';
-import { audioShare, capInfo, commandNeedsGenerate, DESTS, destInfo, fmtUptime, ingestUrlProblem, keychainCommand, lastOwnerLines, logNeedsGenerate, moreOwnerPills, ownerCheatSheet, ownerHead, ownerTypeaheadOptions, phraseOk, pictureInfo, QUICK } from './model';
+import { audioShare, capInfo, commandNeedsGenerate, DESTS, destInfo, fmtUptime, ingestUrlProblem, keychainCommand, lastOwnerLines, logNeedsGenerate, moreOwnerPills, ownerCheatSheet, ownerHead, ownerTypeaheadOptions, phraseOk, pictureInfo, platformControl, QUICK } from './model';
 
 const st = (o: Partial<StreamStatus>): StreamStatus => ({ id: 'a', dest: 'file', theme: 'D', lockup: 'L3', genre: null, mode: 'test', state: 'recording', target: 'file', error: null, kbps: 0, outKbps: null, pageFps: 30, encFps: null, speed: null, drops: 0, audioDb: null, silentFor: 0, cpu: 0, rssMB: 0, look: null, holoLuma: null, holoSpread: null, swapped: [], ...o });
 
@@ -31,6 +31,8 @@ describe('Streams page read-outs', () => {
     for (const d of DESTS) { expect(d.key).toBe(DEFAULT_KEY[d.value]); expect(d.needsUrl).toBe(NEEDS_URL.includes(d.value)); }
     expect(destInfo('kick')).toMatchObject({ label: 'Kick', key: 'ozo-kick-stream-key', needsUrl: true });
     expect(destInfo('nope').value).toBe('file');
+    expect(platformControl('youtube')?.url).toContain('studio.youtube.com/video/XwlL7RN68jw/livestreaming');
+    expect(platformControl('file')).toBeNull();
     expect(keychainCommand('ozo-kick-stream-key')).toBe('security add-generic-password -a "$USER" -s ozo-kick-stream-key -w');
     expect(ingestUrlProblem('')).toContain('Stream URL');
     expect(ingestUrlProblem('rtmps://<your kick ingest>/app')).not.toBeNull();
