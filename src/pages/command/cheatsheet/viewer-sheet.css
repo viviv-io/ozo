@@ -12,4 +12,6 @@
 .vs-stations code, .vs-cmds code { color: var(--accent, currentColor); }
 .vs-panel { margin: var(--space-2, 8px) 0; }
 .vs-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2, 8px); }
+.vs-site-links { display: flex; flex-wrap: wrap; gap: var(--space-3, 12px); margin: var(--space-1, 4px) 0 var(--space-2, 8px) !important; }
+.vs-site-links a { color: var(--accent, currentColor); text-underline-offset: 2px; }
 .vs-card pre { white-space: pre-wrap; font-size: var(--text-sm, 13px); margin: var(--space-1, 4px) 0; padding: var(--space-2, 8px); border-radius: 8px; background: rgba(255, 255, 255, 0.04); }

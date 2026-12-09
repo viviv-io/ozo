@@ -311,7 +311,7 @@ test('running credits: tracks and looks, once each, in order', () => {
   const t = c.text();
   expect(t.match(/Night Drive/g)!.length).toBe(1);
   expect(t).toContain('- Simplex aurora · A · MIT · github.com/x');
-  expect(t).toContain('Streamed with ozo by viviv · ozo.viviv.io');
+  expect(t).toContain('Streamed with ozo by viviv · ozo.viviv.io · viviv.io');
 });
 
 test('Twitch: RTMPS ingest, CBR at 6000k with 2 s keyframes; both at once through tee; keys redacted', () => {

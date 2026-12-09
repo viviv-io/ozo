@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Badge, Collapsible, CopyButton, GlassCard, PillButton } from 'maia-ui';
 import { get, post, toast } from '../../../api';
 import type { Sheet } from '../../../../modules/broadcast/chat/cheatsheet';
+import { CHANNEL_PANELS, SITE_URLS } from '../../../../modules/broadcast/siteDetails';
 import { StationGlyph } from '../../../../modules/ozo-fm/StationList';
 import { savedGlyphStyle } from '../../../../modules/ozo-fm/glyphs';
 import { STATIONS } from '../../../../modules/ozo-fm/stations';
@@ -58,7 +59,17 @@ export default function ViewerSheet({ section = false }: { section?: boolean }) 
           {d.asks.length ? <ul className="vs-asks">{d.asks.map((a, i) => <li key={i}><span className="mono">{hm(a.t)}</span> {a.what} {a.platform ? <span className="dim">{PLATFORM[a.platform] ?? a.platform}</span> : null} {a.done ? <Badge tone="live">done</Badge> : <Badge tone="neutral">not now</Badge>}</li>)}</ul> : <p className="dim">Nothing yet.</p>}
         </section>
       </div>
-      <Collapsible title="Twitch About panels (copy and paste)">
+      <Collapsible title="Platforms · About / Site (copy and paste)" defaultOpen>
+        <p className="dim">Channel About and Site for Twitch / YouTube: built on ozo by viviv; stations generative via our own synth and MIDI tech.</p>
+        <p className="vs-site-links">{SITE_URLS.map((u) => <a key={u} href={u} target="_blank" rel="noopener noreferrer">{u.replace(/^https:\/\//, '')}</a>)}</p>
+        {CHANNEL_PANELS.map((pn) => (
+          <div key={pn.title} className="vs-panel">
+            <div className="vs-panel-head"><b>{pn.title}</b><CopyButton text={pn.text} label={`Copy ${pn.title}`} /></div>
+            <pre>{pn.text}</pre>
+          </div>
+        ))}
+      </Collapsible>
+      <Collapsible title="Twitch About panels (commands, copy and paste)">
         <p className="dim">Twitch can't autocomplete bot commands, so put these in three About panels under the stream.</p>
         {d.panels.map((pn) => (
           <div key={pn.title} className="vs-panel">

@@ -24,7 +24,7 @@ export class RunningCredits {
       'Visuals: Holo by viviv. Looks shown on this stream:',
       ...looks.map((e) => `- ${e.line}`),
       '',
-      'Streamed with ozo by viviv · ozo.viviv.io',
+      'Streamed with ozo by viviv · ozo.viviv.io · viviv.io',
       '',
     ].join('\n');
   }

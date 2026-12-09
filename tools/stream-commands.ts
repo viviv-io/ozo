@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { COMMANDS, FLASH_CAP_PER_S, OWNER_CHECK, OWNER_RATE, usage, type CommandDef, type Group } from '../modules/broadcast/chat/registry';
 import { GENRES_ON_AIR, RAIN_EMOJI } from '../modules/broadcast/chat/owner';
 import { THEMES } from '../modules/broadcast/layout';
+import { panelsMarkdown } from '../modules/broadcast/siteDetails';
 
 /** Twitch's limit on a panel description. */
 export const TWITCH_PANEL_MAX = 1000;
@@ -122,51 +123,7 @@ Commands have short cooldowns so everyone gets a turn. Nothing you type is shown
 `;
 }
 
-export const PANELS = `# Twitch panels: ozofm
-
-The text for each panel's description. The 320×100 header images come from the ozofm brand kit. Paste each block into Twitch: Channel, About, Edit panels. Twitch allows up to ${TWITCH_PANEL_MAX} characters a panel.
-
-## About
-
-### About
-
-A 24/7 station of music and visuals, made live as it plays. Generative textures, original tracks and Holo visuals, all day and all night.
-
-Pull up a chair, steer it from chat, or just leave it on.
-
-**ozo.viviv.io**
-
-## Music
-
-### Music
-
-Original music made live with ozo by viviv.
-
-Between tracks, ozo's Generate plays: endless music written as it goes. Nothing here is borrowed: every track and every sound on air is original.
-
-## Credits
-
-### Credits
-
-Music and visuals: ozo by viviv.
-
-Some visuals are open-licensed looks by other artists. Each one is credited on screen while it plays, and in the stream description.
-
-## Support
-
-### Support
-
-Following and hanging out in chat is the best support there is.
-
-Tell a friend who likes music to work, read or drift off to.
-
-**ozo.viviv.io**
-
-## Commands
-
-See \`commands-panel.md\` (made from the station's command registry; re-make it with \`bun tools/stream-commands.ts\` in ozo).
-`;
-
+export const PANELS = panelsMarkdown(TWITCH_PANEL_MAX);
 function main() {
   const args = process.argv.slice(2), arg = (k: string) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; }, check = args.includes('--check');
   const docs = resolve(arg('--docs') ?? join(import.meta.dir, '..', '..', '..', 'Docs', 'twitch'));
