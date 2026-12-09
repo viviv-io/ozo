@@ -13,7 +13,7 @@ export const OVERLAY_PIECES: readonly { id: OverlayPiece; name: string; note: st
   { id: 'poll', name: 'Chat polls', note: 'the poll card while chat votes' },
   { id: 'steering', name: 'Chat steering', note: 'what chat is steering towards' },
   { id: 'bursts', name: 'Bursts', note: 'the confetti and glyph bursts on drops and owner commands' },
-  { id: 'devMark', name: 'In active development watermark', note: 'a small mark in the top corner the ident leaves free, while the stream is being built' },
+  { id: 'devMark', name: 'In active development watermark', note: 'Theme D terminal shell mark in the top corner the ident leaves free, while the stream is being built' },
   { id: 'control', name: 'Control spotlight', note: 'the keys you jam on air, while jam is armed and the cockpit shows it (off there by default)' },
 ];
 const IDS = new Set<string>(OVERLAY_PIECES.map((p) => p.id));

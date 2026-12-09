@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { defaultSound, mergeSound } from '../../../../modules/broadcast/sound';
-import { blendSummary, cockpitUrl, currentSection, filterGenres, genreCount, jumpIndex, murumSummary, pendingPicks, previewLine, SECTIONS, sectionElementId, soundSummary, stationsSummary } from './cockpit';
+import { blendSummary, cockpitUrl, currentSection, filterGenres, genreCount, jumpIndex, monitorKind, monitorUrl, murumSummary, pendingPicks, previewLine, SECTIONS, sectionElementId, soundSummary, stationsSummary } from './cockpit';
 
 describe('sections', () => {
   test('ids the nav and the loupe jump to', () => {
@@ -62,4 +62,13 @@ describe('picture preview', () => {
     expect(previewLine({}, () => '')).toBe('');
   });
   test('breakout address', () => expect(cockpitUrl({ pathname: '/command.html', search: '' })).toBe('/command.html#/command/streams/cockpit'));
+  test('monitor addresses', () => {
+    const loc = { pathname: '/command.html', search: '' };
+    expect(monitorUrl(loc)).toBe('/command.html#/command/streams/monitor');
+    expect(monitorUrl(loc, 'live')).toBe('/command.html#/command/streams/monitor/live');
+    expect(monitorUrl(loc, 'platforms')).toBe('/command.html#/command/streams/monitor/platforms');
+    expect(monitorKind('/streams/monitor')).toBeNull();
+    expect(monitorKind('/streams/monitor/live')).toBe('live');
+    expect(monitorKind('/streams/monitor/platforms/')).toBe('platforms');
+  });
 });

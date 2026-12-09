@@ -10,7 +10,7 @@ import BlendPanel from '../blend/BlendPanel';
 import { TuneSound } from './CockpitControls';
 import { CockpitNav, CockpitSection } from './Section';
 import { SoundsGood } from './SoundPanel';
-import { StreamHealth } from './Streams';
+import { StreamHealth } from './StreamHealth';
 import { VisualsPanel } from './VisualsPanel';
 import { stateTone, type Streams as Data } from './model';
 import { useSoundLikes, useStreamSound } from './useSound';

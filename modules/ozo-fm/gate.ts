@@ -16,8 +16,14 @@ export const LEAD_ENGINE_STRIP: Record<LeadEngine, FmEngine> = { fm: 'ziriz', 't
 /** The strip a pad engine sits on (pads are named by their strip already). */
 export const PAD_ENGINE_STRIP: Record<PadEngine, FmEngine> = { humuh: 'humuh', wawaw: 'wawaw', tabat: 'tabat' };
 
-/** What the gate reads: each layer's level (null: as written) and each engine strip's gain (missing: 1). */
-export interface Gate { mix?: Record<MixLayer, number> | null; engines?: Partial<Record<FmEngine, number>> | null }
+/** What the gate reads: each layer's level (null: as written), each engine strip's gain (missing: 1), and an optional
+ *  pad-engine force from the mixer’s Chords MIDI role (live reassign without rewriting the composer). */
+export interface Gate {
+  mix?: Record<MixLayer, number> | null;
+  engines?: Partial<Record<FmEngine, number>> | null;
+  /** When set and its strip is on, the phrase’s pad plays on this engine instead of the composed padEngine. */
+  padEngine?: PadEngine | null;
+}
 
 /** pipip's four channels: 0 the lead tune, 1 the arps, 2 the triangle bass and 3 the noise drums (chip genres). */
 export const CHIP_CHANNEL_LAYER: readonly MixLayer[] = ['lead', 'arps', 'bass', 'drums'];
@@ -48,13 +54,20 @@ export function gateCell(c: string, level: number): string {
 export const voxBoostOf = (amount: number): number => 2 * Math.max(0, Math.min(1, amount));
 
 const cache = new WeakMap<Phrase, { key: string; out: Phrase }>();
-const gateKey = (g: Gate) => `${g.mix ? MIX_LAYERS.map((l) => g.mix![l]).join(',') : '-'}|${FM_ENGINES.map((e) => (stripOn(g, e) ? 1 : 0)).join('')}`;
+const gateKey = (g: Gate) => `${g.mix ? MIX_LAYERS.map((l) => g.mix![l]).join(',') : '-'}|${FM_ENGINES.map((e) => (stripOn(g, e) ? 1 : 0)).join('')}|${g.padEngine ?? ''}`;
+
+/** The pad engine the phrase uses under the gate (a Chords-role force wins; strip-off still empties the pad). */
+export function gatedPadEngine(p: Phrase, gate: Gate | null | undefined): PadEngine {
+  return gate?.padEngine ?? p.padEngine;
+}
 
 /** The phrase as it sounds under the gate (the same object when nothing changes; cached per phrase and gate). */
 export function gatePhrase(p: Phrase, gate: Gate | null | undefined): Phrase {
   if (!gate) return p;
+  const padEngine = gatedPadEngine(p, gate);
+  const padForced = padEngine !== p.padEngine;
   const allStrips = FM_ENGINES.every((e) => stripOn(gate, e));
-  if (neutralMix(gate.mix) && allStrips) return p;
+  if (neutralMix(gate.mix) && allStrips && !padForced) return p;
   const key = gateKey(gate);
   const hit = cache.get(p);
   if (hit && hit.key === key) return hit.out;
@@ -74,10 +87,10 @@ export function gatePhrase(p: Phrase, gate: Gate | null | undefined): Phrase {
   }
   const bassOff = !layerOn(gate, 'bass') || !stripOn(gate, 'wubuw');
   const drumsOff = !layerOn(gate, 'drums');
-  const padOff = !layerOn(gate, 'pad') || !stripOn(gate, PAD_ENGINE_STRIP[p.padEngine]);
+  const padOff = !layerOn(gate, 'pad') || !stripOn(gate, PAD_ENGINE_STRIP[padEngine]);
   const brkOff = drumsOff || !stripOn(gate, 'breaks');
   const out: Phrase = {
-    ...p, rows,
+    ...p, rows, padEngine,
     acid: bassOff ? p.acid.map(() => ({ note: null, accent: false, slide: false, len: 1 })) : p.acid,
     drums: drumsOff || !stripOn(gate, 'tumut') ? p.drums.map(() => []) : p.drums,
     pad: padOff ? [] : p.pad,

@@ -235,15 +235,33 @@
 .ck-jam-air { display: flex; align-items: center; gap: 10px; border-radius: 12px; padding: 6px 10px; border: 1px solid transparent; }
 .ck-jam-air[data-on='true'] { border-color: #ff4d5e; box-shadow: 0 0 20px rgba(255,77,94,0.3); background: rgba(255,77,94,0.08); }
 
-/* ---- The stream monitor (#/command/streams/monitor, MonitorPage.tsx): a small window open at all times ---- */
+/* ---- Owner monitors (#/command/streams/monitor[/live|platforms], MonitorPage.tsx) ---- */
 .mon { display: flex; flex-direction: column; gap: 10px; padding: 10px; min-height: 100vh; box-sizing: border-box; }
-.mon-head { display: flex; align-items: center; gap: 8px; }
-.mon-head .dim { flex: 1; font-size: 12px; }
+.mon-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mon-head .dim { flex: 1; font-size: 12px; min-width: 8rem; }
 .mon-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .mon-pic { aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #000; border: 1px solid var(--hairline-soft); display: grid; place-items: center; }
+.mon-pic-lg { max-height: min(42vh, 420px); }
 .mon-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mon-log { list-style: none; margin: 0; padding: 0; font: 11px/1.4 var(--font-mono, ui-monospace, monospace); color: var(--ink-dim); }
 .mon-log li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mon-choose-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.mon-choose-note { margin: 0; font-size: 12.5px; }
+.mon-live-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(220px, 0.8fr); gap: 12px; min-width: 0; align-items: start; }
+@media (max-width: 900px) { .mon-live-grid { grid-template-columns: 1fr; } }
+.mon-live-preview, .mon-live-visuals, .mon-live-mixer { min-width: 0; }
+.mon-live-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.mon-live-mixer { border-top: 1px solid var(--hairline-soft); padding-top: 8px; }
+.mon-live-mixer-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.mon-live-mixer .hscroll { min-height: 220px; }
+.mon-plat-viewers { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.mon-plat-total, .mon-plat-svc { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--hairline-soft); background: rgb(255 255 255 / 0.03); }
+.mon-plat-total { flex-direction: column; align-items: flex-start; gap: 2px; }
+.mon-plat-total b, .mon-plat-svc b { font-variant-numeric: tabular-nums; font-size: 18px; }
+.mon-plat-why { cursor: help; }
+.mon-plat-outs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.mon-plat-outs li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--hairline-soft); }
+.mon-plat-dest { font-weight: 600; }
 /* The monitor docked in the corner of the Streams page (MonitorDock.tsx): stays in view while the page scrolls. */
 .mon-dock { position: fixed; right: 56px; bottom: calc(16px + var(--bottom-reserve, 0px)); z-index: 40; width: 300px; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; border: 1px solid var(--hairline-soft); background: var(--glass-strong, rgb(20 24 40 / 0.92)); backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgb(0 0 0 / 0.45); }
 .mon-dock-head { display: flex; align-items: center; gap: 6px; }
@@ -379,6 +397,10 @@
    place (the sky steps aside while it runs). */
 html.stream-backdrop-on .sky-layer { display: none; }
 .stream-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: #05050a; overflow: hidden; contain: strict; }
+/* Backdrop is inside the page (unlike the sky layer): keep the cockpit bands above its fixed plane. */
+html.stream-backdrop-on .st-apilot,
+html.stream-backdrop-on .st-middle,
+html.stream-backdrop-on .st-banner { position: relative; z-index: 1; }
 .stream-backdrop canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .stream-backdrop-fo { position: absolute; inset: 0; }
 /* a soft veil keeps the panels readable over a bright look */
@@ -436,6 +458,26 @@ html.stream-backdrop-on .sky-layer { display: none; }
 .ck-pops-rail-hint { margin: 0; font-size: 11px; }
 .ck-strip[data-fx-drop] .channel-strip { transition: outline-color 0.12s ease; }
 .ck-fx-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* MIDI role slots under mixer strips (RoleSlots.tsx): flat rail, drag a strip onto a slot. */
+.dv-strips-pane { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; min-width: 0; }
+.dv-strips-pane .hscroll { flex: 1 1 auto; min-height: 0; }
+.ck-roles { flex: none; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0 2px 2px; border-top: 1px solid var(--hairline-soft); }
+.ck-roles-hint { margin: 0; font-size: 11px; }
+.ck-roles-rail { display: flex; flex-wrap: wrap; gap: 4px; max-height: 7.5rem; overflow: auto; overscroll-behavior: contain; }
+.ck-roles-rail > .tooltip-anchor { display: flex; }
+.ck-role {
+  display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  min-width: 4.5rem; max-width: 7.5rem; padding: 5px 8px;
+  border-radius: 8px; border: 1px solid var(--hairline-soft);
+  background: rgb(255 255 255 / 0.03); color: var(--ink-dim); font: inherit; cursor: pointer; text-align: left;
+}
+.ck-role:hover { color: var(--ink); border-color: var(--hairline); }
+.ck-role[data-on] { outline: 2px solid var(--engine, var(--info)); outline-offset: 1px; color: var(--ink); }
+.ck-role[data-fit] { border-color: color-mix(in srgb, var(--engine, var(--info)) 45%, transparent); }
+.ck-role-label { font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-faint); }
+.ck-role[data-on] .ck-role-label, .ck-role:hover .ck-role-label { color: color-mix(in oklab, var(--engine, var(--ink)) 70%, var(--ink-faint)); }
+.ck-role-engine { font-size: 12px; color: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Nested mixer chrome: square tiles/EQ cards so corners aren’t double-rounded against the bottom panel. */
 .bottom-panel .dv-device,

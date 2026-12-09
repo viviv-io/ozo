@@ -31,7 +31,7 @@ import { rideBack, rideHold, rideStart, type PilotNow } from '../../../modules/b
 import { fmGenre } from '../../../modules/broadcast/fmGenres';
 import { postEvent } from '../../../modules/folof/events';
 import type { FmRadio } from '../../../modules/ozo-fm/engine';
-import { engineGain, fmEngineLevels, readSound, sameSound, stationTune, type StreamSound } from '../../../modules/broadcast/sound';
+import { engineGain, fmEngineLevels, readSound, rolePadEngine, sameSound, stationTune, type StreamSound } from '../../../modules/broadcast/sound';
 import { MeterTap, type Level } from '../../../modules/broadcast/meterTap';
 import { StreamMurum } from './murum';
 import { StreamJam, type JamMusic } from './jam';
@@ -462,11 +462,12 @@ export class BroadcastEngine {
     this.murum.apply(s);
     if (!first && was !== this.murum.on) this.event('sound', this.murum.on ? 'murum: fading in under the music' : 'murum: fading out');
   }
-  /** One fm engine under the sound: the tune (layers, lead, blocked voices), the engine strips and vovov. */
+  /** One fm engine under the sound: the tune (layers, lead, blocked voices), the engine strips, Chords pad force and vovov. */
   private soundFm(fm: FmRadio) {
     const s = this.sound; if (!s) return;
     fm.setTune(stationTune(s));
     fm.setEngines(fmEngineLevels(s));
+    fm.setPadEngine(rolePadEngine(s)); // Chords MIDI role → pad engine; live re-gate, no stream restart
     fm.setVox(s.vovov);
     fm.setEq(s.eq.strips); // beleb on fm's own-bus engines (pipip, wubuw, tumut, breaks, sasas, vovov)
     fm.setFx(s.fx); // then each one's effects (kerek)

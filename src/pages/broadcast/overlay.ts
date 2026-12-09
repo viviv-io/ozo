@@ -327,20 +327,23 @@ function badge(p: Painter): Box {
   } };
 }
 
-/** The "in active development" watermark: a quiet pill in the top corner the ident doesn't use, first in that corner's
- *  stack (so it never overlaps the poll or steering line), in the theme's ink and face at the maker bug's resting
- *  strength, so it never competes with the picture. */
+/** The "in active development" watermark: always Theme D's terminal shell chrome (phosphor mono, scanned panel, `#`
+ *  prompt — same idea as termCard), in the top corner the ident doesn't use, first in that corner's stack so it never
+ *  overlaps the poll or steering line, at the maker bug's resting strength so it never competes with the picture. */
 export const DEV_MARK = 'in active development';
 function devMark(p: Painter): Box {
-  const { g, s } = p, word = s.cap === 'prompt' ? `# ${DEV_MARK}` : DEV_MARK, size = 20, tw = measure(g, word, size, 600, size * 0.12);
-  const w = tw + 40, h = 38;
-  const ink = s.ink.replace('#', ''), lum = parseInt(ink.slice(0, 2), 16) * 0.299 + parseInt(ink.slice(2, 4), 16) * 0.587 + parseInt(ink.slice(4, 6), 16) * 0.114;
+  const { g, lock } = p, d = themed('D', undefined), word = `# ${DEV_MARK.replace(/\s+/g, '_')}`, size = 20;
+  // Measure under D's mono face so the box matches what draw uses (FACE may still be the stream theme here).
+  const was = { FACE, GLOW }; FACE = MONO; GLOW = withAlpha(d.accent, 0.55);
+  const tw = measure(g, word, size, 600), w = tw + 40, h = 38;
+  FACE = was.FACE; GLOW = was.GLOW;
+  const term = new Painter(g, d, lock);
   return { w, h, draw: (x, y) => {
+    const prev = { FACE, GLOW }; FACE = MONO; GLOW = withAlpha(d.accent, 0.55);
     g.save(); g.globalAlpha = BUG_DIM;
-    g.fillStyle = lum < 128 ? 'rgba(246,246,243,0.78)' : 'rgba(5,5,10,0.45)'; g.strokeStyle = withAlpha(s.ink, 0.35); g.lineWidth = 1.5;
-    g.beginPath(); g.roundRect(x, y, w, h, s.panel?.radius === 0 ? 0 : h / 2); g.fill(); g.stroke();
-    text(g, word, x + 20, y + 26, size, 600, s.ink, size * 0.12);
-    g.restore();
+    term.panel(x, y, w, h);
+    text(g, word, x + 20, y + 26, size, 600, d.ink);
+    g.restore(); FACE = prev.FACE; GLOW = prev.GLOW;
   } };
 }
 /** The top corner the ident leaves free. */

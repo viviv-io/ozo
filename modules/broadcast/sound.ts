@@ -100,6 +100,68 @@ export const FX_STRIPS: readonly EngineId[] = ['pipip', 'wubuw', 'tumut', 'break
 /** A bus that can hold a kerek rack: every FX strip, plus the master stream bus (after master EQ, before the limiter). */
 export type FxBus = EngineId | 'master';
 
+/** Fixed MIDI-style role slots on the mixer (8 Dec 2026: leads / chords / drums / texture as channels; drag a strip
+ *  into a slot to choose which instrument plays that role). Prefer the bottom rail under the strips. */
+export const MIDI_ROLES = [
+  { id: 'lead', label: 'Lead', line: 'melody on top', midi: 1 },
+  { id: 'chords', label: 'Chords', line: 'pads and harmony', midi: 2 },
+  { id: 'arps', label: 'Arps', line: 'steady blip', midi: 3 },
+  { id: 'bass', label: 'Bass', line: 'low line', midi: 4 },
+  { id: 'drums', label: 'Drums', line: 'kit', midi: 5 },
+  { id: 'breaks', label: 'Breaks', line: 'breakbeats', midi: 6 },
+  { id: 'texture', label: 'Texture', line: 'bed and air', midi: 7 },
+  { id: 'vocals', label: 'Vocals', line: 'chops and vowels', midi: 8 },
+  { id: 'atmosphere', label: 'Atmosphere', line: 'smear return', midi: 9 },
+  { id: 'nature', label: 'Nature', line: 'murum bed', midi: 10 },
+  { id: 'chip', label: 'Chip', line: 'pipip pulses', midi: 11 },
+  { id: 'jam', label: 'Jam', line: 'your keys on air', midi: 12 },
+  { id: 'generate', label: 'Generate', line: 'Generate voices', midi: 13 },
+] as const;
+export type MidiRole = (typeof MIDI_ROLES)[number]['id'];
+
+/** Default instrument on each role slot (the engine that most often plays it). */
+export const DEFAULT_ROLE_ENGINE: Record<MidiRole, EngineId> = {
+  lead: 'ziriz',
+  chords: 'humuh',
+  arps: 'pipip',
+  bass: 'wubuw',
+  drums: 'tumut',
+  breaks: 'breaks',
+  texture: 'sasas',
+  vocals: 'vovov',
+  atmosphere: 'atmosphere',
+  nature: 'murum',
+  chip: 'pipip',
+  jam: 'kekek',
+  generate: 'generate',
+};
+
+/** Engines that can honestly play a role (others may still be parked on the slot for layout). */
+export const ROLE_ENGINES: Record<MidiRole, readonly EngineId[]> = {
+  lead: ['ziriz', 'wawaw', 'humuh', 'tabat', 'pipip'],
+  chords: ['humuh', 'wawaw', 'tabat'],
+  arps: ['pipip', 'ziriz', 'wawaw', 'humuh', 'tabat'],
+  bass: ['wubuw'],
+  drums: ['tumut'],
+  breaks: ['breaks'],
+  texture: ['sasas'],
+  vocals: ['vovov'],
+  atmosphere: ['atmosphere'],
+  nature: ['murum'],
+  chip: ['pipip'],
+  jam: ['kekek'],
+  generate: ['generate'],
+};
+
+/** A default lead voice when the Lead slot is assigned to that strip (`pipip` / null = genre or chip). */
+export const ROLE_LEAD_VOICE: Partial<Record<EngineId, string | null>> = {
+  ziriz: 'ziriz-tine',
+  wawaw: 'wawaw-pluck',
+  humuh: 'humuh-hollow',
+  tabat: 'tabat-keys',
+  pipip: 'pipip',
+};
+
 export interface StreamSound {
   /** beleb, ozo's dynamic EQ (modules/eq), on the stream's master before the limiter; and optionally one per engine
    *  strip (absent = no EQ on that strip). 8 Dec 2026: "give me that new eq we have in ozo as well". */
@@ -110,6 +172,8 @@ export interface StreamSound {
   automation: AutomationSound;
   /** The mixer: one strip per engine. An off strip makes no sound and starts no voices. */
   engines: Record<EngineId, EngineStrip>;
+  /** Which instrument strip plays each MIDI role slot (fixed channels under the mixer). */
+  roles: Record<MidiRole, EngineId>;
   vovov: VovovSound;
   /** Each fm layer (lead, arps, bass, pad, drums): whether it plays and how loud. */
   layers: Record<MixLayer, LayerSound>;
@@ -133,6 +197,7 @@ export const defaultSound = (): StreamSound => ({
   fx: {},
   automation: { on: true, amount: 0.5, moves: Object.fromEntries(AUTO_MOVES.map((m) => [m.id, true])) as Record<AutoMove, boolean> },
   engines: Object.fromEntries(ENGINES.map((e) => [e.id, { on: true, level: ENGINE_DEFAULT_LEVEL[e.id] ?? 1 }])) as Record<EngineId, EngineStrip>,
+  roles: { ...DEFAULT_ROLE_ENGINE },
   vovov: { amount: 0.5, style: null },
   layers: {
     lead: { on: true, level: 0.8 },
@@ -177,6 +242,12 @@ export function readSound(raw: unknown): StreamSound {
     const x = obj(obj(r.engines)[id]);
     engines[id] = { on: bool(x.on, d.engines[id].on), level: num(x.level, 0, 2, d.engines[id].level) };
   }
+  const roles = { ...d.roles };
+  const rawRoles = obj(r.roles);
+  for (const { id } of MIDI_ROLES) {
+    const v = rawRoles[id];
+    if (typeof v === 'string' && ENGINES.some((e) => e.id === v)) roles[id] = v as EngineId;
+  }
   const v = obj(r.vovov);
   const a = obj(r.automation);
   const moves = { ...d.automation.moves };
@@ -193,6 +264,7 @@ export function readSound(raw: unknown): StreamSound {
     fx,
     automation: { on: bool(a.on, d.automation.on), amount: num(a.amount, 0, 1, d.automation.amount), moves },
     engines,
+    roles,
     vovov: { amount: num(v.amount, 0, 1, d.vovov.amount), style: typeof v.style === 'string' && v.style ? v.style : null },
     layers,
     lead: typeof r.lead === 'string' && r.lead ? r.lead : null,
@@ -215,6 +287,15 @@ export function mergeSound(cur: StreamSound, patch: unknown): StreamSound {
     fx: Object.fromEntries(Object.entries({ ...cur.fx, ...obj(p.fx) }).filter(([, v]) => v !== null)),
     automation: { ...cur.automation, ...obj(p.automation), moves: { ...cur.automation.moves, ...obj(obj(p.automation).moves) } },
     engines: Object.fromEntries(ENGINES.map(({ id }) => [id, { ...cur.engines[id], ...obj(obj(p.engines)[id]) }])),
+    roles: (() => {
+      const next = { ...cur.roles };
+      const pr = obj(p.roles);
+      for (const { id } of MIDI_ROLES) {
+        const v = pr[id];
+        if (typeof v === 'string' && ENGINES.some((e) => e.id === v)) next[id] = v as EngineId;
+      }
+      return next;
+    })(),
     vovov: { ...cur.vovov, ...obj(p.vovov) },
     layers: Object.fromEntries(MIX_LAYERS.map((l) => [l, { ...cur.layers[l], ...obj(pl[l]) }])),
     generate: { ...cur.generate, ...obj(p.generate) },
@@ -274,6 +355,14 @@ export function fmEngineLevels(s: StreamSound): Record<FmEngine, number> {
   return Object.fromEntries(FM_ENGINES.map((e) => [e, engineGain(s, e)])) as Record<FmEngine, number>;
 }
 
+/** Pad engines the Chords MIDI role can force onto the sounding phrase (humuh / wawaw / tabat). */
+export type RolePadEngine = 'humuh' | 'wawaw' | 'tabat';
+/** The Chords role’s instrument when it is a pad engine; null leaves the composer’s padEngine. */
+export function rolePadEngine(s: StreamSound): RolePadEngine | null {
+  const e = s.roles.chords;
+  return e === 'humuh' || e === 'wawaw' || e === 'tabat' ? e : null;
+}
+
 /** The scene names murum knows (its presets), for the cockpit's list. */
 export const MURUM_SCENES: readonly string[] = MURUM_PRESETS.map((p) => p.name);
 
@@ -291,3 +380,15 @@ export function murumParams(m: MurumSound): Record<string, number> {
 
 /** Whether two sounds are the same (the stream page applies a sound only when it changed). */
 export const sameSound = (a: StreamSound | null, b: StreamSound | null): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** Patch when parking an instrument strip on a MIDI role slot: roles map, engine on, and Lead slot forces a lead voice. */
+export function assignRolePatch(role: MidiRole, engine: EngineId): Record<string, unknown> {
+  const patch: Record<string, unknown> = {
+    roles: { [role]: engine },
+    engines: { [engine]: { on: true } },
+  };
+  if (role === 'lead' && Object.prototype.hasOwnProperty.call(ROLE_LEAD_VOICE, engine)) {
+    patch.lead = ROLE_LEAD_VOICE[engine] ?? null;
+  }
+  return patch;
+}

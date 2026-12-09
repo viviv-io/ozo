@@ -16,6 +16,8 @@ let rig: Promise<Rig> | null = null;
 let volume = JAM_VOLUME, sound: JamSound = 'Rubber Pluck';
 /** When false, note-ons are ignored (on air with hear=stream: the late stream monitor is the listen path). */
 let localOn = true;
+const localSubs = new Set<() => void>();
+const bumpLocal = () => { for (const f of [...localSubs]) f(); };
 
 async function build(): Promise<Rig> {
   const ctx = jamHost.get() ?? new AudioContext({ latencyHint: 'interactive' });
@@ -46,7 +48,11 @@ export function jamLocalEnabled(on: boolean): void {
   if (localOn === on) return;
   localOn = on;
   if (!on) jamAllOff();
+  bumpLocal();
 }
+/** Subscribe to local monitor on/off (Streams “Hear Here” when no jam sender is attached yet). */
+export const jamLocalSubscribe = (f: () => void): (() => void) => { localSubs.add(f); return () => { localSubs.delete(f); }; };
+export const jamLocalVersion = (): number => (localOn ? 1 : 0);
 export function jamVolume(v: number): void { volume = v; void rig?.then((r) => r.balab.setVolume(v)); }
 export function jamSound(s: JamSound): void { sound = s; void rig?.then((r) => { r.synth.allOff(); r.synth.loadPreset(s); }); }
 export const jamSettings = () => ({ volume, sound, localOn });
