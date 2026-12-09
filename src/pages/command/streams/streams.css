@@ -458,7 +458,8 @@
 .st-cockpit .ck-strip .fader-label,
 .bottom-panel .ck-strip .fader-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ck-mixer .ck-strip-what, .st-cockpit .ck-strip-what, .bottom-panel .ck-strip-what { display: none; }
-.ck-fx-spacer { flex: none; height: var(--ck-eq-h); min-height: var(--ck-eq-h); }
+/* Match .ck-fx-add min-height so non-FX strips (wawaw, atmosphere, …) keep the same insert stack. */
+.ck-fx-spacer { flex: none; height: 26px; min-height: 26px; }
 .dv-size { display: inline-flex; gap: 2px; margin-left: auto; }
 .dv-size-btn { font: inherit; font-size: 10.5px; width: 22px; height: 20px; border-radius: 5px; border: 1px solid var(--hairline-soft); background: transparent; color: var(--ink-faint); cursor: pointer; }
 .dv-size-btn[aria-checked="true"] { color: var(--ink); border-color: var(--hairline); background: rgb(255 255 255 / 0.06); }
