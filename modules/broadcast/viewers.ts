@@ -78,7 +78,7 @@ export class Viewers {
       if (!ids.twitch || !LOGIN.test(ids.twitch)) this.tw.why = 'no Twitch channel in station.json (twitch.channel)';
       else {
         const raw = this.d.secret(VIEWER_SERVICES.twitch), i = raw ? raw.indexOf(':') : -1;
-        if (raw && i >= 1) this.creds.twitch = { id: raw.slice(0, i).trim(), token: raw.slice(i + 1).trim().replace(/^oauth:/i, '') };
+        if (raw && i >= 1) this.creds.twitch = { id: raw.slice(0, i).trim(), token: raw.slice(i + 1).trim().replace(new RegExp('^oauth:', 'i'), '') };
         // else: public GraphQL fallback — no Keychain item required
       }
     }
