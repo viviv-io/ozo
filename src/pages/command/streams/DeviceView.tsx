@@ -123,6 +123,7 @@ export function DeviceView({ s, change, meters, extras }: { s: StreamSound; chan
           />
           <StripSize />
           <HearHere />
+          <KeysOnStream />
           <SoundsGood onLike={extras.likes.like} compact />
         </span>
       }
@@ -276,6 +277,34 @@ function HearHere() {
         }}
       >
         Hear Here
+      </PillButton>
+    </Tooltip>
+  );
+}
+
+/** Control spotlight on the stream picture (same switch as Jam / kekek): keys, scale and chord while you jam. */
+function KeysOnStream() {
+  useSyncExternalStore(jamRelay.subscribe, jamRelay.version, jamRelay.version);
+  const air = jamRelay.get();
+  useSyncExternalStore(air?.subscribe ?? (() => () => {}), air?.version ?? (() => 0), () => 0);
+  const on = !!air?.show;
+  const tip = !air
+    ? 'Open the Streams cockpit (Jam attaches) to put the keys overlay on the stream'
+    : on
+      ? 'Keys overlay on — Control spotlight on the stream while you jam (gone ~3 s after the last note)'
+      : 'Keys overlay off — turn on to show the keys, scale and chord on the stream picture';
+  return (
+    <Tooltip content={tip} side="top">
+      <PillButton
+        size="sm"
+        pressed={on}
+        disabled={!air}
+        aria-pressed={on}
+        aria-label="Keys on stream"
+        title={tip}
+        onClick={() => { if (air) air.setShow(!on); }}
+      >
+        Keys on stream
       </PillButton>
     </Tooltip>
   );

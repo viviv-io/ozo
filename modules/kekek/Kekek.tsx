@@ -214,6 +214,16 @@ function OnAirControls({ air }: { air: JamSender }) {
         />
       </div>
       <div className="kk-row">
+        <Toggle
+          label="Keys on stream"
+          description={air.show
+            ? 'Control spotlight on the stream: the keys you play, the scale and the chord, gone ~3 s after the last note.'
+            : 'Off — turn on to show the keys overlay on the stream picture while you jam.'}
+          checked={air.show}
+          onChange={(on) => air.setShow(on)}
+        />
+      </div>
+      <div className="kk-row">
         <Toggle label="Snap to key" description="Notes outside the station's key move to the nearest scale note." checked={air.opts.snap} onChange={(on) => air.setOpts({ snap: on })} />
       </div>
       <div className="kk-row">
