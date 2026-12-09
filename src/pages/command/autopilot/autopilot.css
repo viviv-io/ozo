@@ -27,6 +27,23 @@
   }
 }
 .ap-rail[data-steering] { border-bottom-color: color-mix(in srgb, var(--live, #7cf3ff) 45%, transparent); }
+/* On air (a stream in mode=live): red glow instead of the cyan/green status look (shot 050bdecd). */
+.ap-rail[data-on-air] {
+  border-bottom-color: color-mix(in srgb, #ff5c6c 65%, transparent);
+  box-shadow:
+    0 8px 24px rgb(0 0 0 / 0.35),
+    0 0 32px rgb(255 36 56 / 0.32),
+    inset 0 -1px 0 color-mix(in srgb, #ff5c6c 45%, transparent);
+}
+.ap-rail[data-on-air][data-steering] .ap-rail-opt[aria-checked="true"] {
+  background: #ff5c6c;
+  color: #14060a;
+}
+.ap-rail[data-on-air] .ap-rail-more[aria-expanded="true"] {
+  border-color: #ff5c6c;
+  color: var(--ink);
+  box-shadow: 0 0 12px rgb(255 36 56 / 0.35);
+}
 .ap-rail-row {
   display: flex;
   flex-wrap: wrap;

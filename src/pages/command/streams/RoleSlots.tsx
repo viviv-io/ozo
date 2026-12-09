@@ -17,6 +17,27 @@ import type { SoundPatch } from './useSound';
 
 export const ENGINE_DRAG_TYPE = 'application/x-ozo-engine-id';
 
+/** Session for strip→role drops (same pattern as FX_DRAG_TYPE — custom MIME is flaky during dragover). */
+let engineDragId: EngineId | null = null;
+export function beginEngineDrag(id: EngineId, dt: DataTransfer) {
+  engineDragId = id;
+  dt.setData(ENGINE_DRAG_TYPE, id);
+  dt.setData('text/plain', id);
+  dt.effectAllowed = 'move';
+}
+export function endEngineDrag() { engineDragId = null; }
+export function isEngineDrag(dt: DataTransfer): boolean {
+  if (engineDragId) return true;
+  const types = Array.from(dt.types as ArrayLike<string>);
+  return types.includes(ENGINE_DRAG_TYPE) || types.includes(ENGINE_DRAG_TYPE.toLowerCase());
+}
+export function readEngineDrag(dt?: DataTransfer | null): EngineId | null {
+  if (engineDragId) return engineDragId;
+  if (!dt) return null;
+  const id = (dt.getData(ENGINE_DRAG_TYPE) || dt.getData('text/plain')) as EngineId;
+  return ENGINES.some((e) => e.id === id) ? id : null;
+}
+
 const nameOf = (id: EngineId) => ENGINES.find((e) => e.id === id)?.name ?? id;
 
 export function RoleSlots({
@@ -31,6 +52,7 @@ export function RoleSlots({
   const [menu, setMenu] = useState<{ role: MidiRole; at: { x: number; y: number } } | null>(null);
 
   const assign = (role: MidiRole, engine: EngineId) => {
+    // Apply before openDevices — device reveal must not race the patch off the wire.
     change(assignRolePatch(role, engine) as SoundPatch);
     openDevices(engine);
   };
@@ -88,13 +110,13 @@ export function RoleSlots({
                   setMenu({ role: r.id, at: { x: rect.left, y: rect.bottom + 4 } });
                 }}
                 onDragOver={(e) => {
-                  if (!e.dataTransfer.types.includes(ENGINE_DRAG_TYPE)) return;
+                  if (!isEngineDrag(e.dataTransfer)) return;
                   e.preventDefault();
                   e.dataTransfer.dropEffect = 'move';
                 }}
                 onDrop={(e) => {
-                  const id = (e.dataTransfer.getData(ENGINE_DRAG_TYPE) || e.dataTransfer.getData('text/plain')) as EngineId;
-                  if (!ENGINES.some((x) => x.id === id)) return;
+                  const id = readEngineDrag(e.dataTransfer);
+                  if (!id) return;
                   e.preventDefault();
                   assign(r.id, id);
                 }}

@@ -10,10 +10,10 @@
 // there across the full width, folding to a strip and resizing, never floating or closed.
 // Streams page (8 Dec 2026): the same mixer panes live in the page cockpit TileLayout with Live / Visuals (H/V split
 // the whole cockpit). Pop-out cockpit (#/command/streams/cockpit) still uses the BottomPanel shell.
-import { Suspense, lazy, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { BottomPanel, bottomPanel, ContextMenu, Knob, PillButton, Select, TileLayout, Toggle, Tooltip, type ContextMenuSection, type Tile, type TilePane } from 'maia-ui';
+import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { BottomPanel, bottomPanel, ContextMenu, Knob, PillButton, Select, Slider, TileLayout, Toggle, Tooltip, type ContextMenuSection, type Tile, type TilePane } from 'maia-ui';
 import { jamRelay } from '../../../../modules/kekek/airTx';
-import { jamLocalEnabled, jamLocalSubscribe, jamLocalVersion, jamSettings, jamStart } from '../../../../modules/kekek/jamSound';
+import { JAM_VOLUME, jamLocalEnabled, jamLocalSubscribe, jamLocalVersion, jamSettings, jamStart, jamVolume } from '../../../../modules/kekek/jamSound';
 import { HScroll } from './HScroll';
 import { RoleSlots } from './RoleSlots';
 import { EFFECTS, FAMILIES, effectByType } from '../../../../modules/fx/effects/index';
@@ -24,8 +24,8 @@ import type { ParamSpec } from '../../../../modules/synths/engine/types';
 import { engineColor, engineStyle } from './engineColor';
 import { AutomationPanel, LikedMixes, MixerStrips, NotConnected, SoundPanel, SoundsGood, VovovControls } from './SoundPanel';
 import { MurumPanel } from './MurumPanel';
-import { PopsLauncher } from './PopsLauncher';
-import { PopsRail, addEffectTo, isFxDrag, readFxDrag } from './PopsRail';
+import { PopsBoard } from './PopsLauncher';
+import { addEffectTo, isFxDrag, readFxDrag } from './PopsRail';
 import type { LeadOption } from './useSound';
 import type { SoundLike } from '../../../../modules/broadcast/sound';
 import type { Meters, SoundPatch } from './useSound';
@@ -139,6 +139,7 @@ export function useMixerPanes({ s, change, meters, extras }: { s: StreamSound; c
             </button>
           </Tooltip>
         </HScroll>
+        <StripSplit />
       </div>
     ) },
     roles: { title: 'Roles', render: () => <RoleSlots s={s} change={change} selected={sel} /> },
@@ -202,7 +203,7 @@ export function useMixerPanes({ s, change, meters, extras }: { s: StreamSound; c
     sound: { title: 'Sound', render: () => <><NotConnected connected={extras.connected} /><SoundPanel s={s} change={change} voices={extras.voices} connected={extras.connected} /></> },
     automation: { title: 'Automation', render: () => <AutomationPanel s={s} change={change} connected={extras.connected} /> },
     murum: { title: 'Murum', render: () => <MurumPanel s={s} change={change} connected={extras.connected} /> },
-    pops: { title: 'Pops', render: () => <><PopsRail s={s} change={change} /><PopsLauncher /></> },
+    pops: { title: 'Pops', render: () => <PopsBoard s={s} change={change} /> },
     likes: { title: 'Liked mixes', render: () => <LikedMixes likes={extras.likes.likes} onLoad={extras.load} onDelete={(id) => void extras.likes.remove(id)} /> },
   };
   const tools = (
@@ -240,6 +241,75 @@ export function DeviceView({ s, change, meters, extras }: { s: StreamSound; chan
   );
 }
 
+/** One handle for every strip (8 Dec 2026): drag it down and the faders all drop, so the effects have more room. */
+const INSERTS_KEY = 'ozo.streams.mixer:inserts';
+const INSERTS_MIN = 48;
+const INSERTS_MAX = 340;
+const readInserts = (): number | null => {
+  try {
+    const n = Number(localStorage.getItem(INSERTS_KEY));
+    return Number.isFinite(n) ? Math.min(INSERTS_MAX, Math.max(INSERTS_MIN, n)) : null;
+  } catch { return null; }
+};
+function StripSplit() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [h, setH] = useState<number | null>(readInserts);
+  const pane = () => ref.current?.closest('.dv-strips-pane') as HTMLElement | null;
+  useEffect(() => {
+    const el = pane();
+    if (!el) return;
+    if (h == null) el.style.removeProperty('--ck-inserts-h');
+    else el.style.setProperty('--ck-inserts-h', `${h}px`);
+    const place = () => {
+      const handle = ref.current;
+      const host = handle?.closest('.dv-strips-pane') as HTMLElement | null;
+      const slot = host?.querySelector('.channel-strip-slot[data-slot="inserts"]');
+      if (!handle || !host || !slot) return;
+      const top = slot.getBoundingClientRect().bottom - host.getBoundingClientRect().top - 7;
+      handle.style.top = `${top}px`;
+    };
+    place();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [h]);
+  const onDown = (e: ReactPointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const el = pane();
+    const cur = h ?? (el ? parseFloat(getComputedStyle(el).getPropertyValue('--ck-inserts-h')) : 96);
+    const start = { y: e.clientY, h: Number.isFinite(cur) ? cur : 96 };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => {
+      const next = Math.round(Math.min(INSERTS_MAX, Math.max(INSERTS_MIN, start.h + ev.clientY - start.y)));
+      setH(next);
+    };
+    const up = () => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      setH((v) => { try { if (v != null) localStorage.setItem(INSERTS_KEY, String(v)); } catch { /* private mode */ } return v; });
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+  };
+  return (
+    <div
+      ref={ref}
+      className="ck-split"
+      role="separator"
+      aria-orientation="horizontal"
+      aria-valuemin={INSERTS_MIN}
+      aria-valuemax={INSERTS_MAX}
+      aria-valuenow={h ?? undefined}
+      aria-label="Drag down to give the effects more room"
+      title="Drag down to give the effects more room"
+      onPointerDown={onDown}
+    >
+      <span />
+    </div>
+  );
+}
+
 /** How big the strips are (8 Dec 2026, the owner: "let me adjust sizes of some of these controls"): S, M or L, saved
  *  on this machine; it sets the strip width and the fader's height for the whole console. */
 const SIZE_KEY = 'ozo.streams.mixer:size';
@@ -274,28 +344,43 @@ function HearHere() {
   useSyncExternalStore(jamLocalSubscribe, jamLocalVersion, jamLocalVersion);
   // jamSound.localOn is the audible mute (shared store); hear stays mirrored for stream speaker tap.
   const on = jamSettings().localOn;
+  const [vol, setVol] = useState(() => jamSettings().volume);
   const tip = on
     ? 'Local monitor on — jam / keys at interactive latency (not the delayed stream)'
     : 'Local monitor off — turn on for zero-delay kekek; off = listen through the stream’s Hear it here (late)';
   return (
-    <Tooltip content={tip} side="top">
-      <PillButton
-        size="sm"
-        pressed={on}
-        aria-pressed={on}
-        aria-label="Hear Here"
-        title={tip}
-        onClick={() => {
-          const next = !on;
-          // Always drive jamSound.localOn from this pill (don't rely only on syncLocalVoice / HMR).
-          if (air) air.setOpts({ hear: next ? 'local' : 'stream' });
-          jamLocalEnabled(next);
-          if (next) void jamStart();
-        }}
-      >
-        Hear Here
-      </PillButton>
-    </Tooltip>
+    <span className="dv-hear">
+      <Tooltip content={tip} side="top">
+        <PillButton
+          size="sm"
+          pressed={on}
+          aria-pressed={on}
+          aria-label="Hear Here"
+          title={tip}
+          onClick={() => {
+            const next = !on;
+            // Always drive jamSound.localOn from this pill (don't rely only on syncLocalVoice / HMR).
+            if (air) air.setOpts({ hear: next ? 'local' : 'stream' });
+            jamLocalEnabled(next);
+            if (next) void jamStart();
+          }}
+        >
+          Hear Here
+        </PillButton>
+      </Tooltip>
+      <Slider
+        label="Hear Here volume"
+        hideLabel
+        value={vol}
+        min={0}
+        max={1}
+        step={0.01}
+        defaultValue={JAM_VOLUME}
+        display={`${Math.round(vol * 100)}%`}
+        effects={false}
+        onChange={(v) => { setVol(v); jamVolume(v); }}
+      />
+    </span>
   );
 }
 

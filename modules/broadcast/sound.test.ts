@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { assignRolePatch, defaultSound, engineGain, fmMix, likesFor, mergeSound, readLike, readSound, rolePadEngine, FX_MAX_SLOTS } from './sound';
+import { assignRolePatch, defaultSound, engineGain, fmMix, handoffRolesPatch, likesFor, mergeSound, readLike, readSound, rolePadEngine, FX_MAX_SLOTS } from './sound';
 
 test('defaults: fewer instruments, the arps off', () => {
   const s = defaultSound();
@@ -91,4 +91,21 @@ test('MIDI role slots: defaults, defensive read, assign patch', () => {
   expect(chords.roles.chords).toBe('tabat');
   expect(rolePadEngine(chords)).toBe('tabat');
   expect(rolePadEngine(mergeSound(d, assignRolePatch('chords', 'ziriz')))).toBeNull();
+});
+
+test('handoffRolesPatch: move every role from one strip onto another (live reassign)', () => {
+  const d = defaultSound();
+  // pipip owns arps + chip by default — hand those to vovov
+  const p = handoffRolesPatch(d, 'pipip', 'vovov');
+  expect(p).toMatchObject({
+    roles: { arps: 'vovov', chip: 'vovov' },
+    engines: { vovov: { on: true } },
+  });
+  const next = mergeSound(d, p);
+  expect(next.roles.arps).toBe('vovov');
+  expect(next.roles.chip).toBe('vovov');
+  expect(next.roles.vocals).toBe('vovov'); // unchanged
+  expect(next.engines.vovov.on).toBe(true);
+  // Same strip → empty patch
+  expect(handoffRolesPatch(d, 'pipip', 'pipip')).toEqual({});
 });

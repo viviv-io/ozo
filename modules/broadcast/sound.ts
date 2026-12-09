@@ -392,3 +392,28 @@ export function assignRolePatch(role: MidiRole, engine: EngineId): Record<string
   }
   return patch;
 }
+
+/** Move every MIDI role currently on `from` onto `to` (strip name → typeahead reassign). Turns `to` on; Lead gets a default voice when that slot moves. */
+export function handoffRolesPatch(s: StreamSound, from: EngineId, to: EngineId): Record<string, unknown> {
+  if (from === to) return {};
+  const roles: Partial<Record<MidiRole, EngineId>> = {};
+  let leadMoved = false;
+  for (const { id } of MIDI_ROLES) {
+    if (s.roles[id] !== from) continue;
+    roles[id] = to;
+    if (id === 'lead') leadMoved = true;
+  }
+  if (!Object.keys(roles).length) {
+    // Nothing parked on `from` yet — still park `to` on the roles that prefer it least-surprisingly: leave roles alone,
+    // just ensure the destination strip is on so the owner can attach channels next.
+    return { engines: { [to]: { on: true } } };
+  }
+  const patch: Record<string, unknown> = {
+    roles,
+    engines: { [to]: { on: true } },
+  };
+  if (leadMoved && Object.prototype.hasOwnProperty.call(ROLE_LEAD_VOICE, to)) {
+    patch.lead = ROLE_LEAD_VOICE[to] ?? null;
+  }
+  return patch;
+}

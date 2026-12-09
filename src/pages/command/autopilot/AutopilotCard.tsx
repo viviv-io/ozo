@@ -26,9 +26,11 @@ export function pilotLine(v: Pick<View, 'settings' | 'steering' | 'now'>, at: (t
 
 /** `section`: Streams cockpit folded section. `bar`: sticky Streams sub-header rail under the main starfield nav. */
 export default function AutopilotCard({
-  base = '', section = false, bar = false, meta, actions,
+  base = '', section = false, bar = false, onAir = false, meta, actions,
 }: {
   base?: string; section?: boolean; bar?: boolean;
+  /** A virtual stream is mode=live — red glow on the rail (not the cyan autopilot `--live` tone). */
+  onAir?: boolean;
   /** Compact stream status for the rail (replaces the old Streams page-head). */
   meta?: string;
   actions?: ReactNode;
@@ -77,12 +79,16 @@ export default function AutopilotCard({
     const auto = v?.steering.who === 'autopilot';
     const s = v?.settings;
     const tuned = v?.tuned?.id ?? null;
+    const badgeTone = onAir ? 'error' as const : l.tone;
+    const badgeText = onAir
+      ? (l.badge.startsWith('Steering since') ? l.badge.replace('Steering since', 'On air since') : `On air · ${l.badge}`)
+      : l.badge;
     return (
-      <div className="ap-rail" id="cockpit-autopilot" data-section="autopilot" data-open={open || undefined} data-steering={auto || undefined}>
+      <div className="ap-rail" id="cockpit-autopilot" data-section="autopilot" data-open={open || undefined} data-steering={auto || undefined} data-on-air={onAir || undefined}>
         <div className="ap-rail-row" role="toolbar" aria-label="Streams autopilot">
           <span className="ap-rail-brand">Streams</span>
           {meta && <span className="dim ap-rail-meta" title={meta}>{meta}</span>}
-          <Badge tone={l.tone} dot={auto}>{l.badge}</Badge>
+          <Badge tone={badgeTone} dot={onAir || auto}>{badgeText}</Badge>
           <div className="ap-rail-switch" role="radiogroup" aria-label="Who steers the stream">
             <Tooltip content="You steer — autopilot steps back">
               <button type="button" role="radio" aria-checked={!auto} className="ap-rail-opt" onClick={() => void take('you')}>You</button>

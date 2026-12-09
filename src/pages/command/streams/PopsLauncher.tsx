@@ -9,7 +9,9 @@ import { ozoDock } from '../../../../modules/dock/ozo';
 import { pops } from '../../../../modules/pops/registry';
 import { popsPanel } from '../../../../modules/pops/PopsPanel';
 import { jumpToSection } from './Section';
-import { beginFxDrag, effectTypeOfPop, endFxDrag } from './PopsRail';
+import { beginFxDrag, effectTypeOfPop, endFxDrag, PopsRail } from './PopsRail';
+import type { StreamSound } from '../../../../modules/broadcast/sound';
+import type { SoundPatch } from './useSound';
 
 /** The stream's pops, in this order: punup (the mess tool), Capture, the folof look, the analog filter, kekek, lopol, the radio. */
 export const STREAM_POPS = ['mess', 'capture', 'folof', 'fx-analogfilter', 'kekek', 'lopol', 'radio'] as const;
@@ -23,6 +25,10 @@ export function PopsLauncher() {
   void d;
   return (
     <div className="ck-pops">
+      <header className="ck-pops-col-head">
+        <b>Open a pop</b>
+        <p className="dim">These play in this window, not on the stream. punup and Capture open their tools.</p>
+      </header>
       {shown.length === 0 ? <p className="dim">Loading the pops…</p> : (
         <div className="ck-pops-row" role="group" aria-label="Pops">
           {shown.map((p) => {
@@ -57,7 +63,16 @@ export function PopsLauncher() {
         <PillButton size="sm" onClick={() => popsPanel().toggle()}>All pops…</PillButton>
         <PillButton size="sm" onClick={() => deck.toggleAll()} title="Hide or show every pop (H)">Hide or show all</PillButton>
       </div>
-      <p className="dim ck-note">Pops play through this window's own sound, not the stream's. Effect glyphs above drag onto strips; punup / Capture open their tools.</p>
+    </div>
+  );
+}
+
+/** Strip effects beside the window pops, so the two lists are columns instead of one stack with notes between them. */
+export function PopsBoard({ s, change }: { s: StreamSound; change: (p: SoundPatch) => void }) {
+  return (
+    <div className="ck-pops-board">
+      <PopsRail s={s} change={change} />
+      <PopsLauncher />
     </div>
   );
 }

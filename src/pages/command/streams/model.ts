@@ -55,7 +55,8 @@ export function capInfo(s: StreamStatus): { kbps: number | null; share: number; 
   const why = over && !live ? 'test copy: live re-encodes under the cap' : over ? 'over the cap' : '';
   return { kbps, share: Math.min(1, kbps / CAP_KBPS), tone: over ? (live ? 'error' : 'neutral') : 'ok', text: `${(kbps / 1000).toFixed(1)} ${of}${over && !live ? ` (${why})` : over ? ` — ${why}` : ''}`, value, note: why ? `${of} · ${why}` : of };
 }
-export const stateTone = (s: StreamStatus): Tone => (s.state === 'recording' ? (s.mode === 'live' ? 'live' : 'ok') : s.state === 'error' ? 'error' : s.state === 'stalled' ? 'warn' : 'neutral');
+/** Live on-air uses error (red) — not the cyan `--live` badge — so the cockpit reads as broadcasting (8 Dec 2026). */
+export const stateTone = (s: StreamStatus): Tone => (s.state === 'recording' ? (s.mode === 'live' ? 'error' : 'ok') : s.state === 'error' ? 'error' : s.state === 'stalled' ? 'warn' : 'neutral');
 /** dBFS to a 0..1 meter (-60 dB at the bottom). */
 export const audioShare = (db: number | null) => (db === null ? 0 : Math.max(0, Math.min(1, (db + 60) / 60)));
 export function pictureInfo(s: StreamStatus): { tone: Tone; text: string; value: string; note: string } {
