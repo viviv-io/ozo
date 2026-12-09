@@ -112,7 +112,7 @@ export default function Streams() {
               <VisualsPanel streamId={main.spec.id} currentLook={main.status?.look ?? main.spec.look ?? null} />
             </div>
           ) },
-          blend: { title: 'Genre blend', render: () => <BlendPanel section /> },
+          blend: { title: 'Genre blend', render: () => <BlendPanel flat /> },
           pops: { title: 'Pops', render: () => <PopsLauncher /> },
           jam: { title: 'Jam', render: () => <JamSection sender={jam} running={running} /> },
           stations: { title: 'Stations', render: () => <StationsCard section onAir={live.length > 0} /> },

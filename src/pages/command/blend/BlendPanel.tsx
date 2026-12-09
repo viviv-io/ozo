@@ -2,8 +2,9 @@
 // weights, how long a genre may hold, how restless and how smooth the drift is, and how much chat may lean it.
 // Every change applies to the running pages within a second (they read /api/broadcast/blend): no restart.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Badge, Checkbox, Collapsible, GlassCard, Meter, PillButton, Segmented, Slider, Toggle } from 'maia-ui';
+import { Badge, Checkbox, Collapsible, GlassCard, Knob, Meter, PillButton, Segmented, Slider, Toggle } from 'maia-ui';
 import { get, post, toast } from '../../../api';
+import { Glyph } from '../../../ui/glyphs';
 import { GENRES_ON_AIR } from '../../../../modules/broadcast/chat/owner';
 import { activeWeights, barsText, genreName, morphScale, type BlendEngine, type BlendSettings, type BlendView } from '../../../../modules/broadcast/blend';
 import { FM_FAMILIES, fmGenre } from '../../../../modules/broadcast/fmGenres';
@@ -17,9 +18,44 @@ const GENRES = GENRES_ON_AIR;
 const ENGINES: { value: BlendEngine; label: string }[] = [{ value: 'fm', label: `fm genres (${FM_FAMILIES.reduce((a, f) => a + f.ids.length, 0)})` }, { value: 'generate', label: `Generate (${GENRES_ON_AIR.length})` }];
 type Patch = Partial<Omit<BlendSettings, 'weights' | 'fmWeights'>> & { weights?: Record<string, number>; fmWeights?: Record<string, number> };
 
-/** `section`: the Streams cockpit's Genre blend section: the quick controls open, the genre grid (with its filter) and
- *  the drift sliders folded under them, each remembering open or closed. */
-export default function BlendPanel({ section = false }: { section?: boolean }) {
+/** Line glyph for a genre / family (ui/glyphs) — keeps the compact knob grid scannable. */
+const FAMILY_GLYPH: Record<string, string> = {
+  'chip / tracker': 'tracker',
+  'bass music': 'floor',
+  'breaks / jungle / DnB': 'bolt',
+  'techno / house': 'square',
+  'ambient / drone': 'moon',
+  'IDM / glitch': 'glitch',
+  'hip-hop / beat scene': 'tape',
+  'synthwave / vapor': 'sun',
+  'footwork / juke': 'spark',
+  'UKG / 2-step': 'wave',
+  'trance / psy': 'rise',
+  'dub / reggae / dancehall': 'drop',
+  'jazz-adjacent': 'keys',
+  'world rhythms': 'ring',
+  others: 'shard',
+  'chip / metal': 'saw',
+  'swing / big band': 'song',
+};
+const GEN_GLYPH: Record<string, string> = {
+  halftime: 'floor', jungle: 'bolt', dnb: 'bolt', footwork: 'spark', keygen: 'tracker', wave: 'wave',
+  'deep-dubstep': 'floor', neurofunk: 'saw', 'future-garage': 'wave', ambient: 'moon', lofi: 'tape',
+  downtempo: 'moon', deephouse: 'square', synthwave: 'sun', acid: 'noise', techno: 'square', trance: 'rise',
+  classical: 'song', cinematic: 'holo', calm: 'moon', dreamy: 'moon', dark: 'moon', gritty: 'noise',
+  euphoric: 'sun', texture: 'noise',
+};
+export function genreGlyph(id: string, family?: string): string {
+  if (family && FAMILY_GLYPH[family]) return FAMILY_GLYPH[family]!;
+  if (GEN_GLYPH[id]) return GEN_GLYPH[id]!;
+  const g = fmGenre(id);
+  if (g && FAMILY_GLYPH[g.family]) return FAMILY_GLYPH[g.family]!;
+  return 'dot';
+}
+
+/** `section`: CockpitPage / nav — CockpitSection chrome. `flat`: TileLayout pane is the only chrome (Streams middle).
+ *  Both keep knobs+glyphs; flat skips nested Genres Collapsible and fieldset border. */
+export default function BlendPanel({ section = false, flat = false }: { section?: boolean; flat?: boolean }) {
   const [q, setQ] = useState('');
   const [v, setV] = useState<BlendView | null>(null);
   const [draft, setDraft] = useState<BlendSettings | null>(null);
@@ -43,19 +79,26 @@ export default function BlendPanel({ section = false }: { section?: boolean }) {
     }, 250);
   };
 
-  if (!v || !draft) return section
-    ? <CockpitSection id="genre-blend" title="Genre blend" meta="loading…" defaultOpen><p className="dim">Loading…</p></CockpitSection>
-    : <GlassCard variant="panel" className="bl-panel"><h2>Genre blend</h2><p className="dim">Loading…</p></GlassCard>;
+  if (!v || !draft) {
+    if (flat) return <div className="bl-panel bl-flat ck-bare" id="cockpit-genre-blend" data-section="genre-blend"><p className="dim">Loading…</p></div>;
+    if (section) return <CockpitSection id="genre-blend" title="Genre blend" meta="loading…" defaultOpen><p className="dim">Loading…</p></CockpitSection>;
+    return <GlassCard variant="panel" className="bl-panel"><h2>Genre blend</h2><p className="dim">Loading…</p></GlassCard>;
+  }
   const s = draft, W = activeWeights(s), inBlend = Object.keys(W).filter((id) => W[id] > 0);
   const key = s.engine === 'fm' ? 'fmWeights' : 'weights';
   const setW = (ids: string[], w: number) => change({ [key]: Object.fromEntries(ids.map((id) => [id, w])) });
-  const row = (id: string, name: string) => {
+  const row = (id: string, name: string, family?: string) => {
     const w = W[id] ?? 0, on = w > 0, share = v.effective[id] ?? 0, chat = v.chat[id] ?? 0;
+    const g = genreGlyph(id, family);
     return (
-      <div key={id} className={`bl-row${on ? '' : ' bl-out'}`}>
-        <Checkbox label={name} checked={on} onChange={(c) => setW([id], c ? 0.5 : 0)} />
-        <Slider label={`${name} weight`} hideLabel value={on ? w : 0} min={0.05} max={1} step={0.05} display={on ? pct(w) : 'out'} defaultValue={0.5} disabled={!on} onChange={(x) => setW([id], x)} />
-        <span className="bl-share">{on ? pct(share) : ''}{chat > 0 ? <span className="bl-chat" title={`${chat.toFixed(1)} fading chat votes`}> +chat</span> : null}</span>
+      <div key={id} className={`bl-row${on ? '' : ' bl-out'}`} data-on={on || undefined}>
+        <Checkbox
+          label={<span className="bl-row-lab"><Glyph name={g} size={14} title={family ?? name} /><span className="bl-row-name">{name}</span></span>}
+          checked={on}
+          onChange={(c) => setW([id], c ? 0.5 : 0)}
+        />
+        <Knob label={`${name} weight`} value={on ? w : 0.05} min={0.05} max={1} step={0.05} display={on ? pct(w) : 'out'} defaultValue={0.5} disabled={!on} effects={false} onChange={(x) => setW([id], x)} />
+        <span className="bl-share">{on ? pct(share) : '—'}{chat > 0 ? <span className="bl-chat" title={`${chat.toFixed(1)} fading chat votes`}> +chat</span> : null}</span>
       </div>
     );
   };
@@ -84,8 +127,10 @@ export default function BlendPanel({ section = false }: { section?: boolean }) {
   const genres = <>
     <Segmented label="Genres from" showLabel value={s.engine} options={ENGINES} onChange={(e) => change({ engine: e })} />
     <PickerFilter label="Find a genre" placeholder={`Find a genre (${total})`} value={q} onChange={setQ} shown={shown} total={total} noun="genre" />
-    <fieldset className="bl-genres" aria-label="Genres in the blend">
-      <legend>Genres <span className="dim">{s.engine === 'fm' ? 'ozo fm’s genre map, by family · ' : ''}weight · share now{s.chatPull > 0 ? ' (with chat)' : ''}</span></legend>
+    <div className="bl-genres" role="group" aria-label={`Genres in the blend · ${inBlend.length} of ${total}`}>
+      <div className="bl-genres-head dim">
+        {s.engine === 'fm' ? 'ozo fm’s genre map · ' : ''}weight · share now{s.chatPull > 0 ? ' (with chat)' : ''} · {inBlend.length}/{total}
+      </div>
       {s.engine === 'fm'
         ? found.map((f) => {
             const all = FM_FAMILIES.find((x) => x.name === f.name)?.ids ?? f.ids;
@@ -93,13 +138,16 @@ export default function BlendPanel({ section = false }: { section?: boolean }) {
             return (
               <div key={f.name} className="bl-family">
                 <Checkbox label={<b>{f.name}</b>} description={`${n} of ${all.length}`} checked={n === all.length} indeterminate={n > 0 && n < all.length} onChange={(c) => setW([...all], c ? 0.5 : 0)} />
-                {f.ids.map((id) => row(id, nameOf(id)))}
+                {f.ids.map((id) => row(id, nameOf(id), f.name))}
               </div>
             );
           })
         : found.flatMap((f) => f.ids.map((id) => row(id, nameOf(id))))}
-    </fieldset>
+    </div>
   </>;
+  const drift = (
+    <Collapsible title="Hold, drift and chat" meta={`${barsText(s.minBars)}–${barsText(s.maxBars)} · drift ${s.drift < 0.34 ? 'steady' : s.drift < 0.67 ? 'moving' : 'restless'}`} storageKey="ozo.streams.cockpit.blendSliders">{sliders}</Collapsible>
+  );
   const sliders = <>
     <div className="bl-sliders">
       <Slider label="Hold at least" value={s.minBars} min={4} max={256} step={4} display={barsText(s.minBars)} defaultValue={32} onChange={(x) => change({ minBars: x, ...(x > s.maxBars ? { maxBars: x } : {}) })} />
@@ -114,16 +162,31 @@ export default function BlendPanel({ section = false }: { section?: boolean }) {
     </div>
     <p className="dim bl-note">Each move lands on a bar line and crossfades; with fm genres it is fm's own meld (tempo, key and kit glide together), its length set by Morph. Density leans every genre sparser or busier, and drifts slowly if you let it. Switching Genres from crossfades into the other engine at once. A genre you pick (owner <code>!genre</code> or the stream's Genre) holds its own hold, then the blend carries on. Viewers lean it with <code>!more &lt;genre&gt;</code>: one vote each, fading, only for genres in the blend. Songs pause the clock.</p>
   </>;
-  if (section) return (
-    <CockpitSection id="genre-blend" title="Genre blend" meta={blendSummary(s.on, inBlend.length)} defaultOpen>
-      <div className="bl-panel ck-bare">
-        {votes > 0 && <div className="bl-head">{badges}</div>}
+  if (flat) {
+    return (
+      <div className="bl-panel bl-flat ck-bare" id="cockpit-genre-blend" data-section="genre-blend">
+        <div className="bl-flat-head">
+          <span className="dim bl-flat-meta">{blendSummary(s.on, inBlend.length)}</span>
+          {votes > 0 && badges}
+        </div>
         {quick}
-        <Collapsible title="Genres" meta={`${inBlend.length} of ${total} in the blend`} storageKey="ozo.streams.cockpit.genres">{genres}</Collapsible>
-        <Collapsible title="Hold, drift and chat" meta={`${barsText(s.minBars)}–${barsText(s.maxBars)} · drift ${s.drift < 0.34 ? 'steady' : s.drift < 0.67 ? 'moving' : 'restless'}`} storageKey="ozo.streams.cockpit.blendSliders">{sliders}</Collapsible>
+        {genres}
+        {drift}
       </div>
-    </CockpitSection>
-  );
+    );
+  }
+  if (section) {
+    return (
+      <CockpitSection id="genre-blend" title="Genre blend" meta={blendSummary(s.on, inBlend.length)} defaultOpen>
+        <div className="bl-panel ck-bare">
+          {votes > 0 && <div className="bl-head">{badges}</div>}
+          {quick}
+          {genres}
+          {drift}
+        </div>
+      </CockpitSection>
+    );
+  }
   return (
     <GlassCard variant="panel" className="bl-panel">
       <div className="bl-head">
