@@ -13,7 +13,7 @@
 // Viewer commands) and Add stream. Every section is a maia-ui Collapsible that remembers open or closed, in an element
 // with the id cockpit-<name>. Pop out opens the cockpit's controls alone (#/command/streams/cockpit, CockpitPage.tsx).
 // The Picture tab previews picks locally and applies them only on Apply (PicturePicker.tsx).
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Badge, CodeBlock, Collapsible, Combobox, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Select, ShareLink, Tabs, TextField, Toggle, Tooltip, Workbench, type Option, PanelGrid, PanelGridItem, TileLayout, type Tile } from 'maia-ui';
 import { MonitorButton, PopOutButton, YouTubeControlButton } from './CockpitControls';
 import { MonitorDock } from './MonitorDock';
@@ -25,6 +25,7 @@ import { VisualsPanel } from './VisualsPanel';
 import { JamSection } from './JamPanel';
 import AutopilotCard from '../autopilot/AutopilotCard';
 import BlendPanel from '../blend/BlendPanel';
+import { BroadcastStationPanel } from '../BroadcastDash';
 import { SECTIONS } from './cockpit';
 import { useJam } from './JamPanel';
 import { PicturePicker } from './PicturePicker';
@@ -128,6 +129,9 @@ export default function Streams() {
     extras: { voices, connected: snd.connected, likes, load: (l) => void snd.replace(l.sound) },
   });
   const liveFold = useLiveFold();
+  // Broadcast cockpit tile: one-shot reveal (same pattern as Show Live / mixer focus). n always rises so TileLayout re-applies.
+  const [broadcastKick, setBroadcastKick] = useState<{ id: 'broadcast'; n: number } | null>(null);
+  const broadcastKickN = useRef(0);
   // Persist Fold Live across reload: apply dismiss once when the saved state is folded.
   useEffect(() => {
     if (liveFold.folded && liveFold.dismissN === 0) setLiveFolded(true);
@@ -141,15 +145,21 @@ export default function Streams() {
   const streamMeta = d
     ? `${d.rows.length} stream${d.rows.length === 1 ? '' : 's'} · ${running} running${d.gpu !== null ? ` · GPU ${d.gpu}%` : ''} · ${d.build || '—'}${d.dirty ? ` +${d.dirty}` : ''}`
     : 'Loading…';
-  // Fold Live dismisses the live tile; Show Live kicks a one-shot reveal, then mixer.reveal owns the prop again.
+  // Fold Live dismisses the live tile; Show Live / Broadcast / mixer focus kick a one-shot reveal.
   const dismiss = liveFold.folded ? { id: 'live', n: liveFold.dismissN } : null;
-  const reveal = liveFold.kick ?? mixer.reveal;
+  const reveal = liveFold.kick ?? broadcastKick ?? mixer.reveal;
   useEffect(() => {
     if (!liveFold.kick) return;
     // Let TileLayout's reveal effect consume the kick before clearing (same tick is too soon).
     const t = window.setTimeout(() => clearLiveKick(), 50);
     return () => window.clearTimeout(t);
   }, [liveFold.kick?.n]);
+  useEffect(() => {
+    if (!broadcastKick) return;
+    const t = window.setTimeout(() => setBroadcastKick(null), 50);
+    return () => window.clearTimeout(t);
+  }, [broadcastKick?.n]);
+  const openBroadcastTile = () => setBroadcastKick({ id: 'broadcast', n: ++broadcastKickN.current });
   return (
     <Page wide head={false} title="Streams">
       {/* The Streams loupe (⌘K on this page): it jumps to the sections by their ids, cockpit-<name> (cockpit.ts). */}
@@ -165,13 +175,13 @@ export default function Streams() {
           bar
           onAir={live.length > 0}
           meta={streamMeta}
-          actions={<><FoldLiveToggle /><MonitorButton /><PopOutButton /><YouTubeControlButton />{mixer.tools}<PillButton size="sm" onClick={() => { location.hash = '#/command/broadcast'; }}>Broadcast</PillButton></>}
+          actions={<><FoldLiveToggle /><MonitorButton /><PopOutButton /><YouTubeControlButton />{mixer.tools}<PillButton size="sm" onClick={openBroadcastTile}>Broadcast</PillButton></>}
         />
       </div>
       {/* One TileLayout for the whole cockpit (Live + Visuals + Mixer): Split right / Split down / drag-dock H or V. */}
       <div className="st-cockpit" data-on-air={live.length > 0 || undefined}>
         {d?.manager && d.rows.length === 0 && <EmptyState title="No streams yet">Add one: it renders headless and records to a local file until you take it live.</EmptyState>}
-        {main && <TileLayout label="Streams cockpit" storageKey="ozo.streams.cockpit.tiles:v1" initial={COCKPIT_TILES} stackBelow={760} reveal={reveal} dismiss={dismiss} pickMode="free" panes={{
+        {main && <TileLayout label="Streams cockpit" storageKey="ozo.streams.cockpit.tiles:v2" initial={COCKPIT_TILES} stackBelow={760} reveal={reveal} dismiss={dismiss} pickMode="free" panes={{
           live: { title: 'Live', tools: <span className="dim st-pane-on">{main.spec.id}</span>, render: () => <StreamCard r={main} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} part="live" /> },
           queue: { title: 'Queued', render: () => <StreamCard r={main} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} part="queue" /> },
           controls: { title: 'Visual controls', render: () => (
@@ -182,6 +192,11 @@ export default function Streams() {
             </div>
           ) },
           blend: { title: 'Genre blend', render: () => <BlendPanel flat /> },
+          broadcast: {
+            title: 'Broadcast',
+            tools: <PillButton size="sm" onClick={() => { location.hash = '#/command/broadcast'; }}>Full page</PillButton>,
+            render: () => <BroadcastStationPanel flat />,
+          },
           jam: { title: 'Jam', render: () => <JamSection sender={jam} running={running} /> },
           stations: { title: 'Stations', render: () => <StationsCard section onAir={live.length > 0} /> },
           viewer: { title: 'Viewer commands', render: () => <ViewerSheet section /> },
@@ -223,22 +238,26 @@ const GRID_LAYOUTS = {
   },
 };
 
-/** Whole cockpit starting tree (Visuals TileLayout pattern): Live | Pops on top, Mixer Strips / EQ / Roles below.
- *  Split right / Split down / drag-dock to put Mixer beside Live (H) or restack (V). Fold Live closes the live tile. */
+/** Whole cockpit starting tree: Live | Pops on top, Broadcast station band, Mixer Strips / EQ / Roles below.
+ *  Split right / Split down / drag-dock to rearrange. Fold Live closes the live tile; Broadcast rail button reveals it. */
 const COCKPIT_TILES: Tile = {
-  kind: 'split', dir: 'column', ratio: 0.42,
+  kind: 'split', dir: 'column', ratio: 0.34,
   a: {
     kind: 'split', dir: 'row', ratio: 0.55,
     a: { kind: 'pane', id: 'live' },
     b: { kind: 'pane', id: 'pops' },
   },
   b: {
-    kind: 'split', dir: 'column', ratio: 0.48,
-    a: { kind: 'pane', id: 'strips' },
+    kind: 'split', dir: 'column', ratio: 0.42,
+    a: { kind: 'pane', id: 'broadcast' },
     b: {
-      kind: 'split', dir: 'row', ratio: 0.48,
-      a: { kind: 'pane', id: 'roles' },
-      b: { kind: 'pane', id: 'eq' },
+      kind: 'split', dir: 'column', ratio: 0.5,
+      a: { kind: 'pane', id: 'strips' },
+      b: {
+        kind: 'split', dir: 'row', ratio: 0.48,
+        a: { kind: 'pane', id: 'roles' },
+        b: { kind: 'pane', id: 'eq' },
+      },
     },
   },
 };
