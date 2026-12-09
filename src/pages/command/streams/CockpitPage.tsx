@@ -55,7 +55,7 @@ export default function CockpitPage() {
         currentLook={rows[0]?.spec.look ?? null}
       />
       <AutopilotCard section />
-      <TuneSound snd={snd} />
+      <TuneSound snd={snd} rows={d?.rows} />
       <BlendPanel section />
     </Page>
   );

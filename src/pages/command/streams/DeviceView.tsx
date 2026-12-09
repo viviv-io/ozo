@@ -13,7 +13,6 @@
 import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { BottomPanel, bottomPanel, ContextMenu, Knob, PillButton, Select, Slider, TileLayout, Toggle, Tooltip, type ContextMenuSection, type Tile, type TilePane } from 'maia-ui';
 import { jamRelay } from '../../../../modules/kekek/airTx';
-import { JAM_VOLUME, jamLocalEnabled, jamLocalSubscribe, jamLocalVersion, jamSettings, jamStart, jamVolume } from '../../../../modules/kekek/jamSound';
 import { HScroll } from './HScroll';
 import { RoleSlots } from './RoleSlots';
 import { EFFECTS, FAMILIES, effectByType } from '../../../../modules/fx/effects/index';
@@ -29,6 +28,8 @@ import { addEffectTo, isFxDrag, readFxDrag } from './PopsRail';
 import type { LeadOption } from './useSound';
 import type { SoundLike } from '../../../../modules/broadcast/sound';
 import type { Meters, SoundPatch } from './useSound';
+import { streamHear, streamIdFromRows } from './streamHear';
+import type { Row } from './model';
 
 const EqEditor = lazy(() => import('./EqEditor'));
 const FLAT: BelebState = { ...EMPTY_STATE, bands: [] };
@@ -85,7 +86,7 @@ export interface ConsoleExtras {
 
 /** Mixer tile map + rail tools for the Streams cockpit TileLayout (same panes as the BottomPanel shell).
  *  No pane Combobox in the top rail — EQ / Strips / Roles live as tiles; pick from each tile head (8 Dec 2026). */
-export function useMixerPanes({ s, change, meters, extras }: { s: StreamSound; change: (p: SoundPatch) => void; meters: Meters | null; extras: ConsoleExtras }): {
+export function useMixerPanes({ s, change, meters, extras, rows }: { s: StreamSound; change: (p: SoundPatch) => void; meters: Meters | null; extras: ConsoleExtras; rows?: readonly Row[] }): {
   panes: Record<string, TilePane>;
   tools: ReactNode;
   menu: ReactNode;
@@ -209,7 +210,7 @@ export function useMixerPanes({ s, change, meters, extras }: { s: StreamSound; c
   const tools = (
     <span className="dv-rail-tools">
       <StripSize />
-      <HearHere />
+      <HearHere rows={rows} />
       <KeysOnStream />
       <SoundsGood onLike={extras.likes.like} compact />
     </span>
@@ -218,8 +219,8 @@ export function useMixerPanes({ s, change, meters, extras }: { s: StreamSound; c
   return { panes, tools, menu, reveal, summary };
 }
 
-export function DeviceView({ s, change, meters, extras }: { s: StreamSound; change: (p: SoundPatch) => void; meters: Meters | null; extras: ConsoleExtras }) {
-  const m = useMixerPanes({ s, change, meters, extras });
+export function DeviceView({ s, change, meters, extras, rows }: { s: StreamSound; change: (p: SoundPatch) => void; meters: Meters | null; extras: ConsoleExtras; rows?: readonly Row[] }) {
+  const m = useMixerPanes({ s, change, meters, extras, rows });
   const sel = useSyncExternalStore(sub, () => focus.id, () => focus.id);
   const master = sel === 'master';
   const engine = master ? null : sel;
@@ -346,18 +347,20 @@ function StripSize() {
   );
 }
 
-/** Zero-delay local jam monitor (same path as kekek “Hear myself here”): interactive latency, not the late stream loopback. */
-function HearHere() {
-  useSyncExternalStore(jamRelay.subscribe, jamRelay.version, jamRelay.version);
-  const air = jamRelay.get();
-  useSyncExternalStore(air?.subscribe ?? (() => () => {}), air?.version ?? (() => 0), () => 0);
-  useSyncExternalStore(jamLocalSubscribe, jamLocalVersion, jamLocalVersion);
-  // jamSound.localOn is the audible mute (shared store); hear stays mirrored for stream speaker tap.
-  const on = jamSettings().localOn;
-  const [vol, setVol] = useState(() => jamSettings().volume);
-  const tip = on
-    ? 'Local monitor on — jam / keys at interactive latency (not the delayed stream)'
-    : 'Local monitor off — turn on for zero-delay kekek; off = listen through the stream’s Hear it here (late)';
+/** Program-bus monitor: same limiter → speakers path as the mix going to RTMP (interactive). Kekek stays on kekek. */
+function HearHere({ rows }: { rows?: readonly Row[] }) {
+  useSyncExternalStore(streamHear.subscribe, streamHear.version, streamHear.version);
+  const h = streamHear.get();
+  const streamId = streamIdFromRows(rows);
+  useEffect(() => { streamHear.setStream(streamId); }, [streamId]);
+  const on = h.on;
+  const tip = !streamId
+    ? 'No running stream — start one to hear the program bus on these speakers'
+    : on
+      ? `Hear it here on — ${streamId} program bus to speakers (interactive; same feed as RTMP). Local kekek muted.`
+      : h.why
+        ? `Hear it here failed: ${h.why}`
+        : `Hear it here off — turn on for zero-delay monitor of the mix going to the stream (${streamId})`;
   return (
     <span className="dv-hear">
       <Tooltip content={tip} side="top">
@@ -365,30 +368,25 @@ function HearHere() {
           size="sm"
           pressed={on}
           aria-pressed={on}
-          aria-label="Hear Here"
+          aria-label="Hear it here"
           title={tip}
-          onClick={() => {
-            const next = !on;
-            // Always drive jamSound.localOn from this pill (don't rely only on syncLocalVoice / HMR).
-            if (air) air.setOpts({ hear: next ? 'local' : 'stream' });
-            jamLocalEnabled(next);
-            if (next) void jamStart();
-          }}
+          disabled={!streamId && !on}
+          onClick={() => streamHear.toggle()}
         >
-          Hear Here
+          Hear it here
         </PillButton>
       </Tooltip>
       <Slider
-        label="Hear Here volume"
+        label="Hear it here volume"
         hideLabel
-        value={vol}
+        value={h.volume}
         min={0}
         max={1}
         step={0.01}
-        defaultValue={JAM_VOLUME}
-        display={`${Math.round(vol * 100)}%`}
+        defaultValue={0.8}
+        display={`${Math.round(h.volume * 100)}%`}
         effects={false}
-        onChange={(v) => { setVol(v); jamVolume(v); }}
+        onChange={(v) => streamHear.setVolume(v)}
       />
     </span>
   );

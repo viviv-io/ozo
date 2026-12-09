@@ -210,8 +210,14 @@ export class BroadcastEngine {
     this.running = true;
     let stored: string | null = null; try { stored = localStorage.getItem(MONITOR_KEY); } catch { /* private mode */ }
     if (this.virtual) {
-      // a virtual stream: silent here (its sound goes only into the recorder), its own genre from the first Generate
-      applyMonitor(this.monitor.gain, this.ctx.currentTime, false); this.monitorOn = false;
+      // Virtual: program bus still feeds the recorder either way. ?monitor=1 (Streams Hear it here) opens the same
+      // limiter → speakers path as classic Hear it here — query wins over a stale saved choice so the cockpit can
+      // unmute without fighting localStorage. Default stays off (headless browsers are usually muted).
+      const q = location.hash.split('?')[1] ?? '';
+      const want = new URLSearchParams(q).get('monitor');
+      const on = want === '1' || want === '0' ? want === '1' : false;
+      applyMonitor(this.monitor.gain, this.ctx.currentTime, on); this.monitorOn = on;
+      try { localStorage.setItem(MONITOR_KEY, on ? '1' : '0'); } catch { /* private mode */ }
       if (this.virtual.genre) this.owner.genre = this.virtual.genre;
     } else {
       this.setMonitor(monitorDefault(location.hash.split('?')[1] ?? '', stored));
@@ -320,7 +326,14 @@ export class BroadcastEngine {
     try {
       const sc = await getJson<ScreenState>('/api/broadcast/screen');
       if (sc.card !== this.screen.card) this.sceneAt = performance.now();
-      if (this.virtual) { this.screen = sc; return; } // a virtual stream keeps its own look: no relays, no chat effects
+      if (this.virtual) {
+        // Virtual keeps its own look (no chat relays), but Streams Hear it here still flips the program-bus monitor.
+        if (!this.monitorPending && sc.monitor !== null && sc.monitorSeq > this.monitorSeen) {
+          this.monitorSeen = sc.monitorSeq;
+          if (sc.monitor !== this.monitorOn) this.setMonitor(sc.monitor, 'station');
+        }
+        this.screen = sc; return;
+      }
       // the dashboard flipped "Hear it here": apply it once (never undo a change this page just made)
       if (!this.monitorPending && sc.monitor !== null && sc.monitorSeq > this.monitorSeen) { this.monitorSeen = sc.monitorSeq; if (sc.monitor !== this.monitorOn) this.setMonitor(sc.monitor, 'station'); }
       // the dashboard picked the stream's output device: apply it once

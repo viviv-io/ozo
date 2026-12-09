@@ -9,6 +9,7 @@ import AutopilotCard from '../autopilot/AutopilotCard';
 import BlendPanel from '../blend/BlendPanel';
 import { CockpitSection } from './Section';
 import { cockpitUrl, monitorUrl, type MonitorKind } from './cockpit';
+import type { Row } from './model';
 import { DeviceView } from './DeviceView';
 import { PopsBoard } from './PopsLauncher';
 import { JamSection } from './JamPanel';
@@ -104,10 +105,10 @@ export function LiveControls({
 /** Every audio control, in the mixer console at the foot of the page (DeviceView.tsx): the strips, each one's EQ and
  *  effects, the master EQ, and panes for Sound (layers, the lead), Automation, Murum and the liked mixes (8 Dec 2026,
  *  the owner: "all audio stuff will move into the bottom mixer pane"). */
-export function TuneSound({ snd }: { snd: SoundState }) {
+export function TuneSound({ snd, rows }: { snd: SoundState; rows?: readonly Row[] }) {
   const voices = useLeadVoices();
   const meters = useEngineMeters();
   const likes = useSoundLikes();
   const { sound: s, change, connected } = snd;
-  return <DeviceView s={s} change={change} meters={meters} extras={{ voices, connected, likes, load: (l) => void snd.replace(l.sound) }} />;
+  return <DeviceView s={s} change={change} meters={meters} extras={{ voices, connected, likes, load: (l) => void snd.replace(l.sound) }} rows={rows} />;
 }

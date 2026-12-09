@@ -127,6 +127,7 @@ export default function Streams() {
     change: snd.change,
     meters,
     extras: { voices, connected: snd.connected, likes, load: (l) => void snd.replace(l.sound) },
+    rows: d?.rows,
   });
   const liveFold = useLiveFold();
   // Broadcast cockpit tile: one-shot reveal (same pattern as Show Live / mixer focus). n always rises so TileLayout re-applies.

@@ -1,5 +1,6 @@
 import './modules/legacy/env'; // old codename names still work (retired 6 Dec 2026)
-import { realpathSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -74,6 +75,110 @@ export default FLAVOUR === 'fm' ? defineConfig(fmConfig()) : FLAVOUR === 'studio
           } catch (e) {
             res.statusCode = 500; res.setHeader('content-type', 'application/json');
             res.end(JSON.stringify({ error: e instanceof Error ? e.message : 'destinations failed' }));
+          }
+        });
+      },
+    },
+    // Streams cockpit Hear it here: serve radio HLS (optional / late path) + relaunch the virtual stream browser
+    // unmuted with ?monitor=1 so program-bus speakers match RTMP — Vite-only, never restarts 47137.
+    {
+      name: 'ozo-stream-hear',
+      configureServer(server) {
+        const HLS_TYPES: Record<string, string> = {
+          '.m3u8': 'application/vnd.apple.mpegurl',
+          '.m4s': 'video/iso.segment',
+          '.mp4': 'audio/mp4',
+          '.aac': 'audio/aac',
+          '.ts': 'video/mp2t',
+        };
+        const root = resolve(import.meta.dirname, 'data/broadcast/radio');
+        const findStreamBrowser = (id: string): { pid: number; url: string; bin: string; profile: string } | null => {
+          const out = spawnSync('/bin/ps', ['-ax', '-o', 'pid=,command='], { encoding: 'utf8' }).stdout ?? '';
+          const needle = `virtual=${id}`;
+          for (const line of out.split('\n')) {
+            if (!line.includes(needle) || !line.includes('ingest=')) continue;
+            if (!/Brave Browser|Google Chrome|Chromium|Microsoft Edge/.test(line)) continue;
+            const pid = Number(line.trim().split(/\s+/)[0]);
+            const url = line.match(/https?:\/\/\S+#\/broadcast\?\S+/)?.[0];
+            const profile = line.match(/--user-data-dir=(\S+)/)?.[1];
+            const bin = line.includes('Brave Browser')
+              ? '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser'
+              : line.includes('Google Chrome')
+                ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+                : null;
+            if (!pid || !url || !profile || !bin) continue;
+            return { pid, url, bin, profile };
+          }
+          return null;
+        };
+        const hearUrl = (raw: string, on: boolean): string => {
+          const hash = raw.includes('#') ? raw.slice(raw.indexOf('#') + 1) : raw;
+          const [path, qs = ''] = hash.split('?');
+          const q = new URLSearchParams(qs);
+          q.set('monitor', on ? '1' : '0');
+          // Prefer Vite so engine.ts monitor fixes apply without rebuilding dist/station.
+          const base = `http://127.0.0.1:${process.env.OZO_VITE_PORT ?? 5847}`;
+          return `${base}/#${path}?${q}`;
+        };
+        server.middlewares.use(async (req, res, next) => {
+          const path = (req.url ?? '').split('?')[0]!;
+          if (path.startsWith('/hls/')) {
+            const file = resolve(root, '.' + decodeURIComponent(path.slice(4)));
+            const ext = file.slice(file.lastIndexOf('.'));
+            if (!file.startsWith(root + '/') || !existsSync(file) || !HLS_TYPES[ext]) {
+              res.statusCode = 404; res.end('no radio'); return;
+            }
+            res.setHeader('Content-Type', HLS_TYPES[ext]!);
+            res.setHeader('Cache-Control', 'no-store');
+            res.setHeader('Last-Modified', statSync(file).mtime.toUTCString());
+            res.end(readFileSync(file));
+            return;
+          }
+          const m = /^\/api\/streams\/([^/]+)\/hear$/.exec(path);
+          if (!m || req.method !== 'POST') return next();
+          try {
+            const chunks: Buffer[] = [];
+            for await (const c of req) chunks.push(c as Buffer);
+            const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') as { on?: unknown };
+            const on = body.on === true;
+            const id = decodeURIComponent(m[1]!);
+            if (!/^[a-z0-9-]{1,24}$/.test(id)) {
+              res.statusCode = 400; res.setHeader('content-type', 'application/json');
+              res.end(JSON.stringify({ error: 'bad stream id' })); return;
+            }
+            const found = findStreamBrowser(id);
+            if (!found) {
+              res.statusCode = 409; res.setHeader('content-type', 'application/json');
+              res.end(JSON.stringify({ error: `${id}'s stream browser is not running` })); return;
+            }
+            const url = hearUrl(found.url, on);
+            try { process.kill(found.pid, 'SIGTERM'); } catch { /* gone */ }
+            await new Promise((r) => setTimeout(r, 400));
+            try { process.kill(found.pid, 'SIGKILL'); } catch { /* gone */ }
+            // Unmuted when Hear is on: same program bus as RTMP can reach speakers. Muted again when off.
+            const audioFlags = on ? [] : ['--mute-audio', '--disable-audio-output'];
+            const args = [
+              '--headless=new', `--user-data-dir=${found.profile}`, '--window-size=1920,1080', '--force-device-scale-factor=1',
+              '--autoplay-policy=no-user-gesture-required', ...audioFlags,
+              '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
+              '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--disable-component-update',
+              '--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist',
+              '--disable-background-networking', '--disable-domain-reliability', '--no-pings',
+              '--proxy-server=127.0.0.1:9', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1, EXCLUDE localhost',
+              url,
+            ];
+            spawn(found.bin, args, { detached: true, stdio: 'ignore' }).unref();
+            res.statusCode = 200; res.setHeader('content-type', 'application/json');
+            res.end(JSON.stringify({
+              ok: true,
+              say: on
+                ? `${id}: Hear it here on — program bus to speakers (interactive; same feed as RTMP)`
+                : `${id}: Hear it here off — stream browser muted again`,
+              monitor: on,
+            }));
+          } catch (e) {
+            res.statusCode = 500; res.setHeader('content-type', 'application/json');
+            res.end(JSON.stringify({ error: e instanceof Error ? e.message : 'hear failed' }));
           }
         });
       },

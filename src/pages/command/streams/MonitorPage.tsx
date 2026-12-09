@@ -2,9 +2,9 @@
 //   - /live — performance cockpit: stream preview, Hear it here, mixer strips, visuals
 //   - /platforms — outputs / viewer counts / platform glyphs
 //   - bare /monitor — chooser. Platforms is read-only; live can flip Hear it here (same API as Broadcast).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Badge, PillButton, Toggle } from 'maia-ui';
-import { get, post, toast } from '../../../api';
+import { get } from '../../../api';
 import { useRoute } from '../../../router';
 import { Glyph } from '../../../ui/glyphs';
 import type { StationStatus } from '../../../../modules/broadcast/types';
@@ -15,6 +15,7 @@ import { HScroll } from './HScroll';
 import { useEngineMeters, useStreamSound } from './useSound';
 import { destInfo, platformControl, stateTone, type Dest, type Streams as Data } from './model';
 import { monitorKind } from './cockpit';
+import { streamHear, streamIdFromRows } from './streamHear';
 import './streams.css';
 
 const BADGE: Record<string, 'live' | 'ours' | 'warn' | 'error' | 'neutral'> = { live: 'live', ok: 'ours', warn: 'warn', error: 'error', neutral: 'neutral' };
@@ -61,23 +62,12 @@ function LiveMonitor() {
   const snd = useStreamSound(3000);
   const meters = useEngineMeters();
   const [sel, setSel] = useState('master');
-  const [monitor, setMonitor] = useState<boolean | null>(null);
   const main = rows[0] ?? null;
+  const streamId = streamIdFromRows(rows);
+  useSyncExternalStore(streamHear.subscribe, streamHear.version, streamHear.version);
+  const hear = streamHear.get();
   useEffect(() => { document.title = 'Live performance monitor'; }, []);
-  useEffect(() => {
-    const load = () => get<StationStatus>('/api/broadcast/status').then((s) => setMonitor(s.monitor)).catch(() => {});
-    void load();
-    const t = setInterval(load, 4000);
-    return () => clearInterval(t);
-  }, []);
-  const hear = async (on: boolean) => {
-    setMonitor(on);
-    try { await post('/api/broadcast/monitor', { on }); }
-    catch (e) {
-      toast(e instanceof Error ? e.message : 'Hear it here failed', 'error');
-      void get<StationStatus>('/api/broadcast/status').then((s) => setMonitor(s.monitor)).catch(() => {});
-    }
-  };
+  useEffect(() => { streamHear.setStream(streamId); }, [streamId]);
   return (
     <div className="mon mon-live">
       <header className="mon-head">
@@ -85,9 +75,15 @@ function LiveMonitor() {
         <span className="dim">{failed ? 'stream manager not answering' : main ? `${main.spec.id} · ${main.status!.mode === 'live' ? 'LIVE' : 'test'}` : 'No stream running'}</span>
         <Toggle
           label="Hear it here"
-          description={monitor === null ? 'Needs the #/broadcast output page' : 'Speakers on this Mac (same path as Broadcast)'}
-          checked={Boolean(monitor)}
-          onChange={(on) => void hear(on)}
+          description={
+            !streamId
+              ? 'Needs a running stream — program bus to speakers'
+              : hear.why
+                ? hear.why
+                : `Zero-delay program bus (${streamId}) — same mix as RTMP`
+          }
+          checked={hear.on}
+          onChange={(on) => { if (on) void streamHear.start(); else streamHear.stop(); }}
         />
         <CloseBtn />
       </header>
@@ -149,13 +145,20 @@ function PlatformsMonitor() {
       <div className="mon-plat-viewers" aria-label="Viewer counts">
         <div className="mon-plat-total">
           <span className="dim">Viewers</span>
-          <b>{v?.total == null ? '—' : v.total}{v?.sim ? <span className="dim"> · SIM</span> : null}</b>
+          {/* Real platform sum only — never a SIM stand-in. */}
+          <b>{!v || v.sim || v.total == null ? '—' : v.total}</b>
         </div>
         <div className="mon-plat-svc">
           <Glyph name="radio" size={16} title="Twitch" />
           <span>Twitch</span>
-          <b>{v?.twitch.n ?? '—'}</b>
-          {v?.twitch.why && <span className="dim mon-plat-why" title={v.twitch.why}>?</span>}
+          <b>{v?.sim ? '—' : (v?.twitch.n ?? '—')}</b>
+          {!v?.sim && v?.twitch.why && <span className="dim mon-plat-why" title={v.twitch.why}>?</span>}
+        </div>
+        <div className="mon-plat-svc">
+          <Glyph name="bolt" size={16} title="Kick" />
+          <span>Kick</span>
+          <b>{v?.sim ? '—' : (v?.kick?.n ?? '—')}</b>
+          {!v?.sim && v?.kick?.why && <span className="dim mon-plat-why" title={v.kick.why}>?</span>}
         </div>
         {(() => {
           const yt = platformControl('youtube');
@@ -163,8 +166,8 @@ function PlatformsMonitor() {
             <>
               <Glyph name="play" size={16} title="YouTube" />
               <span>YouTube</span>
-              <b>{v?.youtube.n ?? '—'}</b>
-              {v?.youtube.why && <span className="dim mon-plat-why" title={v.youtube.why}>?</span>}
+              <b>{v?.sim ? '—' : (v?.youtube.n ?? '—')}</b>
+              {!v?.sim && v?.youtube.why && <span className="dim mon-plat-why" title={v.youtube.why}>?</span>}
             </>
           );
           return yt ? (

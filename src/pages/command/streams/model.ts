@@ -10,6 +10,8 @@ export interface AlsoDest { dest: Exclude<Dest, 'file'>; key: string; url?: stri
 export interface Spec {
   id: string; dest: Dest; key: string | null; url: string | null; theme: string; lockup: string;
   genre: string | null; look: string | null; mood: string | null; hide?: string | null; folof?: string | null; drift?: string | null;
+  /** Radio slug: AAC HLS under data/broadcast/radio/<slug>/ (Streams Hear it here + ozo-fm /live). */
+  radio?: string | null;
   /** Extra live platforms for the same encode (Go live tee). */
   also?: AlsoDest[];
 }
