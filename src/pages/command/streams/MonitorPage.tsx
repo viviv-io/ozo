@@ -77,13 +77,15 @@ function LiveMonitor() {
           label="Hear it here"
           description={
             !streamId
-              ? 'Needs a running stream — program bus to speakers'
+              ? 'Needs a running stream — headless browser program bus'
               : hear.why
                 ? hear.why
-                : `Zero-delay program bus (${streamId}) — same mix as RTMP`
+                : hear.on
+                  ? `Headless ${streamId} to speakers (quitting cockpit tabs leaves this on; Hear off mutes it)`
+                  : `Off — ${streamId} headless browser muted`
           }
           checked={hear.on}
-          onChange={(on) => { if (on) void streamHear.start(); else streamHear.stop(); }}
+          onChange={(on) => { if (on) void streamHear.start(); else void streamHear.stop(); }}
         />
         <CloseBtn />
       </header>

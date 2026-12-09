@@ -1,5 +1,4 @@
 import './modules/legacy/env'; // old codename names still work (retired 6 Dec 2026)
-import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
@@ -79,8 +78,8 @@ export default FLAVOUR === 'fm' ? defineConfig(fmConfig()) : FLAVOUR === 'studio
         });
       },
     },
-    // Streams cockpit Hear it here: serve radio HLS (optional / late path) + relaunch the virtual stream browser
-    // unmuted with ?monitor=1 so program-bus speakers match RTMP — Vite-only, never restarts 47137.
+    // Streams cockpit Hear it here: radio HLS (optional) + relaunch the virtual headless browser unmuted/muted.
+    // Speaker path is that headless process (not cockpit tabs). Vite-only — never restarts 47137.
     {
       name: 'ozo-stream-hear',
       configureServer(server) {
@@ -92,34 +91,6 @@ export default FLAVOUR === 'fm' ? defineConfig(fmConfig()) : FLAVOUR === 'studio
           '.ts': 'video/mp2t',
         };
         const root = resolve(import.meta.dirname, 'data/broadcast/radio');
-        const findStreamBrowser = (id: string): { pid: number; url: string; bin: string; profile: string } | null => {
-          const out = spawnSync('/bin/ps', ['-ax', '-o', 'pid=,command='], { encoding: 'utf8' }).stdout ?? '';
-          const needle = `virtual=${id}`;
-          for (const line of out.split('\n')) {
-            if (!line.includes(needle) || !line.includes('ingest=')) continue;
-            if (!/Brave Browser|Google Chrome|Chromium|Microsoft Edge/.test(line)) continue;
-            const pid = Number(line.trim().split(/\s+/)[0]);
-            const url = line.match(/https?:\/\/\S+#\/broadcast\?\S+/)?.[0];
-            const profile = line.match(/--user-data-dir=(\S+)/)?.[1];
-            const bin = line.includes('Brave Browser')
-              ? '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser'
-              : line.includes('Google Chrome')
-                ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-                : null;
-            if (!pid || !url || !profile || !bin) continue;
-            return { pid, url, bin, profile };
-          }
-          return null;
-        };
-        const hearUrl = (raw: string, on: boolean): string => {
-          const hash = raw.includes('#') ? raw.slice(raw.indexOf('#') + 1) : raw;
-          const [path, qs = ''] = hash.split('?');
-          const q = new URLSearchParams(qs);
-          q.set('monitor', on ? '1' : '0');
-          // Prefer Vite so engine.ts monitor fixes apply without rebuilding dist/station.
-          const base = `http://127.0.0.1:${process.env.OZO_VITE_PORT ?? 5847}`;
-          return `${base}/#${path}?${q}`;
-        };
         server.middlewares.use(async (req, res, next) => {
           const path = (req.url ?? '').split('?')[0]!;
           if (path.startsWith('/hls/')) {
@@ -142,40 +113,15 @@ export default FLAVOUR === 'fm' ? defineConfig(fmConfig()) : FLAVOUR === 'studio
             const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') as { on?: unknown };
             const on = body.on === true;
             const id = decodeURIComponent(m[1]!);
-            if (!/^[a-z0-9-]{1,24}$/.test(id)) {
-              res.statusCode = 400; res.setHeader('content-type', 'application/json');
-              res.end(JSON.stringify({ error: 'bad stream id' })); return;
+            const { relaunchHear } = await import('./modules/streams/hearBrowser.ts');
+            const result = await relaunchHear(id, on);
+            if (!result.ok) {
+              res.statusCode = result.error.includes('not running') ? 409 : 400;
+              res.setHeader('content-type', 'application/json');
+              res.end(JSON.stringify({ error: result.error })); return;
             }
-            const found = findStreamBrowser(id);
-            if (!found) {
-              res.statusCode = 409; res.setHeader('content-type', 'application/json');
-              res.end(JSON.stringify({ error: `${id}'s stream browser is not running` })); return;
-            }
-            const url = hearUrl(found.url, on);
-            try { process.kill(found.pid, 'SIGTERM'); } catch { /* gone */ }
-            await new Promise((r) => setTimeout(r, 400));
-            try { process.kill(found.pid, 'SIGKILL'); } catch { /* gone */ }
-            // Unmuted when Hear is on: same program bus as RTMP can reach speakers. Muted again when off.
-            const audioFlags = on ? [] : ['--mute-audio', '--disable-audio-output'];
-            const args = [
-              '--headless=new', `--user-data-dir=${found.profile}`, '--window-size=1920,1080', '--force-device-scale-factor=1',
-              '--autoplay-policy=no-user-gesture-required', ...audioFlags,
-              '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
-              '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--disable-component-update',
-              '--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist',
-              '--disable-background-networking', '--disable-domain-reliability', '--no-pings',
-              '--proxy-server=127.0.0.1:9', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1, EXCLUDE localhost',
-              url,
-            ];
-            spawn(found.bin, args, { detached: true, stdio: 'ignore' }).unref();
             res.statusCode = 200; res.setHeader('content-type', 'application/json');
-            res.end(JSON.stringify({
-              ok: true,
-              say: on
-                ? `${id}: Hear it here on — program bus to speakers (interactive; same feed as RTMP)`
-                : `${id}: Hear it here off — stream browser muted again`,
-              monitor: on,
-            }));
+            res.end(JSON.stringify({ ok: true, say: result.say, monitor: result.monitor }));
           } catch (e) {
             res.statusCode = 500; res.setHeader('content-type', 'application/json');
             res.end(JSON.stringify({ error: e instanceof Error ? e.message : 'hear failed' }));

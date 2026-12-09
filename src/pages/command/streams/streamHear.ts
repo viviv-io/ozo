@@ -1,5 +1,6 @@
-// Streams cockpit “Hear it here”: zero-delay program-bus monitor — the same limiter → speakers tap as classic
-// Broadcast Hear it here, fed by the virtual stream page that also feeds RTMP. Not HLS, not kekek-only.
+// Streams cockpit “Hear it here”: program-bus monitor via the virtual stream’s **headless** browser.
+// That process is the speaker path (same mix as RTMP). Quitting cockpit / starfield / windowed browsers leaves
+// it playing — intended. Off / mute relaunches that browser with --mute-audio (Vite /api/streams/:id/hear).
 import { jamLocalEnabled } from '../../../../modules/kekek/jamSound';
 import { jamRelay } from '../../../../modules/kekek/airTx';
 
@@ -12,6 +13,7 @@ type Store = {
   streamId: string | null;
   why: string | null;
   starting: Promise<void> | null;
+  stopping: Promise<void> | null;
   subs: Set<() => void>;
   v: number;
 };
@@ -29,10 +31,12 @@ const store: Store = (G.__ozoStreamHear ??= {
   streamId: null,
   why: null,
   starting: null,
+  stopping: null,
   subs: new Set(),
   v: 0,
 });
 const bump = () => { store.v++; for (const f of [...store.subs]) f(); };
+const isMutedVol = (v: number) => v <= 0.001;
 
 /** First running stream id (program out lives on that page). */
 export function streamIdFromRows(rows: readonly { spec: { id: string }; status: unknown }[] | undefined): string | null {
@@ -46,15 +50,33 @@ export function streamIdFromRows(rows: readonly { spec: { id: string }; status: 
 export const radioFromRows = (rows: readonly { spec: { id?: string; radio?: string | null }; status: unknown }[] | undefined): string | null =>
   streamIdFromRows(rows as { spec: { id: string }; status: unknown }[] | undefined);
 
+async function postHear(id: string, on: boolean): Promise<void> {
+  const r = await fetch(`/api/streams/${encodeURIComponent(id)}/hear`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ on, volume: store.volume }),
+  });
+  const body = await r.json().catch(() => ({})) as { error?: string };
+  if (!r.ok) throw new Error(body.error ?? `Hear it here failed (${r.status})`);
+}
+
 export const streamHear = {
   subscribe(f: () => void): () => void { store.subs.add(f); return () => { store.subs.delete(f); }; },
   version: (): number => store.v,
   get: () => ({ on: store.on, volume: store.volume, station: store.streamId, streamId: store.streamId, why: store.why }),
   setVolume(v: number): void {
-    store.volume = Math.max(0, Math.min(1, v));
+    const prev = store.volume;
+    const next = Math.max(0, Math.min(1, v));
+    store.volume = next;
     try { localStorage.setItem(VOL_KEY, String(store.volume)); } catch { /* private mode */ }
-    // Page monitor level is fixed in applyMonitor; volume is remembered for a later page hook / unmuted session.
     bump();
+    // Volume 0 mutes the headless browser; leaving 0 while Hear is on unmutes again (no relaunch on every drag tick).
+    if (store.on && store.streamId && isMutedVol(prev) !== isMutedVol(next)) {
+      void postHear(store.streamId, !isMutedVol(next)).catch((e) => {
+        store.why = e instanceof Error ? e.message : 'volume mute failed';
+        bump();
+      });
+    }
   },
   setStation(id: string | null): void { streamHear.setStream(id); },
   setStream(id: string | null): void {
@@ -70,19 +92,10 @@ export const streamHear = {
       const id = store.streamId;
       if (!id) { store.on = false; store.why = 'No running stream to monitor'; bump(); return; }
       try {
-        // Vite middleware: unmute the stream browser (same ingest token) and tip monitor=1 — no 47137 restart.
-        const r = await fetch(`/api/streams/${encodeURIComponent(id)}/hear`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ on: true, volume: store.volume }),
-        });
-        const body = await r.json().catch(() => ({})) as { error?: string; say?: string };
-        if (!r.ok) throw new Error(body.error ?? `Hear it here failed (${r.status})`);
-        // One speaker path only: the unmuted virtual stream browser (monitor=1). Do NOT also flip
-        // /api/broadcast/monitor — that opens the main #/broadcast / starfield output onto speakers too (stutter).
+        // Unmute headless stream browser + monitor=1. Not cockpit tabs; no 47137 restart.
+        await postHear(id, true);
         store.on = true;
         store.why = null;
-        // Program bus already carries kekek once. hear=bus: no local kekek, no jam→speakers tap (Keys on stream stays).
         jamRelay.get()?.setOpts({ hear: 'bus' });
         jamLocalEnabled(false);
         try { localStorage.setItem(ON_KEY, '1'); } catch { /* private mode */ }
@@ -94,25 +107,31 @@ export const streamHear = {
     })().finally(() => { store.starting = null; });
     return store.starting;
   },
-  stop(): void {
-    const id = store.streamId;
-    store.on = false;
-    store.why = null;
-    try { localStorage.setItem(ON_KEY, '0'); } catch { /* private mode */ }
-    if (id) {
-      void fetch(`/api/streams/${encodeURIComponent(id)}/hear`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ on: false }),
-      }).catch(() => {});
-    }
-    // Back to interactive kekek default (Keys on stream overlay unchanged).
-    const air = jamRelay.get();
-    if (air?.opts.hear === 'bus') air.setOpts({ hear: 'local' });
-    bump();
+  /** Awaited: must actually mute the headless browser; UI stays on if mute fails so the owner knows audio is still up. */
+  async stop(): Promise<void> {
+    if (store.stopping) return store.stopping;
+    store.stopping = (async () => {
+      const id = store.streamId;
+      try { localStorage.setItem(ON_KEY, '0'); } catch { /* private mode */ }
+      if (id) {
+        try {
+          await postHear(id, false);
+        } catch (e) {
+          store.why = e instanceof Error ? e.message : 'Hear off failed — headless browser may still be playing';
+          bump();
+          return;
+        }
+      }
+      store.on = false;
+      store.why = null;
+      const air = jamRelay.get();
+      if (air?.opts.hear === 'bus') air.setOpts({ hear: 'local' });
+      bump();
+    })().finally(() => { store.stopping = null; });
+    return store.stopping;
   },
   toggle(): void {
-    if (store.on) streamHear.stop();
+    if (store.on) void streamHear.stop();
     else void streamHear.start();
   },
 };

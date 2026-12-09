@@ -357,10 +357,10 @@ function HearHere({ rows }: { rows?: readonly Row[] }) {
   const tip = !streamId
     ? 'No running stream — start one to hear the program bus on these speakers'
     : on
-      ? `Hear it here on — ${streamId} program bus (same as RTMP). Jam stays in the mix once; Keys on stream OK (no speaker double).`
+      ? `Hear it here on — ${streamId} headless stream browser (program bus = RTMP). Quitting cockpit tabs leaves this playing; turn Hear off to mute it.`
       : h.why
-        ? `Hear it here failed: ${h.why}`
-        : `Hear it here off — turn on for zero-delay monitor of the mix going to the stream (${streamId})`;
+        ? `Hear it here: ${h.why}`
+        : `Hear it here off — headless stream browser muted. Turn on for zero-delay program bus (${streamId})`;
   return (
     <span className="dv-hear">
       <Tooltip content={tip} side="top">
