@@ -115,6 +115,18 @@
 .ck-mixer-head > p { margin: 0; flex: 1 1 220px; font-size: 12px; }
 .ck-mixer { display: flex; gap: 6px; overflow-x: auto; padding: 4px 4px 6px; }
 .ck-strip { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+/* Dedicated top grip only — rest of the strip is not a drag handle (roles drop still uses ENGINE_DRAG_TYPE). */
+.ck-strip-grip {
+  flex: none; align-self: stretch; height: 10px; margin: 0 6px 2px; border-radius: 4px;
+  cursor: grab; touch-action: none; position: relative;
+  background: transparent;
+}
+.ck-strip-grip::after {
+  content: ""; position: absolute; left: 10%; right: 10%; top: 50%; height: 2px; margin-top: -1px;
+  border-radius: 1px; background: color-mix(in srgb, var(--ink, #fff) 55%, transparent);
+}
+.ck-strip-grip:active { cursor: grabbing; }
+.ck-strip-grip:focus-visible { outline: 2px solid var(--info, #8fb3ff); outline-offset: 1px; }
 .ck-strip .channel-strip { width: 78px; padding: 8px 4px; }
 .ck-strip[data-off] .channel-strip { opacity: 0.55; }
 .ck-strip-what { width: 78px; font-size: 10.5px; line-height: 1.25; color: var(--ink-faint); text-align: center; }

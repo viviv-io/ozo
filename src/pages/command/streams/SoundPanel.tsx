@@ -118,16 +118,6 @@ export function MixerStrips({ s, change, meters, selected, onSelect }: { s: Stre
             style={engineStyle(e.id)}
             title={e.what}
             onClick={(ev) => { if ((ev.target as HTMLElement).closest('.channel-strip-name, .ck-strip-what, .channel-strip-head')) onSelect(e.id); }}
-            draggable
-            onDragStart={(ev) => {
-              if ((ev.target as HTMLElement).closest('button, input, [role="slider"], .fader, .knob, .ck-fx')) {
-                ev.preventDefault();
-                return;
-              }
-              ev.dataTransfer.setData(ENGINE_DRAG_TYPE, e.id);
-              ev.dataTransfer.setData('text/plain', e.id);
-              ev.dataTransfer.effectAllowed = 'move';
-            }}
             onDragOver={(ev) => {
               if (!FX_STRIPS.includes(e.id) || !ev.dataTransfer.types.includes(FX_DRAG_TYPE)) return;
               ev.preventDefault();
@@ -141,6 +131,19 @@ export function MixerStrips({ s, change, meters, selected, onSelect }: { s: Stre
               addEffectTo(s, change, e.id, type);
             }}
           >
+            {/* Drag only from this grip — fader / name / EQ must not start a strip move (8 Dec 2026). */}
+            <div
+              className="ck-strip-grip"
+              draggable
+              title={`Drag ${e.name} onto a MIDI role`}
+              aria-label={`Drag ${e.name} onto a role`}
+              onDragStart={(ev) => {
+                ev.stopPropagation();
+                ev.dataTransfer.setData(ENGINE_DRAG_TYPE, e.id);
+                ev.dataTransfer.setData('text/plain', e.id);
+                ev.dataTransfer.effectAllowed = 'move';
+              }}
+            />
             <ChannelStrip name={e.name} icon={glyphFor(e.id)} level={meters?.[e.id] ?? null} still={still}
               fader={{ value: x.level, min: 0, max: 2, step: 0.01, defaultValue: 1, display: x.on ? times(x.level) : 'off', onChange: (level) => change({ engines: { [e.id]: { level } } }) }}
               mute={{ on: !x.on, onChange: (m) => change({ engines: { [e.id]: { on: !m } } }) }}
