@@ -25,7 +25,7 @@ import { engineColor, engineStyle } from './engineColor';
 import { AutomationPanel, LikedMixes, MixerStrips, NotConnected, SoundPanel, SoundsGood, VovovControls } from './SoundPanel';
 import { MurumPanel } from './MurumPanel';
 import { PopsLauncher } from './PopsLauncher';
-import { FX_DRAG_TYPE, PopsRail, addEffectTo } from './PopsRail';
+import { PopsRail, addEffectTo, isFxDrag, readFxDrag } from './PopsRail';
 import type { LeadOption } from './useSound';
 import type { SoundLike } from '../../../../modules/broadcast/sound';
 import type { Meters, SoundPatch } from './useSound';
@@ -126,9 +126,9 @@ export function useMixerPanes({ s, change, meters, extras }: { s: StreamSound; c
               aria-pressed={master}
               onClick={() => openDevices('master')}
               data-fx-drop="master"
-              onDragOver={(e) => { if (e.dataTransfer.types.includes(FX_DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
+              onDragOver={(e) => { if (isFxDrag(e.dataTransfer)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
               onDrop={(e) => {
-                const type = e.dataTransfer.getData(FX_DRAG_TYPE) || e.dataTransfer.getData('text/plain');
+                const type = readFxDrag(e.dataTransfer);
                 if (!type) return;
                 e.preventDefault();
                 addEffectTo(s, change, 'master', type);

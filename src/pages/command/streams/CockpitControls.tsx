@@ -11,6 +11,7 @@ import { CockpitSection } from './Section';
 import { cockpitUrl, monitorUrl, type MonitorKind } from './cockpit';
 import { DeviceView } from './DeviceView';
 import { PopsLauncher } from './PopsLauncher';
+import { PopsRail } from './PopsRail';
 import { JamSection } from './JamPanel';
 import { VisualsPanel } from './VisualsPanel';
 import type { JamSender } from '../../../../modules/kekek/airTx';
@@ -85,9 +86,15 @@ export function LiveControls({
 }: {
   pops?: boolean; jam?: JamSender; running?: number; streamId?: string | null; currentLook?: string | null;
 }) {
+  const snd = useStreamSound();
   return (
     <>
-      {pops && <CockpitSection id="pops" title="Pops" meta="punup, capture, folof look…" defaultOpen><PopsLauncher /></CockpitSection>}
+      {pops && (
+        <CockpitSection id="pops" title="Pops" meta="effects onto strips · punup, capture…" defaultOpen>
+          <PopsRail s={snd.sound} change={snd.change} />
+          <PopsLauncher />
+        </CockpitSection>
+      )}
       {jam && <JamSection sender={jam} running={running} />}
       <VisualsPanel streamId={streamId} currentLook={currentLook} />
       <AutopilotCard section />

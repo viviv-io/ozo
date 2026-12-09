@@ -536,12 +536,19 @@ html.stream-backdrop-on .st-banner { position: relative; z-index: 1; }
 /* Effects rail (PopsRail): horizontal strip of effect glyphs to drag onto strips. */
 .ck-pops-rail { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 100%; }
 .ck-pops-rail-row { display: flex; flex-wrap: wrap; gap: 4px; max-height: 7.5rem; overflow: auto; overscroll-behavior: contain; }
-.ck-pops-rail-btn { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--hairline-soft); background: rgb(255 255 255 / 0.03); color: var(--ink-dim); font: inherit; font-size: 11.5px; cursor: grab; }
+.ck-pops-rail-btn { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--hairline-soft); background: rgb(255 255 255 / 0.03); color: var(--ink-dim); font: inherit; font-size: 11.5px; cursor: grab; -webkit-user-drag: element; user-select: none; }
 .ck-pops-rail-btn:hover { color: var(--ink); border-color: var(--hairline); }
 .ck-pops-rail-btn:active { cursor: grabbing; }
 .ck-pops-rail-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ck-pops-rail-hint { margin: 0; font-size: 11px; }
-.ck-strip[data-fx-drop] .channel-strip { transition: outline-color 0.12s ease; }
+.ck-pops-fx-drag { cursor: grab; }
+.ck-strip[data-fx-drop] .channel-strip { transition: outline-color 0.12s ease, box-shadow 0.12s ease; }
+/* While an effect is dragged (html[data-ozo-fx-drag]), highlight strips / Master that accept FX. */
+:root[data-ozo-fx-drag] .ck-strip[data-fx-drop] .channel-strip,
+:root[data-ozo-fx-drag] .dv-master[data-fx-drop] {
+  outline: 2px dashed color-mix(in oklab, var(--info, #8fb3ff) 70%, transparent);
+  outline-offset: 2px;
+}
 .ck-fx-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* MIDI role slots (RoleSlots.tsx): own Mixer tile — drag a strip onto a slot. */
