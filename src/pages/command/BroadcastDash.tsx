@@ -66,7 +66,8 @@ function useStatus(station: number | null) {
   return { s, err };
 }
 
-export default function BroadcastDash() {
+/** Station Go live / Stop / dest / Hear / health tabs. `flat`: Streams cockpit tile (no Page chrome; Autopilot / Blend stay on Streams). */
+export function BroadcastStationPanel({ flat = false }: { flat?: boolean }) {
   const [stations, setStations] = useState<{ i: number; name: string; url: string }[]>([]);
   const [where, setWhere] = useState<string>('here');
   const station = where === 'here' ? null : Number(where);
@@ -77,6 +78,7 @@ export default function BroadcastDash() {
   const [busy, setBusy] = useState('');
   const [tab, setTab] = useState<'health' | 'feed' | 'looks' | 'overlay' | 'chat' | 'credits' | 'setup' | 'log'>('health');
   const [frameT, setFrameT] = useState(0);
+  const tabsId = flat ? 'bd-tile' : 'bd';
   useEffect(() => { get<typeof stations>('/api/broadcast/stations').then(setStations).catch(() => {}); }, []);
   useEffect(() => { const t = setInterval(() => setFrameT(Date.now()), 3000); return () => clearInterval(t); }, []);
 
@@ -91,15 +93,15 @@ export default function BroadcastDash() {
   const uptime = s?.liveSince ? dur((s.now - s.liveSince) / 1000) : '—';
   const pub = sink === 'youtube' || sink === 'twitch' || sink === 'both';
 
-  return (
-    <Page title="Broadcast" line={<>The station: Holo and your own music, captured in <a href="#/broadcast">#/broadcast</a> and sent through ffmpeg. Control it here; the output shows nothing to click.</>}
-      actions={<><LinkButton href="#/command" variant="pill" size="sm">Command Center</LinkButton><LinkButton href="#/broadcast" variant="pill" size="sm">Open the output</LinkButton></>}>
-      <GlassCard variant="panel" className="bd-section">
+  const controls = (
+    <>
+      <GlassCard variant="panel" className={flat ? 'bd-section bd-flat-card' : 'bd-section'}>
         <div className="bd-spread">
           <div className="bd-row">
             <Badge tone={s ? STATE_TONE[s.state] : 'neutral'} dot>{s ? s.state.replace('-', ' ') : '…'}</Badge>
             {live && <span className="dim">up {uptime} · {s?.target}</span>}
             {err && <Badge tone="error">{err}</Badge>}
+            {flat && <LinkButton href="#/broadcast" variant="pill" size="sm">Open the output</LinkButton>}
           </div>
           <div className="bd-row">
             {stations.length > 0 && <Select label="Station" value={where} onChange={setWhere} options={[{ value: 'here', label: 'This Mac' }, ...stations.map((x) => ({ value: String(x.i), label: x.name }))]} />}
@@ -117,17 +119,14 @@ export default function BroadcastDash() {
         {s && pub && !live && <p className="bd-note">Needs {sink === 'both' ? 'both stream keys' : `the ${sink === 'twitch' ? 'Twitch' : 'YouTube'} stream key`} in the Keychain (Setup tab){sink === 'both' ? ` and about ${n1(2 * s.targetKbps / 1000, ' Mb/s')} of upload` : ''}.</p>}
         {s?.alerts.length ? <div className="bd-alerts">{s.alerts.map((a) => <Badge key={a.id} tone={a.level === 'info' ? 'info' : a.level}>{a.text}</Badge>)}</div> : s ? <Badge tone="live">No alerts</Badge> : null}
       </GlassCard>
-      <AutopilotCard />
-      <BlendPanel />
       <ConfirmDialog open={confirm} title={`Go live on ${sink === 'both' ? 'YouTube and Twitch' : sink === 'twitch' ? 'Twitch' : 'YouTube'}?`} confirmLabel="Go live" danger onCancel={() => setConfirm(false)} onConfirm={() => void go()}
         body="This sends the output to the public stream with the key from the Keychain. Stop ends it." />
-
-      {station === null && <YourCommands />}
-      <Tabs id="bd" label="Station sections" value={tab} onChange={setTab} tabs={[
+      {station === null && !flat && <YourCommands />}
+      <Tabs id={tabsId} label="Station sections" value={tab} onChange={setTab} tabs={[
         { value: 'health', label: 'Health' }, { value: 'feed', label: 'Feed' }, { value: 'looks', label: 'Looks' }, { value: 'overlay', label: 'Overlay' },
         { value: 'chat', label: 'Chat' }, { value: 'credits', label: 'Credits' }, { value: 'setup', label: 'Setup' }, { value: 'log', label: 'Event log' },
       ]} />
-      <TabPanel id="bd" value={tab}>
+      <TabPanel id={tabsId} value={tab}>
         {tab === 'health' && <Health s={s} frameT={frameT} remote={station !== null} />}
         {tab === 'feed' && station === null && <Feed />}
         {tab === 'looks' && station === null && <Looks />}
@@ -138,8 +137,23 @@ export default function BroadcastDash() {
         {tab === 'log' && <Log s={s} />}
         {station !== null && !['health', 'setup', 'log'].includes(tab) && <EmptyState compact>Open this on the station itself to change it; from here it is read-only.</EmptyState>}
       </TabPanel>
+    </>
+  );
+
+  if (flat) return <div className="bd-flat" aria-label="Broadcast station">{controls}</div>;
+
+  return (
+    <Page title="Broadcast" line={<>The station: Holo and your own music, captured in <a href="#/broadcast">#/broadcast</a> and sent through ffmpeg. Control it here; the output shows nothing to click.</>}
+      actions={<><LinkButton href="#/command" variant="pill" size="sm">Command Center</LinkButton><LinkButton href="#/broadcast" variant="pill" size="sm">Open the output</LinkButton><LinkButton href="#/command/streams" variant="pill" size="sm">Streams cockpit</LinkButton></>}>
+      {controls}
+      <AutopilotCard />
+      <BlendPanel />
     </Page>
   );
+}
+
+export default function BroadcastDash() {
+  return <BroadcastStationPanel />;
 }
 
 function Health({ s, frameT, remote }: { s: StationStatus | null; frameT: number; remote: boolean }) {
