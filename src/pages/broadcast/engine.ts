@@ -944,8 +944,9 @@ export class BroadcastEngine {
     if (!this.jam) {
       this.jam = new StreamJam(this.ctx, { capture: this.dest, speakers: this.monitor }, (msg) => this.event('warn', msg));
       if (this.sound) this.jam.level(this.sound);
-      if (this.monitorOn) this.jam.setProgramBusMonitor(true);
     }
+    // Idempotent: keep jam→speakers muted while program-bus Hear it here is on (HMR / late jam start).
+    if (this.monitorOn) this.jam.setProgramBusMonitor(true);
     this.jam.receive(m, this.jamMusic());
   }
   /** The station's key and bar grid now, from the fm engine that plays (Generate has neither: no snap, no quantize). */
