@@ -24,7 +24,7 @@ import { FM_ENGINES, gatePhrase, PAD_ENGINE_STRIP, stripOn, voxBoostOf, type FmE
 import { louder, MeterTap, type Level } from '../broadcast/meterTap';
 import { voxLive, writeVox } from './vovov';
 import { LEAD_BUS_GAIN } from './leadPick';
-import { blendAt, lead, travel } from './genres';
+import { blendAt, lead, travel, type PadEngine } from './genres';
 import { Strain } from './tier';
 import { setActiveTune, type StationTune } from './leadTune';
 import { meldBlend, meldCode, meldPuck, meldS, planMeld, type MeldPlan } from './genreMeld';
@@ -163,8 +163,19 @@ export class FmRadio {
     if (pick(prev) !== pick(t)) this.rewriteNext();
     else this.seq.setSong(this.song());
   }
-  /** What the gate reads now: the tune's mix (a layer at 0 is off) and the engine strips (gate.ts). */
-  private gateNow(): Gate { return { mix: this.tune && this.tune.on ? this.tune.mix : null, engines: this.strips }; }
+  /** Chords MIDI role → pad engine (null: genre/composer pick). Live reassign re-gates both written phrases. */
+  private padForce: PadEngine | null = null;
+  /** Force the pad engine from the mixer’s Chords role; re-gates without stopping the stream clock. */
+  setPadEngine(e: PadEngine | null): void {
+    if (this.padForce === e) return;
+    this.padForce = e;
+    if (e) this.pads?.prepare(e);
+    if (this.seq) this.seq.setSong(this.song());
+  }
+  /** What the gate reads now: the tune's mix (a layer at 0 is off), the engine strips, and an optional pad force. */
+  private gateNow(): Gate {
+    return { mix: this.tune && this.tune.on ? this.tune.mix : null, engines: this.strips, padEngine: this.padForce };
+  }
   /** A phrase as it sounds under the mix and the strips. */
   private gated(p: Phrase): Phrase { return gatePhrase(p, this.gateNow()); }
   /** pipip's song: the two slots, gated. */

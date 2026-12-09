@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { assignRolePatch, defaultSound, engineGain, fmMix, likesFor, mergeSound, readLike, readSound, FX_MAX_SLOTS } from './sound';
+import { assignRolePatch, defaultSound, engineGain, fmMix, likesFor, mergeSound, readLike, readSound, rolePadEngine, FX_MAX_SLOTS } from './sound';
 
 test('defaults: fewer instruments, the arps off', () => {
   const s = defaultSound();
@@ -82,8 +82,13 @@ test('MIDI role slots: defaults, defensive read, assign patch', () => {
   const d = defaultSound();
   expect(d.roles.lead).toBe('ziriz');
   expect(d.roles.drums).toBe('tumut');
+  expect(rolePadEngine(d)).toBe('humuh');
   expect(readSound({ roles: { lead: 'wawaw', drums: 'nope' } }).roles).toMatchObject({ lead: 'wawaw', drums: 'tumut' });
   const p = assignRolePatch('lead', 'humuh');
   expect(p).toMatchObject({ roles: { lead: 'humuh' }, engines: { humuh: { on: true } }, lead: 'humuh-hollow' });
   expect(mergeSound(d, p).roles.lead).toBe('humuh');
+  const chords = mergeSound(d, assignRolePatch('chords', 'tabat'));
+  expect(chords.roles.chords).toBe('tabat');
+  expect(rolePadEngine(chords)).toBe('tabat');
+  expect(rolePadEngine(mergeSound(d, assignRolePatch('chords', 'ziriz')))).toBeNull();
 });

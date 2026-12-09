@@ -11,7 +11,10 @@ import { ENGINE_DRAG_TYPE } from './RoleSlots';
 import { FX_DRAG_TYPE, addEffectTo } from './PopsRail';
 import { ENGINES as GLYPHS } from '../../../brand/engine-icons/engines';
 import { MonoGlyph } from '../../../brand/engine-icons/MonoGlyph';
-import { AUTO_MOVES, ENGINES, FX_STRIPS, GENERATE_PARTS, MIX_LAYERS, type EngineId, type MixLayer, type SoundLike, type StreamSound } from '../../../../modules/broadcast/sound';
+import {
+  AUTO_MOVES, ENGINES, FX_STRIPS, GENERATE_PARTS, MIDI_ROLES, MIX_LAYERS, ROLE_ENGINES, assignRolePatch,
+  type EngineId, type MixLayer, type SoundLike, type StreamSound,
+} from '../../../../modules/broadcast/sound';
 import { STYLES } from '../../../../modules/vox/data.gen';
 import { useReducedMotion } from 'maia-ui';
 import type { LeadOption, Meters, SoundPatch } from './useSound';
@@ -157,11 +160,44 @@ export function MixerStrips({ s, change, meters, selected, onSelect }: { s: Stre
           onClick={(ev) => { const r = ev.currentTarget.getBoundingClientRect(); setMenu({ at: { x: r.left, y: r.top }, id: null }); }}>+</button>
       </Tooltip>
       {menu && <ContextMenu at={menu.at} onClose={() => setMenu(null)} title={menu.id ? name(menu.id) : 'Add to the mix'}
-        sections={menu.id ? [{ items: [
-          { id: 'select', label: 'Show its EQ and effects', run: () => onSelect(menu.id!) },
-          { id: 'mute', label: s.engines[menu.id].on ? 'Mute' : 'Unmute', run: () => change({ engines: { [menu.id!]: { on: !s.engines[menu.id!].on } } }) },
-          { id: 'remove', label: 'Remove from the mix', danger: true, run: () => remove(menu.id!) },
-        ] }] : [{ items: gone.map((id) => ({ id, label: name(id), sub: ENGINES.find((e) => e.id === id)?.what, run: () => add(id) })) }]} />}
+        find={menu.id ? (q) => {
+          const t = q.trim().toLowerCase();
+          const id = menu.id!;
+          const fit = MIDI_ROLES.filter((r) => ROLE_ENGINES[r.id].includes(id));
+          const rest = MIDI_ROLES.filter((r) => !ROLE_ENGINES[r.id].includes(id));
+          return [...fit, ...rest]
+            .filter((r) => !t || `${r.label} ${r.line} ${r.id} midi ${r.midi}`.toLowerCase().includes(t))
+            .map((r) => ({
+              id: `role:${r.id}`,
+              label: `${r.label} · MIDI ${r.midi}`,
+              sub: s.roles[r.id] === id ? `Playing here · ${r.line}` : `${name(s.roles[r.id])} now · ${r.line}`,
+              checked: s.roles[r.id] === id,
+              run: () => { change(assignRolePatch(r.id, id) as SoundPatch); onSelect(id); },
+            }));
+        } : undefined}
+        findPlaceholder="Find a MIDI channel"
+        sections={menu.id ? [
+          { items: [
+            { id: 'select', label: 'Show its EQ and effects', run: () => onSelect(menu.id!) },
+            { id: 'mute', label: s.engines[menu.id].on ? 'Mute' : 'Unmute', run: () => change({ engines: { [menu.id!]: { on: !s.engines[menu.id!].on } } }) },
+            { id: 'remove', label: 'Remove from the mix', danger: true, run: () => remove(menu.id!) },
+          ] },
+          {
+            title: 'Attach to MIDI channel',
+            items: (() => {
+              const id = menu.id!;
+              const fit = MIDI_ROLES.filter((r) => ROLE_ENGINES[r.id].includes(id));
+              const listed = fit.length ? fit : MIDI_ROLES.slice(0, 6);
+              return listed.map((r) => ({
+                id: `role:${r.id}`,
+                label: `${r.label} · MIDI ${r.midi}`,
+                sub: s.roles[r.id] === id ? `Playing here · ${r.line}` : `${name(s.roles[r.id])} now · ${r.line}`,
+                checked: s.roles[r.id] === id,
+                run: () => { change(assignRolePatch(r.id, id) as SoundPatch); onSelect(id); },
+              }));
+            })(),
+          },
+        ] : [{ items: gone.map((id) => ({ id, label: name(id), sub: ENGINES.find((e) => e.id === id)?.what, run: () => add(id) })) }]} />}
     </div>
   );
 }

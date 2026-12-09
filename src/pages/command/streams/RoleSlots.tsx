@@ -66,7 +66,7 @@ export function RoleSlots({
 
   return (
     <div className="ck-roles" role="list" aria-label="MIDI role slots">
-      <p className="ck-roles-hint dim">Roles · drag a strip here, or click a slot to reassign</p>
+      <p className="ck-roles-hint dim">MIDI channels · drag a strip here, or click a slot to reassign live</p>
       <div className="ck-roles-rail">
         {MIDI_ROLES.map((r) => {
           const engine = s.roles[r.id];
@@ -112,15 +112,20 @@ export function RoleSlots({
           title={`${MIDI_ROLES.find((x) => x.id === menu.role)?.label ?? menu.role} · pick an instrument`}
           sections={sections(menu.role)}
           find={(q) => {
+            const role = menu.role;
             const t = q.trim().toLowerCase();
+            const preferred = new Set(ROLE_ENGINES[role]);
+            const rank = (id: EngineId) => (preferred.has(id) ? 0 : 1);
             return ENGINES
               .filter((e) => !t || `${e.name} ${e.what} ${e.id}`.toLowerCase().includes(t))
+              .slice()
+              .sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name))
               .map((e) => ({
                 id: e.id,
                 label: e.name,
-                sub: e.what,
-                checked: s.roles[menu.role] === e.id,
-                run: () => assign(menu.role, e.id),
+                sub: preferred.has(e.id) ? e.what : `${e.what} · other strip`,
+                checked: s.roles[role] === e.id,
+                run: () => assign(role, e.id),
               }));
           }}
           findPlaceholder="Find an instrument"

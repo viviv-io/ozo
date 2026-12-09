@@ -49,6 +49,16 @@ describe('the gate: an off layer makes no sound at all', () => {
     expect(gateCell('--- . .. F8C', 0)).toBe('=== . .. F8C');
     expect(gateCell('C-4 3 1C 047', 1)).toBe('C-4 3 1C 047');
   });
+  test('Chords role force remaps padEngine without dropping the pad', () => {
+    const ps = phrases(0x6a7a0a, at('techno'), 8).filter((p) => p.pad.length && p.padEngine !== 'tabat');
+    expect(ps.length).toBeGreaterThan(0);
+    for (const p of ps) {
+      const g = gatePhrase(p, { padEngine: 'tabat' });
+      expect(g.padEngine).toBe('tabat');
+      expect(g.pad).toEqual(p.pad);
+      expect(gatePhrase(p, { padEngine: 'tabat', engines: { tabat: 0 } }).pad).toEqual([]);
+    }
+  });
   test('engine strips: an off engine gets no notes (its voice never loads)', () => {
     const ps = phrases(0x6a7a0a, at('techno'), 16);
     for (const p of ps) {

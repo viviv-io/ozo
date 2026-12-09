@@ -355,6 +355,14 @@ export function fmEngineLevels(s: StreamSound): Record<FmEngine, number> {
   return Object.fromEntries(FM_ENGINES.map((e) => [e, engineGain(s, e)])) as Record<FmEngine, number>;
 }
 
+/** Pad engines the Chords MIDI role can force onto the sounding phrase (humuh / wawaw / tabat). */
+export type RolePadEngine = 'humuh' | 'wawaw' | 'tabat';
+/** The Chords role’s instrument when it is a pad engine; null leaves the composer’s padEngine. */
+export function rolePadEngine(s: StreamSound): RolePadEngine | null {
+  const e = s.roles.chords;
+  return e === 'humuh' || e === 'wawaw' || e === 'tabat' ? e : null;
+}
+
 /** The scene names murum knows (its presets), for the cockpit's list. */
 export const MURUM_SCENES: readonly string[] = MURUM_PRESETS.map((p) => p.name);
 
