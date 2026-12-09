@@ -7,6 +7,7 @@
 import { Suspense, lazy, useMemo, useState } from 'react';
 import { Badge, ChannelStrip, Checkbox, Collapsible, Combobox, ConfirmDialog, ContextMenu, PillButton, PrimaryButton, Select, Slider, StarIcon, TextField, Toggle, Tooltip, type Option } from 'maia-ui';
 import { StripFx } from './StripFx';
+import { ENGINE_DRAG_TYPE } from './RoleSlots';
 import { FX_DRAG_TYPE, addEffectTo } from './PopsRail';
 import { ENGINES as GLYPHS } from '../../../brand/engine-icons/engines';
 import { MonoGlyph } from '../../../brand/engine-icons/MonoGlyph';
@@ -114,6 +115,16 @@ export function MixerStrips({ s, change, meters, selected, onSelect }: { s: Stre
             style={engineStyle(e.id)}
             title={e.what}
             onClick={(ev) => { if ((ev.target as HTMLElement).closest('.channel-strip-name, .ck-strip-what, .channel-strip-head')) onSelect(e.id); }}
+            draggable
+            onDragStart={(ev) => {
+              if ((ev.target as HTMLElement).closest('button, input, [role="slider"], .fader, .knob, .ck-fx')) {
+                ev.preventDefault();
+                return;
+              }
+              ev.dataTransfer.setData(ENGINE_DRAG_TYPE, e.id);
+              ev.dataTransfer.setData('text/plain', e.id);
+              ev.dataTransfer.effectAllowed = 'move';
+            }}
             onDragOver={(ev) => {
               if (!FX_STRIPS.includes(e.id) || !ev.dataTransfer.types.includes(FX_DRAG_TYPE)) return;
               ev.preventDefault();

@@ -11,6 +11,7 @@
 import { Suspense, lazy, useState, useSyncExternalStore } from 'react';
 import { BottomPanel, bottomPanel, Combobox, ContextMenu, Knob, PillButton, Select, TileLayout, Toggle, Tooltip, type ContextMenuSection, type Tile } from 'maia-ui';
 import { HScroll } from './HScroll';
+import { RoleSlots } from './RoleSlots';
 import { EFFECTS, FAMILIES, effectByType } from '../../../../modules/fx/effects/index';
 import { ENGINES, FX_MAX_SLOTS, FX_STRIPS, type EngineId, type StreamSound } from '../../../../modules/broadcast/sound';
 import { EMPTY_STATE, type BelebState } from '../../../../modules/eq/design';
@@ -126,28 +127,31 @@ export function DeviceView({ s, change, meters, extras }: { s: StreamSound; chan
     >
       <TileLayout label="Mixer panes" storageKey="ozo.streams.mixer.tiles:v2" initial={MIXER_TILES} stackBelow={720} reveal={reveal} showPick={false} hideHead panes={{
         strips: { title: 'Strips', render: () => (
-        <HScroll label="Mixer strips">
-          <MixerStrips s={s} change={change} meters={meters} selected={sel} onSelect={(id) => openDevices(id)} />
-          <Tooltip content="Master EQ and bus effects, before the limiter" side="top">
-            <button
-              type="button"
-              className="dv-master"
-              aria-pressed={master}
-              onClick={() => openDevices('master')}
-              data-fx-drop="master"
-              onDragOver={(e) => { if (e.dataTransfer.types.includes(FX_DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
-              onDrop={(e) => {
-                const type = e.dataTransfer.getData(FX_DRAG_TYPE) || e.dataTransfer.getData('text/plain');
-                if (!type) return;
-                e.preventDefault();
-                addEffectTo(s, change, 'master', type);
-              }}
-            >
-              <b>Master</b>
-              <span className="dim">EQ {s.eq.master.bands.length ? `${s.eq.master.bands.length} bands` : 'flat'}{s.fx.master?.slots.length ? ` · ${s.fx.master.slots.length} fx` : ''}</span>
-            </button>
-          </Tooltip>
-        </HScroll>
+        <div className="dv-strips-pane">
+          <HScroll label="Mixer strips">
+            <MixerStrips s={s} change={change} meters={meters} selected={sel} onSelect={(id) => openDevices(id)} />
+            <Tooltip content="Master EQ and bus effects, before the limiter" side="top">
+              <button
+                type="button"
+                className="dv-master"
+                aria-pressed={master}
+                onClick={() => openDevices('master')}
+                data-fx-drop="master"
+                onDragOver={(e) => { if (e.dataTransfer.types.includes(FX_DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
+                onDrop={(e) => {
+                  const type = e.dataTransfer.getData(FX_DRAG_TYPE) || e.dataTransfer.getData('text/plain');
+                  if (!type) return;
+                  e.preventDefault();
+                  addEffectTo(s, change, 'master', type);
+                }}
+              >
+                <b>Master</b>
+                <span className="dim">EQ {s.eq.master.bands.length ? `${s.eq.master.bands.length} bands` : 'flat'}{s.fx.master?.slots.length ? ` · ${s.fx.master.slots.length} fx` : ''}</span>
+              </button>
+            </Tooltip>
+          </HScroll>
+          <RoleSlots s={s} change={change} selected={sel} />
+        </div>
         ) },
         eq: { title: 'EQ', tools: <span className="dv-on" style={style}>{name}</span>, render: () => (
           <div className="dv-chain" style={style}>

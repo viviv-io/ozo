@@ -437,6 +437,26 @@ html.stream-backdrop-on .sky-layer { display: none; }
 .ck-strip[data-fx-drop] .channel-strip { transition: outline-color 0.12s ease; }
 .ck-fx-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
+/* MIDI role slots under mixer strips (RoleSlots.tsx): flat rail, drag a strip onto a slot. */
+.dv-strips-pane { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; min-width: 0; }
+.dv-strips-pane .hscroll { flex: 1 1 auto; min-height: 0; }
+.ck-roles { flex: none; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0 2px 2px; border-top: 1px solid var(--hairline-soft); }
+.ck-roles-hint { margin: 0; font-size: 11px; }
+.ck-roles-rail { display: flex; flex-wrap: wrap; gap: 4px; max-height: 7.5rem; overflow: auto; overscroll-behavior: contain; }
+.ck-roles-rail > .tooltip-anchor { display: flex; }
+.ck-role {
+  display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  min-width: 4.5rem; max-width: 7.5rem; padding: 5px 8px;
+  border-radius: 8px; border: 1px solid var(--hairline-soft);
+  background: rgb(255 255 255 / 0.03); color: var(--ink-dim); font: inherit; cursor: pointer; text-align: left;
+}
+.ck-role:hover { color: var(--ink); border-color: var(--hairline); }
+.ck-role[data-on] { outline: 2px solid var(--engine, var(--info)); outline-offset: 1px; color: var(--ink); }
+.ck-role[data-fit] { border-color: color-mix(in srgb, var(--engine, var(--info)) 45%, transparent); }
+.ck-role-label { font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-faint); }
+.ck-role[data-on] .ck-role-label, .ck-role:hover .ck-role-label { color: color-mix(in oklab, var(--engine, var(--ink)) 70%, var(--ink-faint)); }
+.ck-role-engine { font-size: 12px; color: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Nested mixer chrome: square tiles/EQ cards so corners aren’t double-rounded against the bottom panel. */
 .bottom-panel .dv-device,
 .bottom-panel .dv-eq,

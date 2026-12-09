@@ -1,0 +1,132 @@
+// Fixed MIDI role slots under the mixer strips (8 Dec 2026): Lead / Chords / Drums / Texture / … as channels; drag a
+// strip onto a slot (or click to reassign) to choose which instrument plays that role. Flat rail — no nested cards.
+import { useState } from 'react';
+import { ContextMenu, Tooltip, type ContextMenuSection } from 'maia-ui';
+import {
+  ENGINES,
+  MIDI_ROLES,
+  ROLE_ENGINES,
+  assignRolePatch,
+  type EngineId,
+  type MidiRole,
+  type StreamSound,
+} from '../../../../modules/broadcast/sound';
+import { engineStyle } from './engineColor';
+import { openDevices } from './DeviceView';
+import type { SoundPatch } from './useSound';
+
+export const ENGINE_DRAG_TYPE = 'application/x-ozo-engine-id';
+
+const nameOf = (id: EngineId) => ENGINES.find((e) => e.id === id)?.name ?? id;
+
+export function RoleSlots({
+  s,
+  change,
+  selected,
+}: {
+  s: StreamSound;
+  change: (p: SoundPatch) => void;
+  selected: string;
+}) {
+  const [menu, setMenu] = useState<{ role: MidiRole; at: { x: number; y: number } } | null>(null);
+
+  const assign = (role: MidiRole, engine: EngineId) => {
+    change(assignRolePatch(role, engine) as SoundPatch);
+    openDevices(engine);
+  };
+
+  const sections = (role: MidiRole): ContextMenuSection[] => {
+    const preferred = ROLE_ENGINES[role];
+    const rest = ENGINES.map((e) => e.id).filter((id) => !preferred.includes(id));
+    return [
+      {
+        title: 'Instruments that fit',
+        items: preferred.map((id) => ({
+          id,
+          label: nameOf(id),
+          sub: ENGINES.find((e) => e.id === id)?.what,
+          checked: s.roles[role] === id,
+          run: () => assign(role, id),
+        })),
+      },
+      ...(rest.length
+        ? [{
+            title: 'Other strips',
+            items: rest.map((id) => ({
+              id,
+              label: nameOf(id),
+              sub: ENGINES.find((e) => e.id === id)?.what,
+              checked: s.roles[role] === id,
+              run: () => assign(role, id),
+            })),
+          }]
+        : []),
+    ];
+  };
+
+  return (
+    <div className="ck-roles" role="list" aria-label="MIDI role slots">
+      <p className="ck-roles-hint dim">Roles · drag a strip here, or click a slot to reassign</p>
+      <div className="ck-roles-rail">
+        {MIDI_ROLES.map((r) => {
+          const engine = s.roles[r.id];
+          const on = selected === engine;
+          const fit = ROLE_ENGINES[r.id].includes(engine);
+          return (
+            <Tooltip key={r.id} content={`${r.label} (MIDI ${r.midi}) · ${nameOf(engine)} — ${r.line}. Drop a strip or click to pick.`} side="top">
+              <button
+                type="button"
+                role="listitem"
+                className="ck-role"
+                data-on={on || undefined}
+                data-fit={fit ? '' : undefined}
+                style={engineStyle(engine)}
+                aria-label={`${r.label}: ${nameOf(engine)}`}
+                aria-pressed={on}
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setMenu({ role: r.id, at: { x: rect.left, y: rect.bottom + 4 } });
+                }}
+                onDragOver={(e) => {
+                  if (!e.dataTransfer.types.includes(ENGINE_DRAG_TYPE)) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                }}
+                onDrop={(e) => {
+                  const id = (e.dataTransfer.getData(ENGINE_DRAG_TYPE) || e.dataTransfer.getData('text/plain')) as EngineId;
+                  if (!ENGINES.some((x) => x.id === id)) return;
+                  e.preventDefault();
+                  assign(r.id, id);
+                }}
+              >
+                <span className="ck-role-label">{r.label}</span>
+                <span className="ck-role-engine">{nameOf(engine)}</span>
+              </button>
+            </Tooltip>
+          );
+        })}
+      </div>
+      {menu && (
+        <ContextMenu
+          at={menu.at}
+          title={`${MIDI_ROLES.find((x) => x.id === menu.role)?.label ?? menu.role} · pick an instrument`}
+          sections={sections(menu.role)}
+          find={(q) => {
+            const t = q.trim().toLowerCase();
+            return ENGINES
+              .filter((e) => !t || `${e.name} ${e.what} ${e.id}`.toLowerCase().includes(t))
+              .map((e) => ({
+                id: e.id,
+                label: e.name,
+                sub: e.what,
+                checked: s.roles[menu.role] === e.id,
+                run: () => assign(menu.role, e.id),
+              }));
+          }}
+          findPlaceholder="Find an instrument"
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </div>
+  );
+}
