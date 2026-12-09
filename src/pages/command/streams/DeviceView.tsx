@@ -11,7 +11,7 @@
 // Streams page (8 Dec 2026): the same mixer panes live in the page cockpit TileLayout with Live / Visuals (H/V split
 // the whole cockpit). Pop-out cockpit (#/command/streams/cockpit) still uses the BottomPanel shell.
 import { Suspense, lazy, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { BottomPanel, bottomPanel, Combobox, ContextMenu, Knob, PillButton, Select, TileLayout, Toggle, Tooltip, type ContextMenuSection, type Tile, type TilePane } from 'maia-ui';
+import { BottomPanel, bottomPanel, ContextMenu, Knob, PillButton, Select, TileLayout, Toggle, Tooltip, type ContextMenuSection, type Tile, type TilePane } from 'maia-ui';
 import { jamRelay } from '../../../../modules/kekek/airTx';
 import { jamLocalEnabled, jamLocalSubscribe, jamLocalVersion, jamSettings, jamStart } from '../../../../modules/kekek/jamSound';
 import { HScroll } from './HScroll';
@@ -83,14 +83,8 @@ export interface ConsoleExtras {
   load: (l: SoundLike) => void;
 }
 
-const PANE_OPTS = [
-  { value: 'strips', label: 'Strips' }, { value: 'roles', label: 'Roles' }, { value: 'sound', label: 'Sound' },
-  { value: 'eq', label: 'EQ' }, { value: 'fx', label: 'Effects' },
-  { value: 'automation', label: 'Automation' }, { value: 'murum', label: 'Murum' },
-  { value: 'pops', label: 'Pops' }, { value: 'likes', label: 'Liked mixes' },
-];
-
-/** Mixer tile map + rail tools for the Streams cockpit TileLayout (same panes as the BottomPanel shell). */
+/** Mixer tile map + rail tools for the Streams cockpit TileLayout (same panes as the BottomPanel shell).
+ *  No pane Combobox in the top rail — EQ / Strips / Roles live as tiles; pick from each tile head (8 Dec 2026). */
 export function useMixerPanes({ s, change, meters, extras }: { s: StreamSound; change: (p: SoundPatch) => void; meters: Meters | null; extras: ConsoleExtras }): {
   panes: Record<string, TilePane>;
   tools: ReactNode;
@@ -120,7 +114,6 @@ export function useMixerPanes({ s, change, meters, extras }: { s: StreamSound; c
   const find = (q: string) => { const t = q.trim().toLowerCase(); return EFFECTS.filter((d) => !t || `${d.name} ${d.type} ${d.line}`.toLowerCase().includes(t)).map((d) => ({ id: d.type, label: d.name, sub: d.line, run: () => add(d.type) })); };
   const style = engine ? engineStyle(engine) : undefined;
   const summary = `${name}: EQ ${eq?.bands.length ? `${eq.bands.length} band${eq.bands.length === 1 ? '' : 's'}` : 'flat'}${slots.length ? ` → ${slots.map((x) => effectByType(x.type)?.name ?? x.type).join(' → ')}` : ''}`;
-  const paneId = reveal?.id && PANE_OPTS.some((o) => o.value === reveal.id) ? reveal.id : 'strips';
   const panes: Record<string, TilePane> = {
     strips: { title: 'Strips', render: () => (
       <div className="dv-strips-pane">
@@ -214,16 +207,6 @@ export function useMixerPanes({ s, change, meters, extras }: { s: StreamSound; c
   };
   const tools = (
     <span className="dv-rail-tools">
-      <Combobox
-        label="Mixer pane"
-        hideLabel
-        value={paneId}
-        options={PANE_OPTS}
-        onChange={(id) => { if (id) showConsolePane(id); }}
-        placeholder="Strips"
-        emptyText="No pane matches"
-        limit={20}
-      />
       <StripSize />
       <HearHere />
       <KeysOnStream />
