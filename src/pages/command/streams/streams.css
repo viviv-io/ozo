@@ -353,7 +353,10 @@
 .dv-name { font-size: 13px; flex: 1; }
 
 /* Console panes (maia-ui TileLayout) and the strips' easy sideways scroll (HScroll.tsx). */
+.bottom-panel-body > .tile-layout { flex: 1 1 auto; width: 100%; min-width: 0; height: 100%; }
 .bottom-panel .tile-layout { height: 100%; }
+/* SplitPane dividers need a real height chain so the blue handle can drag (same as Visuals middle). */
+.bottom-panel .tile-layout .split-pane { min-height: 120px; }
 .dv-on { font-size: 12px; color: var(--engine, var(--ink)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hscroll { position: relative; display: flex; align-items: stretch; gap: 4px; height: 100%; min-width: 0; }
 .hscroll-row { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 6px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--hairline) transparent; padding: 4px 4px 8px; cursor: grab; }
@@ -459,12 +462,12 @@ html.stream-backdrop-on .st-banner { position: relative; z-index: 1; }
 .ck-strip[data-fx-drop] .channel-strip { transition: outline-color 0.12s ease; }
 .ck-fx-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-/* MIDI role slots under mixer strips (RoleSlots.tsx): flat rail, drag a strip onto a slot. */
+/* MIDI role slots (RoleSlots.tsx): own Mixer tile — drag a strip onto a slot. */
 .dv-strips-pane { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; min-width: 0; }
 .dv-strips-pane .hscroll { flex: 1 1 auto; min-height: 0; }
-.ck-roles { flex: none; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0 2px 2px; border-top: 1px solid var(--hairline-soft); }
-.ck-roles-hint { margin: 0; font-size: 11px; }
-.ck-roles-rail { display: flex; flex-wrap: wrap; gap: 4px; max-height: 7.5rem; overflow: auto; overscroll-behavior: contain; }
+.ck-roles { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; height: 100%; padding: 0 2px 2px; box-sizing: border-box; }
+.ck-roles-hint { margin: 0; font-size: 11px; flex: none; }
+.ck-roles-rail { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; align-content: flex-start; }
 .ck-roles-rail > .tooltip-anchor { display: flex; }
 .ck-role {
   display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px;

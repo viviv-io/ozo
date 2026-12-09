@@ -31,9 +31,17 @@ import type { Meters, SoundPatch } from './useSound';
 const EqEditor = lazy(() => import('./EqEditor'));
 const FLAT: BelebState = { ...EMPTY_STATE, bands: [] };
 
-/** The console's starting panes: the strips on the left, then the selected strip's EQ and its effects. */
-// the strips across the full width on top, the selected strip's EQ and effects side by side under them
-const MIXER_TILES: Tile = { kind: 'split', dir: 'column', ratio: 0.55, a: { kind: 'pane', id: 'strips' }, b: { kind: 'split', dir: 'row', ratio: 0.5, a: { kind: 'pane', id: 'eq' }, b: { kind: 'pane', id: 'fx' } } };
+/** Mixer starting panes (Visuals TileLayout pattern): Strips on top; Roles | Sound under them.
+ *  Pane heads expose Split right / Split down so EQ, Effects, and the rest dock H or V; dividers drag. */
+const MIXER_TILES: Tile = {
+  kind: 'split', dir: 'column', ratio: 0.48,
+  a: { kind: 'pane', id: 'strips' },
+  b: {
+    kind: 'split', dir: 'row', ratio: 0.42,
+    a: { kind: 'pane', id: 'roles' },
+    b: { kind: 'pane', id: 'sound' },
+  },
+};
 
 export const devicePanel = bottomPanel('ozo.streams.devices.v1', { height: 420 });
 
@@ -97,8 +105,9 @@ export function DeviceView({ s, change, meters, extras }: { s: StreamSound; chan
   const style = engine ? engineStyle(engine) : undefined;
   const summary = `${name}: EQ ${eq?.bands.length ? `${eq.bands.length} band${eq.bands.length === 1 ? '' : 's'}` : 'flat'}${slots.length ? ` → ${slots.map((x) => effectByType(x.type)?.name ?? x.type).join(' → ')}` : ''}`;
   const paneOpts = [
-    { value: 'strips', label: 'Strips' }, { value: 'eq', label: 'EQ' }, { value: 'fx', label: 'Effects' },
-    { value: 'sound', label: 'Sound' }, { value: 'automation', label: 'Automation' }, { value: 'murum', label: 'Murum' },
+    { value: 'strips', label: 'Strips' }, { value: 'roles', label: 'Roles' }, { value: 'sound', label: 'Sound' },
+    { value: 'eq', label: 'EQ' }, { value: 'fx', label: 'Effects' },
+    { value: 'automation', label: 'Automation' }, { value: 'murum', label: 'Murum' },
     { value: 'pops', label: 'Pops' }, { value: 'likes', label: 'Liked mixes' },
   ];
   const paneId = reveal?.id && paneOpts.some((o) => o.value === reveal.id) ? reveal.id : 'strips';
@@ -129,7 +138,8 @@ export function DeviceView({ s, change, meters, extras }: { s: StreamSound; chan
       }
       strip={<span className="dim dv-strip-line">{summary}</span>}
     >
-      <TileLayout label="Mixer panes" storageKey="ozo.streams.mixer.tiles:v2" initial={MIXER_TILES} stackBelow={720} reveal={reveal} showPick={false} hideHead panes={{
+      {/* Same TileLayout chrome as Visuals: pane heads with Split right / Split down + drag-dock; SplitPane dividers resize. */}
+      <TileLayout label="Mixer panes" storageKey="ozo.streams.mixer.tiles:v3" initial={MIXER_TILES} stackBelow={720} reveal={reveal} panes={{
         strips: { title: 'Strips', render: () => (
         <div className="dv-strips-pane">
           <HScroll label="Mixer strips">
@@ -154,9 +164,9 @@ export function DeviceView({ s, change, meters, extras }: { s: StreamSound; chan
               </button>
             </Tooltip>
           </HScroll>
-          <RoleSlots s={s} change={change} selected={sel} />
         </div>
         ) },
+        roles: { title: 'Roles', render: () => <RoleSlots s={s} change={change} selected={sel} /> },
         eq: { title: 'EQ', tools: <span className="dv-on" style={style}>{name}</span>, render: () => (
           <div className="dv-chain" style={style}>
           <section className="dv-device dv-eq" data-on={eq?.bands.length ? '' : undefined} aria-label={`${name}'s EQ`}>
