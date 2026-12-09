@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { fail, json, type Ctx } from '../../server/http';
 import { readConfig } from '../broadcast/config';
 import { APP } from '../library';
+import { applyLivePlatforms, liveDests } from '../../station-virtual/config';
+import { ozoStore } from '../../station-virtual/ozo';
 import { hostAllowed, originAllowed, tailnetName } from './access';
 import { pilot } from '../broadcast/pilot';
 
@@ -53,6 +55,40 @@ export async function routes({ req, p, m, url }: Ctx): Promise<Response | null> 
     const dirty = sh(['git', 'status', '--porcelain', '--', '.']).split('\n').filter(Boolean).length;
     if (!r) return json({ manager: false, rows: [], problems: [], gpu: null, build: sh(['git', 'rev-parse', '--short=10', 'HEAD']).trim(), dirty, ready: null });
     return json({ manager: true, dirty, ...(await r.json()) });
+  }
+  // Platform destinations (Twitch / YouTube / Kick): write virtual.json here so Go live picks them up without a
+  // manager code reload. An encode already running keeps its relays until Stop → Go live again.
+  const destHit = p.match(/^\/api\/streams\/([^/]+)\/destinations$/);
+  if (destHit && m === 'POST') {
+    if (!hostAllowed(url.hostname, false)) return fail('platform destinations work on this Mac only', 403);
+    let body: { platforms?: unknown };
+    try { body = await req.json(); } catch { return fail('send JSON', 400); }
+    const platforms = body.platforms;
+    if (!Array.isArray(platforms) || !platforms.every((x) => typeof x === 'string')) return fail('platforms must be a list of twitch / youtube / kick', 400);
+    const id = destHit[1]!;
+    const store = ozoStore();
+    const { streams } = store.read();
+    const cur = streams.find((s) => s.id === id);
+    if (!cur) return fail(`no stream ${id}`, 404);
+    const { spec: drafted, problem } = applyLivePlatforms(cur, platforms);
+    if (problem) return fail(problem, 409);
+    const v = store.validate(drafted);
+    if (!v.spec) return fail(v.problem ?? 'not a valid stream', 409);
+    store.write(streams.map((s) => (s.id === id ? v.spec! : s)));
+    pilot.touch('streams');
+    const live = await ask(`/streams/${id}/log`); // manager may be mid-live; destinations still apply next gate
+    void live;
+    const mode = await (async () => {
+      const r = await ask('/streams');
+      if (!r) return null;
+      const rows = (await r.json() as { rows?: { spec: { id: string }; status?: { mode?: string } | null }[] }).rows ?? [];
+      return rows.find((x) => x.spec.id === id)?.status?.mode ?? null;
+    })();
+    const plats = liveDests(v.spec);
+    const say = mode === 'live'
+      ? `${id} platforms saved: ${plats.join(' + ')} (applies on the next Go live — Stop first)`
+      : `${id} goes live to ${plats.join(' + ')}`;
+    return json({ ok: true, spec: v.spec, say, platforms: plats, appliesNextGoLive: mode === 'live' });
   }
   // everything else goes to the manager as it is (thumbnails come back as JPEG)
   const rest = p.slice('/api/streams'.length) || '';

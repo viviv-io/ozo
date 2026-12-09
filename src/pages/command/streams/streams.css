@@ -14,6 +14,9 @@
 .st-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
 .st-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .st-actions, .st-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.st-plats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 2px 0 4px; }
+.st-plats-label { font-size: 12px; margin-right: 2px; }
+.st-plats-note { font-size: 11px; }
 
 /* The hero: the stream's own picture at 16:9, as large as the column lets it be. */
 .st-thumb { aspect-ratio: 16 / 9; width: 100%; border-radius: 10px; overflow: hidden; background: #000; border: 1px solid var(--hairline-soft); }

@@ -251,6 +251,47 @@ export function target(s: VirtualStream, mode: 'test' | 'live', outDir: string, 
 /** Every platform a stream reaches live, its own first (a file stream is encoded as Twitch would be). */
 export const liveDests = (s: VirtualStream): LiveDest[] => [...new Set<LiveDest>([s.dest === 'file' ? 'twitch' : s.dest, ...(s.also ?? []).map((a) => a.dest)])];
 
+/** Preferred order when picking the stream's own dest from a platform set (Twitch first). */
+export const PLATFORM_ORDER: readonly LiveDest[] = ['twitch', 'youtube', 'kick'];
+
+/**
+ * Rebuild a stream's `dest` + `also` from the platforms the owner wants at Go live.
+ * Keeps Keychain key names and Kick ingest URLs from the previous spec. Applies on the next Go live (not mid-encode).
+ */
+export function applyLivePlatforms(s: VirtualStream, platforms: readonly string[]): { spec: VirtualStream; problem: string | null } {
+  const want = PLATFORM_ORDER.filter((p) => platforms.includes(p));
+  if (!want.length) return { spec: s, problem: 'pick at least one of Twitch, YouTube or Kick' };
+  const prevAlso = s.also ?? [];
+  const kickUrl = (s.dest === 'kick' ? s.url : null) ?? prevAlso.find((a) => a.dest === 'kick')?.url ?? null;
+  const keyFor = (d: LiveDest) => {
+    if (s.dest === d && s.key) return s.key;
+    return prevAlso.find((a) => a.dest === d)?.key ?? DEFAULT_KEY[d]!;
+  };
+  const urlFor = (d: LiveDest): string | null => {
+    if (d !== 'kick') return null;
+    if (!kickUrl) return null;
+    return kickUrl;
+  };
+  if (want.includes('kick') && !urlFor('kick')) {
+    return { spec: s, problem: 'Kick needs its Stream URL saved on this stream first (Add stream / virtual.json)' };
+  }
+  const primary = (want.includes(s.dest as LiveDest) ? s.dest as LiveDest : want[0]!);
+  const also: AlsoDest[] = want.filter((d) => d !== primary).map((d) => ({
+    dest: d,
+    key: keyFor(d),
+    url: urlFor(d),
+  }));
+  const next: VirtualStream = {
+    ...s,
+    dest: primary,
+    key: keyFor(primary),
+    url: primary === 'kick' ? urlFor('kick') : (primary === s.dest ? s.url : null),
+    ...(also.length ? { also } : { also: undefined }),
+  };
+  if (!also.length) delete next.also;
+  return { spec: next, problem: null };
+}
+
 /** Seconds the Holo layer may stay near black before the runner acts (swaps the look, or fails a pinned one). */
 export const DARK_SECONDS = 10;
 export { gpuBusy, health, treeUsage, type Health, type StreamStatus, type VirtualStatus } from './core/types';

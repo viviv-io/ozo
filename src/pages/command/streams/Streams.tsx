@@ -36,7 +36,7 @@ import { GENRES_ON_AIR } from '../../../../modules/broadcast/chat/owner';
 import { THEMES } from '../../../../modules/broadcast/layout';
 import { OVERLAY_PIECES, parseHide, toggleHide } from '../../../../modules/broadcast/overlayPick';
 import type { LookRow } from '../../../../modules/broadcast/looks';
-import { commandNeedsGenerate, DESTS, destInfo, fmtUptime, ingestUrlProblem, keychainCommand, lastOwnerLines, logNeedsGenerate, moreOwnerPills, ownerCheatSheet, ownerTypeaheadOptions, phraseOk, QUICK, stateTone, type Link, type Prepared, type Row, type Streams as Data } from './model';
+import { commandNeedsGenerate, DESTS, destInfo, fmtUptime, ingestUrlProblem, keychainCommand, lastOwnerLines, livePlatforms, logNeedsGenerate, moreOwnerPills, ownerCheatSheet, ownerTypeaheadOptions, phraseOk, QUICK, stateTone, type Dest, type Link, type Prepared, type Row, type Spec, type Streams as Data } from './model';
 import './streams.css';
 import StationsCard from '../stations/StationsCard';
 import ViewerSheet from '../cheatsheet/ViewerSheet';
@@ -391,7 +391,7 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu, part = 'all' }: { 
           <div className="st-title">
             <h2>{id}</h2>
             <Badge tone={st ? BADGE[stateTone(st)] : 'neutral'} dot>{st ? `${st.mode === 'live' ? 'LIVE · ' : 'test · '}${st.state}` : 'stopped'}</Badge>
-            <span className="dim" title={s.url ?? undefined}>→ {s.dest}{s.dest === 'kick' && s.url ? ` (${s.url.replace(/^rtmps?:\/\//, '').split('/')[0]})` : ''}{st?.uptime !== undefined ? ` · up ${fmtUptime(st.uptime)}` : ''}</span>
+            <span className="dim" title={s.url ?? undefined}>→ {livePlatforms(s).join(' + ') || s.dest}{st?.uptime !== undefined ? ` · up ${fmtUptime(st.uptime)}` : ''}</span>
           </div>
           <div className="st-actions">
             {!st ? <PrimaryButton onClick={() => void act(`${base}/start`)}>Start test</PrimaryButton> : <PillButton onClick={() => void act(`${base}/stop`)} danger>Stop</PillButton>}
@@ -401,10 +401,11 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu, part = 'all' }: { 
             {s.dest !== 'file' && st?.mode !== 'live' && <PillButton onClick={() => setLive(true)} disabled={!st?.thumbAt} title={!st?.thumbAt ? 'Start a test first: Go live shows its frame' : undefined}>Go live…</PillButton>}
           </div>
         </div>
+        {s.dest !== 'file' && <PlatformDests id={id} spec={s} live={st?.mode === 'live'} />}
         {stage}
         {below}
         <ConfirmDialog open={remove} title={`Remove ${id}?`} body="It comes out of the stream list (~/.config/ozo/virtual.json). Its recordings stay." confirmLabel="Remove" danger onCancel={() => setRemove(false)} onConfirm={() => { setRemove(false); void fetch(base, { method: 'DELETE' }).then(async (x) => { const j = await x.json().catch(() => ({})); toast(j.say ?? j.error ?? 'done', x.ok ? 'ok' : 'error'); }); }} />
-        {live && <GoLive id={id} dest={s.dest} base={base} build={build} dirty={dirty} onClose={() => setLive(false)} act={act} />}
+        {live && <GoLive id={id} spec={s} base={base} build={build} dirty={dirty} onClose={() => setLive(false)} act={act} />}
       </div>
     );
   }
@@ -414,7 +415,7 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu, part = 'all' }: { 
         <div className="st-title">
           <h2>{id}</h2>
           <Badge tone={st ? BADGE[stateTone(st)] : 'neutral'} dot>{st ? `${st.mode === 'live' ? 'LIVE · ' : 'test · '}${st.state}` : 'stopped'}</Badge>
-          <span className="dim" title={s.url ?? undefined}>→ {s.dest}{s.dest === 'kick' && s.url ? ` (${s.url.replace(/^rtmps?:\/\//, '').split('/')[0]})` : ''}{st?.uptime !== undefined ? ` · up ${fmtUptime(st.uptime)}` : ''}</span>
+          <span className="dim" title={s.url ?? undefined}>→ {livePlatforms(s).join(' + ') || s.dest}{st?.uptime !== undefined ? ` · up ${fmtUptime(st.uptime)}` : ''}</span>
         </div>
         <div className="st-actions">
           {!st ? <PrimaryButton onClick={() => void act(`${base}/start`)}>Start test</PrimaryButton> : <PillButton onClick={() => void act(`${base}/stop`)} danger>Stop</PillButton>}
@@ -424,9 +425,10 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu, part = 'all' }: { 
           {s.dest !== 'file' && st?.mode !== 'live' && <PillButton onClick={() => setLive(true)} disabled={!st?.thumbAt} title={!st?.thumbAt ? 'Start a test first: Go live shows its frame' : undefined}>Go live…</PillButton>}
         </div>
       </div>
+      {s.dest !== 'file' && <PlatformDests id={id} spec={s} live={st?.mode === 'live'} />}
       <Workbench label={id} stage={stage} below={below} inspector={inspector} inspectorWidth={340} />
       <ConfirmDialog open={remove} title={`Remove ${id}?`} body="It comes out of the stream list (~/.config/ozo/virtual.json). Its recordings stay." confirmLabel="Remove" danger onCancel={() => setRemove(false)} onConfirm={() => { setRemove(false); void fetch(base, { method: 'DELETE' }).then(async (x) => { const j = await x.json().catch(() => ({})); toast(j.say ?? j.error ?? 'done', x.ok ? 'ok' : 'error'); }); }} />
-      {live && <GoLive id={id} dest={s.dest} base={base} build={build} dirty={dirty} onClose={() => setLive(false)} act={act} />}
+      {live && <GoLive id={id} spec={s} base={base} build={build} dirty={dirty} onClose={() => setLive(false)} act={act} />}
     </GlassCard>
   );
 }
@@ -459,22 +461,79 @@ function OverlayPicks({ id, hide, running, onChange }: { id: string; hide: strin
   );
 }
 
+const LIVE_PLAT_OPTS: { value: Exclude<Dest, 'file'>; label: string }[] = [
+  { value: 'twitch', label: 'Twitch' },
+  { value: 'youtube', label: 'YouTube' },
+  { value: 'kick', label: 'Kick' },
+];
+
+/** Toggle which platforms this stream tees to on Go live. Saved to virtual.json; applies next Go live. */
+function PlatformDests({ id, spec, live }: { id: string; spec: Spec; live?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [on, setOn] = useState(() => livePlatforms(spec));
+  useEffect(() => setOn(livePlatforms(spec)), [spec]);
+  const toggle = async (plat: Exclude<Dest, 'file'>) => {
+    const next = on.includes(plat) ? on.filter((p) => p !== plat) : [...on, plat];
+    if (!next.length) { toast('Keep at least one platform', 'error'); return; }
+    setBusy(true);
+    setOn(next);
+    try {
+      const r = await post<{ say?: string }>(`/api/streams/${id}/destinations`, { platforms: next });
+      toast(r.say ?? `${id} → ${next.join(' + ')}`);
+    } catch (e) {
+      setOn(livePlatforms(spec));
+      toast(e instanceof Error ? e.message : 'Could not save platforms', 'error');
+    } finally { setBusy(false); }
+  };
+  return (
+    <div className="st-plats" role="group" aria-label={`Go live platforms for ${id}`}>
+      <span className="dim st-plats-label">Go live to</span>
+      {LIVE_PLAT_OPTS.map((p) => (
+        <PillButton key={p.value} size="sm" pressed={on.includes(p.value)} disabled={busy} onClick={() => void toggle(p.value)}
+          title={on.includes(p.value) ? `On — click to leave ${p.label} off for the next Go live` : `Off — click to include ${p.label} on the next Go live`}>
+          {p.label}
+        </PillButton>
+      ))}
+      {live && <span className="dim st-plats-note">Saved for next Go live (Stop first to leave the current encode)</span>}
+    </div>
+  );
+}
+
 /** Go live: the exact frame the challenge is tied to, the build that would go out, and a box where the owner types the
  *  phrase himself. Nothing is sent until the manager checks the answer. */
-function GoLive({ id, dest, base, build, dirty, onClose, act }: { id: string; dest: string; base: string; build: string; dirty: number; onClose: () => void; act: (p: string, b?: unknown) => Promise<boolean> }) {
+function GoLive({ id, spec, base, build, dirty, onClose, act }: { id: string; spec: Spec; base: string; build: string; dirty: number; onClose: () => void; act: (p: string, b?: unknown) => Promise<boolean> }) {
   const [c, setC] = useState<Prepared | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
+  const [plats, setPlats] = useState(() => livePlatforms(spec));
   const prepare = useCallback(() => { setC(null); setErr(null); setTyped(''); post<Prepared>(`${base}/live/prepare`).then(setC).catch((e) => setErr((e as Error).message)); }, [base]);
   useEffect(prepare, [prepare]);
-  const ok = c !== null && phraseOk(typed, c.phrase);
+  const ok = c !== null && phraseOk(typed, c.phrase) && plats.length > 0;
+  const go = async () => {
+    try {
+      await post(`/api/streams/${id}/destinations`, { platforms: plats });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Could not save platforms'); return;
+    }
+    const done = await act(`${base}/live`, { nonce: c!.nonce, typed, frameAt: c!.frameAt });
+    if (done) onClose();
+  };
   return (
-    <Dialog open title={`Go live: ${id} → ${dest}`} onClose={onClose} closeButton width={640}
-      actions={<><PillButton onClick={onClose}>Cancel</PillButton><PillButton onClick={prepare}>New frame</PillButton><PrimaryButton danger disabled={!ok} onClick={() => void act(`${base}/live`, { nonce: c!.nonce, typed, frameAt: c!.frameAt }).then((done) => done && onClose())}>Go live</PrimaryButton></>}>
+    <Dialog open title={`Go live: ${id} → ${plats.join(' + ') || '…'}`} onClose={onClose} closeButton width={640}
+      actions={<><PillButton onClick={onClose}>Cancel</PillButton><PillButton onClick={prepare}>New frame</PillButton><PrimaryButton danger disabled={!ok} onClick={() => void go()}>Go live</PrimaryButton></>}>
       {err && <p className="st-error">{err}</p>}
+      <div className="st-plats" role="group" aria-label="Platforms for this Go live">
+        <span className="dim st-plats-label">Platforms</span>
+        {LIVE_PLAT_OPTS.map((p) => (
+          <PillButton key={p.value} size="sm" pressed={plats.includes(p.value)}
+            onClick={() => setPlats((cur) => cur.includes(p.value) ? cur.filter((x) => x !== p.value) : [...cur, p.value])}>
+            {p.label}
+          </PillButton>
+        ))}
+      </div>
       {c && <div className="st-live">
         <img src={`data:image/jpeg;base64,${c.frame}`} alt={`The frame that goes out first: ${id} at ${new Date(c.frameAt).toLocaleTimeString()}`} width={480} height={270} />
-        <p>This is what {dest} gets, from build <b>{c.build}</b>{dirty || c.build !== build ? <span className="st-warn"> (the checkout has uncommitted changes: what runs is the working copy)</span> : null}. Frame from {new Date(c.frameAt).toLocaleTimeString()}; the answer holds for two minutes.</p>
+        <p>This is what {plats.join(' + ') || 'the platforms'} get, from build <b>{c.build}</b>{dirty || c.build !== build ? <span className="st-warn"> (the checkout has uncommitted changes: what runs is the working copy)</span> : null}. Frame from {new Date(c.frameAt).toLocaleTimeString()}; the answer holds for two minutes.</p>
         <TextField label={`Type: ${c.phrase}`} value={typed} onChange={setTyped} placeholder={c.phrase} />
       </div>}
     </Dialog>

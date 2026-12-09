@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { StreamStatus } from '../../../../station-virtual/core/types';
 import { DEFAULT_KEY, DESTS as CONFIG_DESTS, NEEDS_URL } from '../../../../station-virtual/config';
 import { ownerCommands } from '../../../../modules/broadcast/chat/registry';
-import { audioShare, capInfo, commandNeedsGenerate, DESTS, destInfo, fmtUptime, ingestUrlProblem, keychainCommand, lastOwnerLines, logNeedsGenerate, moreOwnerPills, ownerCheatSheet, ownerHead, ownerTypeaheadOptions, phraseOk, pictureInfo, platformControl, QUICK } from './model';
+import { audioShare, capInfo, commandNeedsGenerate, DESTS, destInfo, fmtUptime, ingestUrlProblem, keychainCommand, lastOwnerLines, livePlatforms, logNeedsGenerate, moreOwnerPills, ownerCheatSheet, ownerHead, ownerTypeaheadOptions, phraseOk, pictureInfo, platformControl, QUICK } from './model';
 
 const st = (o: Partial<StreamStatus>): StreamStatus => ({ id: 'a', dest: 'file', theme: 'D', lockup: 'L3', genre: null, mode: 'test', state: 'recording', target: 'file', error: null, kbps: 0, outKbps: null, pageFps: 30, encFps: null, speed: null, drops: 0, audioDb: null, silentFor: 0, cpu: 0, rssMB: 0, look: null, holoLuma: null, holoSpread: null, swapped: [], ...o });
 
@@ -39,6 +39,8 @@ describe('Streams page read-outs', () => {
     expect(ingestUrlProblem('https://kick.com/app')).not.toBeNull();
     expect(ingestUrlProblem('rtmps://abc.global-contribute.live-video.net/app/sk_us-west-2_FAKE')).toContain('stream key');
     expect(ingestUrlProblem('rtmps://abc.global-contribute.live-video.net/app/')).toBeNull();
+    expect(livePlatforms({ dest: 'twitch', also: [{ dest: 'kick', key: 'k' }, { dest: 'youtube', key: 'y' }] })).toEqual(['twitch', 'kick', 'youtube']);
+    expect(livePlatforms({ dest: 'file' })).toEqual([]);
   });
   test('owner command catalog: pills, typeahead and cheat sheet stay on the registry', () => {
     expect(ownerHead('!genre jungle')).toBe('genre');
