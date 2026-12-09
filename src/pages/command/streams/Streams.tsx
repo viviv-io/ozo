@@ -13,25 +13,22 @@
 // Viewer commands) and Add stream. Every section is a maia-ui Collapsible that remembers open or closed, in an element
 // with the id cockpit-<name>. Pop out opens the cockpit's controls alone (#/command/streams/cockpit, CockpitPage.tsx).
 // The Picture tab previews picks locally and applies them only on Apply (PicturePicker.tsx).
-import { useCallback, useEffect, useState } from 'react';
-import { Badge, CodeBlock, Collapsible, Combobox, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Select, ShareLink, Tabs, TextField, Toggle, Workbench, type Option, PanelGrid, PanelGridItem, TileLayout, type Tile } from 'maia-ui';
-import { LiveControls, MonitorButton, PopOutButton, TuneSound } from './CockpitControls';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { Badge, CodeBlock, Collapsible, Combobox, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Select, ShareLink, Tabs, TextField, Toggle, Tooltip, Workbench, type Option, PanelGrid, PanelGridItem, TileLayout, type Tile } from 'maia-ui';
+import { MonitorButton, PopOutButton, YouTubeControlButton } from './CockpitControls';
 import { MonitorDock } from './MonitorDock';
-import { DeviceToggle } from './DeviceView';
+import { useMixerPanes } from './DeviceView';
 import { StreamHealth } from './StreamHealth';
 import { StreamBackdrop } from './StreamBackdrop';
 import { SteerSwitch } from './SteerSwitch';
 import { VisualsPanel } from './VisualsPanel';
 import { JamSection } from './JamPanel';
-import { PopsLauncher } from './PopsLauncher';
 import AutopilotCard from '../autopilot/AutopilotCard';
 import BlendPanel from '../blend/BlendPanel';
-import { useEngineMeters } from './useSound';
 import { SECTIONS } from './cockpit';
 import { useJam } from './JamPanel';
-import { CockpitSection } from './Section';
 import { PicturePicker } from './PicturePicker';
-import { useStreamSound } from './useSound';
+import { useEngineMeters, useLeadVoices, useSoundLikes, useStreamSound } from './useSound';
 import { get, post, toast } from '../../../api';
 import { Page } from '../../../ui/bits';
 import { GENRES_ON_AIR } from '../../../../modules/broadcast/chat/owner';
@@ -48,6 +45,45 @@ const OWNER_OPTS = ownerTypeaheadOptions();
 const MORE_PILLS = moreOwnerPills();
 const OWNER_SHEET = ownerCheatSheet();
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Fold Live out of the cockpit TileLayout so Mixer gets the room; Monitor / Pop out keep the picture (8 Dec 2026). */
+const LIVE_FOLD_KEY = 'ozo.streams.cockpit:liveFolded';
+type LiveFold = { folded: boolean; dismissN: number; kick: { id: 'live'; n: number } | null; subs: Set<() => void> };
+const Glive = globalThis as unknown as { __ozoStreamsLive?: LiveFold };
+const streamsLive = (Glive.__ozoStreamsLive ??= {
+  folded: (() => { try { return localStorage.getItem(LIVE_FOLD_KEY) === '1'; } catch { return false; } })(),
+  dismissN: 0,
+  kick: null,
+  subs: new Set(),
+});
+function bumpLive() { for (const f of streamsLive.subs) f(); }
+function setLiveFolded(folded: boolean) {
+  streamsLive.folded = folded;
+  if (folded) { streamsLive.dismissN += 1; streamsLive.kick = null; }
+  else streamsLive.kick = { id: 'live', n: (streamsLive.kick?.n ?? 0) + 1 };
+  try { localStorage.setItem(LIVE_FOLD_KEY, folded ? '1' : '0'); } catch { /* private mode */ }
+  bumpLive();
+}
+function clearLiveKick() {
+  if (!streamsLive.kick) return;
+  streamsLive.kick = null;
+  bumpLive();
+}
+function useLiveFold() {
+  return useSyncExternalStore((cb) => { streamsLive.subs.add(cb); return () => streamsLive.subs.delete(cb); }, () => streamsLive, () => streamsLive);
+}
+function FoldLiveToggle() {
+  const live = useLiveFold();
+  return (
+    <Tooltip content={live.folded ? 'Bring Live back into the cockpit' : 'Fold Live away so Mixer has the room — use Monitor or Pop out for the stream picture'}>
+      <PillButton pressed={!live.folded} onClick={() => setLiveFolded(!live.folded)}>{live.folded ? 'Show Live' : 'Fold Live'}</PillButton>
+    </Tooltip>
+  );
+}
+function StreamsMonitor({ rows }: { rows: Row[] }) {
+  const live = useLiveFold();
+  return <MonitorDock rows={rows} force={live.folded} />;
+}
 
 const AUTO = '';
 const THEME_OPTS: Option<string>[] = THEMES.map((t) => ({ value: t.id, label: `${t.id} · ${t.name}` }));
@@ -80,42 +116,61 @@ export default function Streams() {
   }, []);
   const act = async (path: string, body: unknown = {}) => { try { const r = await post<{ say?: string }>(path, body); if (r.say) toast(r.say); await load(); return true; } catch (e) { toast((e as Error).message, 'error'); return false; } };
 
-  const [arrange, setArrange] = useState(false);
   const running = d?.rows.filter((r) => r.status).length ?? 0;
   const snd = useStreamSound();
   const meters = useEngineMeters();
+  const voices = useLeadVoices();
+  const likes = useSoundLikes();
+  const mixer = useMixerPanes({
+    s: snd.sound,
+    change: snd.change,
+    meters,
+    extras: { voices, connected: snd.connected, likes, load: (l) => void snd.replace(l.sound) },
+  });
+  const liveFold = useLiveFold();
+  // Persist Fold Live across reload: apply dismiss once when the saved state is folded.
+  useEffect(() => {
+    if (liveFold.folded && liveFold.dismissN === 0) setLiveFolded(true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // starfield's background follows the stream on air (else the first running one): its look, its folof, its sound
   const onAir = d?.rows.find((r) => r.status?.mode === 'live') ?? d?.rows.find((r) => r.status) ?? null;
-  // the stream the middle panes show: the one on air, else the first running, else the first
+  // the stream the cockpit panes show: the one on air, else the first running, else the first
   const main = onAir ?? d?.rows[0] ?? null;
   const jam = useJam(d?.rows);
   const live = d?.rows.filter((r) => r.status?.mode === 'live' && r.status.state === 'recording') ?? [];
   const streamMeta = d
     ? `${d.rows.length} stream${d.rows.length === 1 ? '' : 's'} · ${running} running${d.gpu !== null ? ` · GPU ${d.gpu}%` : ''} · ${d.build || '—'}${d.dirty ? ` +${d.dirty}` : ''}`
     : 'Loading…';
+  // Fold Live dismisses the live tile; Show Live kicks a one-shot reveal, then mixer.reveal owns the prop again.
+  const dismiss = liveFold.folded ? { id: 'live', n: liveFold.dismissN } : null;
+  const reveal = liveFold.kick ?? mixer.reveal;
+  useEffect(() => {
+    if (!liveFold.kick) return;
+    // Let TileLayout's reveal effect consume the kick before clearing (same tick is too soon).
+    const t = window.setTimeout(() => clearLiveKick(), 50);
+    return () => window.clearTimeout(t);
+  }, [liveFold.kick?.n]);
   return (
     <Page wide head={false} title="Streams">
       {/* The Streams loupe (⌘K on this page): it jumps to the sections by their ids, cockpit-<name> (cockpit.ts). */}
       <StreamsLoupe />
       {onAir && <StreamBackdrop look={onAir.status?.look ?? onAir.spec.look ?? null} folof={onAir.spec.folof ?? null} meters={meters} />}
-      {d && <MonitorDock rows={d.rows} />}
+      {d && <StreamsMonitor rows={d.rows} />}
       {d && !d.manager && <GlassCard variant="panel" className="st-banner"><p>The stream manager isn't running. It holds the browsers and encoders, so streams keep going when the dev server restarts.</p><PrimaryButton onClick={() => void act('/api/streams/manager')}>Start the manager</PrimaryButton></GlassCard>}
       {d?.ready && <GlassCard variant="panel" className="st-banner"><p>{d.ready}</p></GlassCard>}
       {d && d.problems.length > 0 && <GlassCard variant="panel" className="st-banner"><p>Config: {d.problems.join(' · ')}</p></GlassCard>}
-      {/* Sticky sub-header under starfield nav: autopilot + stream meta + page actions (no tall page-head). */}
+      {/* Sticky sub-header: autopilot + Fold Live / Monitor / Pop out + mixer rail tools. */}
       <div className="st-apilot">
         <AutopilotCard
           bar
           meta={streamMeta}
-          actions={<><DeviceToggle /><MonitorButton /><PopOutButton /><PillButton size="sm" onClick={() => { location.hash = '#/command/broadcast'; }}>Broadcast</PillButton></>}
+          actions={<><FoldLiveToggle /><MonitorButton /><PopOutButton /><YouTubeControlButton />{mixer.tools}<PillButton size="sm" onClick={() => { location.hash = '#/command/broadcast'; }}>Broadcast</PillButton></>}
         />
       </div>
-      {/* Every panel on one grid the owner arranges (8 Dec 2026: "let me move around the panels ... resize and adjust them"). */}
-      {/* the middle: Live + Queued stack on the left (split down for more Visual controls room), Visual controls on the right;
-          TileLayout already lets the owner re-dock Live/Queued horizontally or vertically. */}
-      <div className="st-middle">
+      {/* One TileLayout for the whole cockpit (Live + Visuals + Mixer): Split right / Split down / drag-dock H or V. */}
+      <div className="st-cockpit">
         {d?.manager && d.rows.length === 0 && <EmptyState title="No streams yet">Add one: it renders headless and records to a local file until you take it live.</EmptyState>}
-        {main && <TileLayout label="Visuals" storageKey="ozo.streams.middle.tiles:v2" initial={MIDDLE_TILES} stackBelow={760} panes={{
+        {main && <TileLayout label="Streams cockpit" storageKey="ozo.streams.cockpit.tiles:v1" initial={COCKPIT_TILES} stackBelow={760} reveal={reveal} dismiss={dismiss} pickMode="free" panes={{
           live: { title: 'Live', tools: <span className="dim st-pane-on">{main.spec.id}</span>, render: () => <StreamCard r={main} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} part="live" /> },
           queue: { title: 'Queued', render: () => <StreamCard r={main} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} part="queue" /> },
           controls: { title: 'Visual controls', render: () => (
@@ -126,7 +181,6 @@ export default function Streams() {
             </div>
           ) },
           blend: { title: 'Genre blend', render: () => <BlendPanel flat /> },
-          pops: { title: 'Pops', render: () => <PopsLauncher /> },
           jam: { title: 'Jam', render: () => <JamSection sender={jam} running={running} /> },
           stations: { title: 'Stations', render: () => <StationsCard section onAir={live.length > 0} /> },
           viewer: { title: 'Viewer commands', render: () => <ViewerSheet section /> },
@@ -137,9 +191,10 @@ export default function Streams() {
               <PhoneLink link={link} />
             </div>
           ) },
+          ...mixer.panes,
         }} />}
+        {mixer.menu}
       </div>
-      <TuneSound snd={snd} />
     </Page>
   );
 }
@@ -167,12 +222,24 @@ const GRID_LAYOUTS = {
   },
 };
 
-/** The middle's starting panes: Live stacked over Queued on the left (~40%), Visual controls on the right (more room).
- *  Drag a pane edge or use Split down / Split right to re-dock Live and Queued horizontally or vertically. */
-const MIDDLE_TILES: Tile = {
-  kind: 'split', dir: 'row', ratio: 0.4,
-  a: { kind: 'split', dir: 'column', ratio: 0.55, a: { kind: 'pane', id: 'live' }, b: { kind: 'pane', id: 'queue' } },
-  b: { kind: 'pane', id: 'controls' },
+/** Whole cockpit starting tree (Visuals TileLayout pattern): Live | Pops on top, Mixer Strips / EQ / Roles below.
+ *  Split right / Split down / drag-dock to put Mixer beside Live (H) or restack (V). Fold Live closes the live tile. */
+const COCKPIT_TILES: Tile = {
+  kind: 'split', dir: 'column', ratio: 0.42,
+  a: {
+    kind: 'split', dir: 'row', ratio: 0.55,
+    a: { kind: 'pane', id: 'live' },
+    b: { kind: 'pane', id: 'pops' },
+  },
+  b: {
+    kind: 'split', dir: 'column', ratio: 0.48,
+    a: { kind: 'pane', id: 'strips' },
+    b: {
+      kind: 'split', dir: 'row', ratio: 0.48,
+      a: { kind: 'pane', id: 'roles' },
+      b: { kind: 'pane', id: 'eq' },
+    },
+  },
 };
 
 type Pane = 'picture' | 'overlays' | 'commands';

@@ -1,13 +1,15 @@
 // The cockpit's Pops launcher: the pops worth having beside a live stream, one button each (it opens or closes the pop
 // in ozo's one dock deck, the same as fetef's "Open the … pop"), and the pops panel for every other one. A pop shows
 // only once it is registered (the shell, or starfield's StationPops, registers them), so the list fills in as they load.
+// Effect pops in STREAM_POPS (e.g. fx-analogfilter) also drag onto mixer strips — same session as PopsRail.
 import { useSyncExternalStore } from 'react';
-import { PillButton } from 'maia-ui';
+import { PillButton, Tooltip } from 'maia-ui';
 import { Glyph } from '../../../ui/glyphs';
 import { ozoDock } from '../../../../modules/dock/ozo';
 import { pops } from '../../../../modules/pops/registry';
 import { popsPanel } from '../../../../modules/pops/PopsPanel';
 import { jumpToSection } from './Section';
+import { beginFxDrag, effectTypeOfPop, endFxDrag } from './PopsRail';
 
 /** The stream's pops, in this order: punup (the mess tool), Capture, the folof look, the analog filter, kekek, lopol, the radio. */
 export const STREAM_POPS = ['mess', 'capture', 'folof', 'fx-analogfilter', 'kekek', 'lopol', 'radio'] as const;
@@ -25,7 +27,26 @@ export function PopsLauncher() {
         <div className="ck-pops-row" role="group" aria-label="Pops">
           {shown.map((p) => {
             const open = deck.item(p.id).open;
-            return <PillButton key={p.id} size="sm" pressed={open} title={`${open ? 'Close' : 'Open'} the ${p.title} pop: ${p.line}`} onClick={() => deck.toggle(p.id)}><Glyph name={p.glyph ?? 'pop'} size={12} /> {p.title}</PillButton>;
+            const fxType = effectTypeOfPop(p.id);
+            const tip = fxType
+              ? `${p.title}: drag onto a strip with an FX bus, or click to ${open ? 'close' : 'open'} the pop`
+              : `${open ? 'Close' : 'Open'} the ${p.title} pop: ${p.line}`;
+            return (
+              <Tooltip key={p.id} content={tip} side="top">
+                <PillButton
+                  size="sm"
+                  pressed={open}
+                  title={tip}
+                  draggable={!!fxType}
+                  className={fxType ? 'ck-pops-fx-drag' : undefined}
+                  onDragStart={fxType ? (ev) => beginFxDrag(fxType, ev.dataTransfer) : undefined}
+                  onDragEnd={fxType ? () => endFxDrag() : undefined}
+                  onClick={() => deck.toggle(p.id)}
+                >
+                  <Glyph name={p.glyph ?? 'pop'} size={12} /> {p.title}
+                </PillButton>
+              </Tooltip>
+            );
           })}
         </div>
       )}
@@ -36,7 +57,7 @@ export function PopsLauncher() {
         <PillButton size="sm" onClick={() => popsPanel().toggle()}>All pops…</PillButton>
         <PillButton size="sm" onClick={() => deck.toggleAll()} title="Hide or show every pop (H)">Hide or show all</PillButton>
       </div>
-      <p className="dim ck-note">Pops play through this window's own sound, not the stream's.</p>
+      <p className="dim ck-note">Pops play through this window's own sound, not the stream's. Effect glyphs above drag onto strips; punup / Capture open their tools.</p>
     </div>
   );
 }

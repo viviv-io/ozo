@@ -8,7 +8,7 @@ import { Suspense, lazy, useMemo, useState } from 'react';
 import { Badge, ChannelStrip, Checkbox, Collapsible, Combobox, ConfirmDialog, ContextMenu, PillButton, PrimaryButton, Select, Slider, StarIcon, TextField, Toggle, Tooltip, type Option } from 'maia-ui';
 import { StripFx } from './StripFx';
 import { ENGINE_DRAG_TYPE } from './RoleSlots';
-import { FX_DRAG_TYPE, addEffectTo } from './PopsRail';
+import { addEffectTo, isFxDrag, readFxDrag } from './PopsRail';
 import { ENGINES as GLYPHS } from '../../../brand/engine-icons/engines';
 import { MonoGlyph } from '../../../brand/engine-icons/MonoGlyph';
 import {
@@ -118,40 +118,44 @@ export function MixerStrips({ s, change, meters, selected, onSelect }: { s: Stre
             style={engineStyle(e.id)}
             title={e.what}
             onClick={(ev) => { if ((ev.target as HTMLElement).closest('.channel-strip-name, .ck-strip-what, .channel-strip-head')) onSelect(e.id); }}
-            draggable
-            onDragStart={(ev) => {
-              if ((ev.target as HTMLElement).closest('button, input, [role="slider"], .fader, .knob, .ck-fx')) {
-                ev.preventDefault();
-                return;
-              }
-              ev.dataTransfer.setData(ENGINE_DRAG_TYPE, e.id);
-              ev.dataTransfer.setData('text/plain', e.id);
-              ev.dataTransfer.effectAllowed = 'move';
-            }}
             onDragOver={(ev) => {
-              if (!FX_STRIPS.includes(e.id) || !ev.dataTransfer.types.includes(FX_DRAG_TYPE)) return;
+              if (!FX_STRIPS.includes(e.id) || !isFxDrag(ev.dataTransfer)) return;
               ev.preventDefault();
               ev.dataTransfer.dropEffect = 'copy';
             }}
             onDrop={(ev) => {
               if (!FX_STRIPS.includes(e.id)) return;
-              const type = ev.dataTransfer.getData(FX_DRAG_TYPE) || ev.dataTransfer.getData('text/plain');
+              const type = readFxDrag(ev.dataTransfer);
               if (!type) return;
               ev.preventDefault();
               addEffectTo(s, change, e.id, type);
             }}
           >
+            {/* Drag only from this grip — fader / name / EQ must not start a strip move (8 Dec 2026). */}
+            <div
+              className="ck-strip-grip"
+              draggable
+              title={`Drag ${e.name} onto a MIDI role`}
+              aria-label={`Drag ${e.name} onto a role`}
+              onDragStart={(ev) => {
+                ev.stopPropagation();
+                ev.dataTransfer.setData(ENGINE_DRAG_TYPE, e.id);
+                ev.dataTransfer.setData('text/plain', e.id);
+                ev.dataTransfer.effectAllowed = 'move';
+              }}
+            />
             <ChannelStrip name={e.name} icon={glyphFor(e.id)} level={meters?.[e.id] ?? null} still={still}
               fader={{ value: x.level, min: 0, max: 2, step: 0.01, defaultValue: 1, display: x.on ? times(x.level) : 'off', onChange: (level) => change({ engines: { [e.id]: { level } } }) }}
               mute={{ on: !x.on, onChange: (m) => change({ engines: { [e.id]: { on: !m } } }) }}
               inserts={<>
                 <Tooltip content={eq?.bands.length ? `${e.name}'s EQ: ${eq.bands.length} band${eq.bands.length === 1 ? '' : 's'}` : `Add an EQ to ${e.name}`} side="top">
                   <PillButton size="sm" pressed={selected === e.id} className="ck-eq-btn" aria-label={`Show ${e.name}'s EQ and effects`} onClick={() => onSelect(e.id)}>
-                    {eq?.bands.length ? <EqThumb state={eq} color={engineColor(e.id)} w={48} h={14} /> : 'EQ'}
+                    {eq?.bands.length ? <EqThumb state={eq} color={engineColor(e.id)} w={48} h={12} /> : 'EQ'}
                   </PillButton>
                 </Tooltip>
-                {FX_STRIPS.includes(e.id) && <StripFx engine={e.id} name={e.name} s={s} change={change} />}</>
-              } />
+                {/* Spacer when this engine has no FX bus — keeps + / fader rows aligned with FX strips. */}
+                {FX_STRIPS.includes(e.id) ? <StripFx engine={e.id} name={e.name} s={s} change={change} /> : <div className="ck-fx-spacer" aria-hidden="true" />}
+              </>} />
           </div>
         );
       })}

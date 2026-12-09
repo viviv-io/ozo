@@ -17,7 +17,7 @@ const readOpen = () => { try { return localStorage.getItem(KEY) !== '0'; } catch
 const AT_KEY = 'ozo.streams.monitorDock:at';
 const readAt = (): 'corner' | 'top' => { try { return localStorage.getItem(AT_KEY) === 'top' ? 'top' : 'corner'; } catch { return 'corner'; } };
 
-export function MonitorDock({ rows }: { rows: Row[] }) {
+export function MonitorDock({ rows, force = false }: { rows: Row[]; /** When Streams is folded, show even if thumbs would still "intersect". */ force?: boolean }) {
   const [open, setOpen] = useState(readOpen);
   const [at, setAt] = useState(readAt);
   const flip = () => setAt((a) => { const n = a === 'top' ? 'corner' : 'top'; try { localStorage.setItem(AT_KEY, n); } catch { /* private mode */ } return n; });
@@ -25,8 +25,10 @@ export function MonitorDock({ rows }: { rows: Row[] }) {
   const running = rows.filter((r) => r.status);
   useEffect(() => { if (!open || !running.length) return; const t = setInterval(() => setTick((n) => n + 1), 1000); return () => clearInterval(t); }, [open, running.length]);
   // Shown only while no stream's own picture is in view: on top of the page the big picture is right there.
+  // `force` (Fold streams) keeps the dock up so the owner can still watch while Mixer has the room.
   const [away, setAway] = useState(false);
   useEffect(() => {
+    if (force) { setAway(true); return; }
     if (typeof IntersectionObserver === 'undefined') { setAway(true); return; }
     const seen = new Set<Element>();
     const io = new IntersectionObserver((es) => { for (const e of es) { if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); } setAway(seen.size === 0); });
@@ -34,7 +36,7 @@ export function MonitorDock({ rows }: { rows: Row[] }) {
     watch();
     const t = setInterval(watch, 5000); // cards come and go as streams start and stop
     return () => { clearInterval(t); io.disconnect(); };
-  }, []);
+  }, [force]);
   const toggle = () => setOpen((o) => { try { localStorage.setItem(KEY, o ? '0' : '1'); } catch { /* private mode */ } return !o; });
   if (!running.length || !away) return null;
   const line = running.map((r) => `${r.spec.id} ${r.status!.mode === 'live' ? 'LIVE' : 'test'}`).join(' · ');
