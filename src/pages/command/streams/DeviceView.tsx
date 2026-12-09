@@ -10,6 +10,8 @@
 // there across the full width, folding to a strip and resizing, never floating or closed.
 import { Suspense, lazy, useState, useSyncExternalStore } from 'react';
 import { BottomPanel, bottomPanel, Combobox, ContextMenu, Knob, PillButton, Select, TileLayout, Toggle, Tooltip, type ContextMenuSection, type Tile } from 'maia-ui';
+import { jamRelay } from '../../../../modules/kekek/airTx';
+import { jamLocalEnabled, jamLocalSubscribe, jamLocalVersion, jamSettings, jamStart } from '../../../../modules/kekek/jamSound';
 import { HScroll } from './HScroll';
 import { RoleSlots } from './RoleSlots';
 import { EFFECTS, FAMILIES, effectByType } from '../../../../modules/fx/effects/index';
@@ -120,6 +122,7 @@ export function DeviceView({ s, change, meters, extras }: { s: StreamSound; chan
             limit={20}
           />
           <StripSize />
+          <HearHere />
           <SoundsGood onLike={extras.likes.like} compact />
         </span>
       }
@@ -244,6 +247,37 @@ function StripSize() {
         </Tooltip>
       ))}
     </span>
+  );
+}
+
+/** Zero-delay local jam monitor (same path as kekek “Hear myself here”): interactive latency, not the late stream loopback. */
+function HearHere() {
+  useSyncExternalStore(jamRelay.subscribe, jamRelay.version, jamRelay.version);
+  const air = jamRelay.get();
+  useSyncExternalStore(air?.subscribe ?? (() => () => {}), air?.version ?? (() => 0), () => 0);
+  useSyncExternalStore(jamLocalSubscribe, jamLocalVersion, jamLocalVersion);
+  // Streams attaches a jam sender via useJam; without one, fall back to jamSound's localOn flag.
+  const on = air ? air.opts.hear !== 'stream' : jamSettings().localOn;
+  const tip = on
+    ? 'Local monitor on — jam / keys at interactive latency (not the delayed stream)'
+    : 'Local monitor off — listen through the stream’s Hear it here (late)';
+  return (
+    <Tooltip content={tip} side="top">
+      <PillButton
+        size="sm"
+        pressed={on}
+        aria-pressed={on}
+        aria-label="Hear Here"
+        title={tip}
+        onClick={() => {
+          void jamStart();
+          if (air) air.setOpts({ hear: on ? 'stream' : 'local' });
+          else jamLocalEnabled(!on);
+        }}
+      >
+        Hear Here
+      </PillButton>
+    </Tooltip>
   );
 }
 
