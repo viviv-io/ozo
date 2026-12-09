@@ -60,10 +60,18 @@ export default function Streams() {
   const [looks, setLooks] = useState<Option<string>[]>([{ value: AUTO, label: 'Rotation' }]);
   const [link, setLink] = useState<Link | null>(null);
   const [tick, setTick] = useState(0);
-  // Keep the last good payload on a failed poll: clearing `d` blanked the whole cockpit after first paint ("shows then vanishes").
+  // Keep the last good payload on a failed poll, and on a soft miss: when the manager is briefly unreachable the proxy
+  // answers 200 with manager:false and rows:[] — replacing a live cockpit with that looked like a mid-session vanish.
   const load = useCallback(async () => {
-    try { setD(await get<Data>('/api/streams')); }
-    catch (e) { toast((e as Error).message, 'error'); }
+    try {
+      const next = await get<Data>('/api/streams');
+      setD((prev) => {
+        if (prev?.rows.some((r) => r.status) && !next.manager && next.rows.length === 0) {
+          return { ...prev, manager: false, ready: next.ready ?? prev.ready, build: next.build || prev.build, dirty: next.dirty };
+        }
+        return next;
+      });
+    } catch (e) { toast((e as Error).message, 'error'); }
   }, []);
   useEffect(() => { void load(); const t = setInterval(() => { void load(); setTick((n) => n + 1); }, 3000); return () => clearInterval(t); }, [load]);
   useEffect(() => {

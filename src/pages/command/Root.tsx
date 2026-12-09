@@ -1,10 +1,11 @@
 // The Command center's route (#/command). Its places: #/command/privacy, the Umbra audit page (dev build only, so no
 // built flavour carries it or the card; the bundler drops both where __OZO_DEV__ is false), and #/command/broadcast.
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { useRoute } from '../../router';
 import Command from '../Command';
 import Board from './board/Board';
 import ApproveInbox from './inbox/ApproveInbox';
+import { RouteErrorBoundary } from '../../ui/RouteError';
 
 const Privacy = __OZO_DEV__ ? lazy(() => import('./Privacy')) : null;
 const PrivacyCard = __OZO_DEV__ ? lazy(() => import('./PrivacyCard')) : null;
@@ -74,11 +75,14 @@ export default function CommandRoot() {
   if (Health && sub.startsWith('/health')) return <Suspense fallback={null}><Health /></Suspense>;
   if (Scripts && sub.startsWith('/scripts')) return <Suspense fallback={null}><Scripts /></Suspense>;
   if (Folof && sub.startsWith('/folof')) return <Suspense fallback={null}><Folof /></Suspense>;
-  // Visible fallback: `null` looked like a vanished Streams page while the lazy chunk loaded (or reloaded under HMR).
+  // Visible fallback + error island: a late child throw must not blank the shell (shows-then-vanishes).
   const streamsWait = <p className="faint st-loading">Loading Streams…</p>;
-  if (StreamsMonitor && sub.startsWith('/streams/monitor')) return <Suspense fallback={streamsWait}><StreamsMonitor /></Suspense>;
-  if (StreamsCockpit && sub.startsWith('/streams/cockpit')) return <Suspense fallback={streamsWait}><StreamsCockpit /></Suspense>;
-  if (Streams && sub.startsWith('/streams')) return <Suspense fallback={streamsWait}><Streams /></Suspense>;
+  const wrap = (node: ReactNode, label: string) => (
+    <RouteErrorBoundary label={label}><Suspense fallback={streamsWait}>{node}</Suspense></RouteErrorBoundary>
+  );
+  if (StreamsMonitor && sub.startsWith('/streams/monitor')) return wrap(<StreamsMonitor />, 'Streams monitor');
+  if (StreamsCockpit && sub.startsWith('/streams/cockpit')) return wrap(<StreamsCockpit />, 'Streams cockpit');
+  if (Streams && sub.startsWith('/streams')) return wrap(<Streams />, 'Streams');
   if (Promo && sub.startsWith('/promo')) return <Suspense fallback={null}><Promo /></Suspense>;
   if (Sites && sub.startsWith('/sites')) return <Suspense fallback={null}><Sites /></Suspense>;
   if (Cloudflare && sub.startsWith('/cloudflare')) return <Suspense fallback={null}><Cloudflare /></Suspense>;

@@ -6,6 +6,7 @@ import { EffectsProvider, GlassCard, LinkButton, PillButton, Tabs, ToastStack, c
 import { on, type Job } from '../api';
 import { navigate, useRoute } from '../router';
 import { ConfirmHost, RunLog } from '../ui/bits';
+import { RouteErrorBoundary } from '../ui/RouteError';
 import { FindHost } from '../../modules/find/FindHost';
 import { StationSearch, StationSearchButton } from '../../modules/fetef/StationSearch';
 // The viviv mark (direction A, Signal: the pass's default; no direction picked yet), from viviv-site's favicon.
@@ -94,10 +95,17 @@ export function StationApp() {
         </header>}
         {embedded && !bare && <div className="st-rail"><ApproveChip /><StationSearchButton /></div>}
         <main className="st-main">
-          <Suspense fallback={<p className="faint st-loading">Loading…</p>}><CommandRoot /></Suspense>
+          <RouteErrorBoundary label="Command">
+            <Suspense fallback={<p className="faint st-loading">Loading…</p>}><CommandRoot /></Suspense>
+          </RouteErrorBoundary>
         </main>
       </div>
-      {sub.startsWith('/streams') && !bare && <Suspense fallback={null}><StationPops page={`/command${sub.split('?')[0]}`} /></Suspense>}
+      {/* Pops load after Streams paints; an error here must not unmount the shell (shows-then-vanishes). */}
+      {sub.startsWith('/streams') && !bare && (
+        <RouteErrorBoundary label="Pops dock">
+          <Suspense fallback={null}><StationPops page={`/command${sub.split('?')[0]}`} /></Suspense>
+        </RouteErrorBoundary>
+      )}
       <Runs />
       <StationSearch />
       <FindHost />

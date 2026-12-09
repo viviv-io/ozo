@@ -49,17 +49,20 @@ export function StreamBackdrop({ look, folof, meters }: { look: string | null; f
     try { st = new Stage(cv, { manual: true, scale: 0.5, veil: 0.35, calm: 1, reduce }); } catch { cv.remove(); return; } // no WebGL2: the sky stays hidden, the page plain
     stage.current = st;
     if (want.current && get(want.current)) st.show(want.current);
-    let raf = 0, last = 0, prevLo = 0;
+    let raf = 0, last = 0, prevLo = 0, dead = false;
     const loop = (now: number) => {
+      if (dead) return;
       raf = requestAnimationFrame(loop);
       if (document.hidden || now - last < 33) return;
       last = now;
-      const x = m.current;
-      const lo = peakOf(x, LOW), mid = rmsOf(x, MID), hi = peakOf(x, HIGH);
-      st.bus.setSignal({ rms: Math.min(1, (lo + mid + hi) / 2), sub: lo, low: lo, mid, high: hi, centroid: 0.3 + hi * 0.5, playing: !!x });
-      if (lo - prevLo > 0.25) st.bus.pulse(Math.min(1, lo));
-      prevLo = lo;
-      st.frame(now);
+      try {
+        const x = m.current;
+        const lo = peakOf(x, LOW), mid = rmsOf(x, MID), hi = peakOf(x, HIGH);
+        st.bus.setSignal({ rms: Math.min(1, (lo + mid + hi) / 2), sub: lo, low: lo, mid, high: hi, centroid: 0.3 + hi * 0.5, playing: !!x });
+        if (lo - prevLo > 0.25) st.bus.pulse(Math.min(1, lo));
+        prevLo = lo;
+        st.frame(now);
+      } catch { dead = true; } // lost WebGL / GPU: leave the page up, stop the backdrop loop
     };
     raf = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); const gl = st.gl; st.dispose(); try { gl?.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* gone */ } cv.remove(); stage.current = null; };

@@ -145,9 +145,6 @@ export default function BlendPanel({ section = false, flat = false }: { section?
         : found.flatMap((f) => f.ids.map((id) => row(id, nameOf(id))))}
     </div>
   </>;
-  const drift = (
-    <Collapsible title="Hold, drift and chat" meta={`${barsText(s.minBars)}–${barsText(s.maxBars)} · drift ${s.drift < 0.34 ? 'steady' : s.drift < 0.67 ? 'moving' : 'restless'}`} storageKey="ozo.streams.cockpit.blendSliders">{sliders}</Collapsible>
-  );
   const sliders = <>
     <div className="bl-sliders">
       <Slider label="Hold at least" value={s.minBars} min={4} max={256} step={4} display={barsText(s.minBars)} defaultValue={32} onChange={(x) => change({ minBars: x, ...(x > s.maxBars ? { maxBars: x } : {}) })} />
@@ -162,6 +159,10 @@ export default function BlendPanel({ section = false, flat = false }: { section?
     </div>
     <p className="dim bl-note">Each move lands on a bar line and crossfades; with fm genres it is fm's own meld (tempo, key and kit glide together), its length set by Morph. Density leans every genre sparser or busier, and drifts slowly if you let it. Switching Genres from crossfades into the other engine at once. A genre you pick (owner <code>!genre</code> or the stream's Genre) holds its own hold, then the blend carries on. Viewers lean it with <code>!more &lt;genre&gt;</code>: one vote each, fading, only for genres in the blend. Songs pause the clock.</p>
   </>;
+  // Must sit after `sliders`: the Collapsible closes over it (TDZ crash if declared first — 8 Dec 2026).
+  const drift = (
+    <Collapsible title="Hold, drift and chat" meta={`${barsText(s.minBars)}–${barsText(s.maxBars)} · drift ${s.drift < 0.34 ? 'steady' : s.drift < 0.67 ? 'moving' : 'restless'}`} storageKey="ozo.streams.cockpit.blendSliders">{sliders}</Collapsible>
+  );
   if (flat) {
     return (
       <div className="bl-panel bl-flat ck-bare" id="cockpit-genre-blend" data-section="genre-blend">
