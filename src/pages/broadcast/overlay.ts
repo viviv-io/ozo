@@ -16,6 +16,7 @@ import type { PollView } from '../../../modules/broadcast/chat/poll';
 import type { GlyphPart } from 'maia-ui';
 import { AMBER, colour, ECTO, MONO, PINK, SANS, themed, VIO, withAlpha, type ThemeSpec } from './themes';
 import { drawKeysSpot, placeSpot, SPOT_H, SPOT_W, type ControlSpotView, type Rect } from './controlSpot';
+import { DOIN_IT_LIVE, type LiveFunView } from './liveFun';
 
 export { ECTO };
 export const W = 1920, H = 1080;
@@ -76,6 +77,8 @@ export interface OverlayState {
   owner: OwnerVisuals;
   /** The Control spotlight (controlSpot.ts): a control the owner plays live, while it is in use (null: nothing). */
   control?: ControlSpotView | null;
+  /** WE'RE DOIN IT LIVE micro overlays (liveFun.ts); drawn when layout.devMark is on. */
+  liveFun?: LiveFunView | null;
 }
 
 /** A station glyph as data (ozo fm's glyphs.ts, drawn here on the canvas instead of by maia-ui's GlyphMark). */
@@ -327,27 +330,71 @@ function badge(p: Painter): Box {
   } };
 }
 
-/** The "in active development" watermark: always Theme D's terminal shell chrome (phosphor mono, scanned panel, `#`
- *  prompt — same idea as termCard), in the top corner the ident doesn't use, first in that corner's stack so it never
- *  overlaps the poll or steering line, at the maker bug's resting strength so it never competes with the picture. */
+/** Legacy quiet mark (kept for tests / old layouts). The live banner uses DOIN_IT_LIVE when liveFun is on. */
 export const DEV_MARK = 'in active development';
-function devMark(p: Painter): Box {
-  const { g, lock } = p, d = themed('D', undefined), word = `# ${DEV_MARK.replace(/\s+/g, '_')}`, size = 20;
-  // Measure under D's mono face so the box matches what draw uses (FACE may still be the stream theme here).
+/** Headline banner: Theme D terminal chrome + DOIN IT LIVE energy (meme sub when provided). */
+function doinItLiveMark(p: Painter, sub: string | null, variant: LiveFunView['variant']): Box {
+  const { g, lock } = p, d = themed('D', undefined);
+  const head = variant === 'meme' ? DOIN_IT_LIVE : variant === 'terminal' ? `$ ${DOIN_IT_LIVE}` : DOIN_IT_LIVE;
+  const size = variant === 'meme' ? 26 : 22;
   const was = { FACE, GLOW }; FACE = MONO; GLOW = withAlpha(d.accent, 0.55);
-  const tw = measure(g, word, size, 600), w = tw + 40, h = 38;
+  const tw = Math.max(measure(g, head, size, 800), sub ? measure(g, sub, 16, 500) : 0);
+  const w = tw + 48, h = sub ? 64 : 44;
   FACE = was.FACE; GLOW = was.GLOW;
   const term = new Painter(g, d, lock);
   return { w, h, draw: (x, y) => {
-    const prev = { FACE, GLOW }; FACE = MONO; GLOW = withAlpha(d.accent, 0.55);
-    g.save(); g.globalAlpha = BUG_DIM;
+    const prev = { FACE, GLOW }; FACE = MONO; GLOW = withAlpha(d.accent, 0.65);
+    g.save(); g.globalAlpha = Math.min(1, BUG_DIM + 0.2);
     term.panel(x, y, w, h);
-    text(g, word, x + 20, y + 26, size, 600, d.ink);
+    text(g, head, x + 22, y + (sub ? 28 : 30), size, 800, d.ink);
+    if (sub) text(g, `# ${sub}`, x + 22, y + 52, 16, 500, d.ink2);
     g.restore(); FACE = prev.FACE; GLOW = prev.GLOW;
   } };
 }
 /** The top corner the ident leaves free. */
 export const devMarkCorner = (ident: Corner): Corner => (ident === 'tl' ? 'tr' : 'tl');
+
+/** Micro overlays while mixing: fold-outs, EQ bubbles, GMod-style ticks (liveFun.ts). Safe no-op if empty. */
+function drawLiveFun(g: G, fun: LiveFunView) {
+  const d = themed('D', undefined);
+  const was = { FACE, GLOW }; FACE = MONO; GLOW = withAlpha(d.accent, 0.45);
+  g.save();
+  // Soft bubbles (EQ / look).
+  for (const b of fun.bubbles) {
+    g.globalAlpha = Math.max(0, b.life) * 0.55;
+    g.fillStyle = b.color;
+    g.beginPath(); g.arc(b.x, b.y, b.r, 0, Math.PI * 2); g.fill();
+  }
+  // Fold-outs: right edge terminal chips for the latest touches.
+  let fy = MY + 96;
+  for (const f of fun.folds.slice(-4)) {
+    const label = `> ${f.label}`;
+    const tw = measure(g, label, 18, 600);
+    const w = tw + 36, h = 34;
+    const x = W - MX - w * Math.min(1, f.open);
+    g.globalAlpha = Math.max(0.2, f.life) * 0.9;
+    g.fillStyle = 'rgba(2,6,9,0.82)'; g.strokeStyle = withAlpha(d.accent, 0.45); g.lineWidth = 1.5;
+    g.beginPath(); g.roundRect(x, fy, w, h, 4); g.fill(); g.stroke();
+    text(g, label, x + 14, fy + 23, 18, 600, d.ink);
+    fy += h + 10;
+  }
+  // GMod-join style ticks (bottom-left stack).
+  if (fun.variant === 'gmod' || fun.variant === 'terminal') {
+    let ty = H - MY - 24;
+    for (const t of fun.ticks.slice(-4).reverse()) {
+      const label = t.label.slice(0, 36);
+      const tw = measure(g, label, 16, 500);
+      const bar = 160, w = Math.max(bar + 24, tw + 24), h = 28;
+      const x = MX;
+      ty -= h + 8;
+      g.globalAlpha = Math.max(0.25, t.life) * 0.85;
+      g.fillStyle = 'rgba(2,6,9,0.75)'; g.fillRect(x, ty, w, h);
+      g.fillStyle = withAlpha(d.accent, 0.35); g.fillRect(x + 8, ty + h - 8, bar * t.progress, 3);
+      text(g, label, x + 10, ty + 18, 16, 500, d.ink2);
+    }
+  }
+  g.restore(); FACE = was.FACE; GLOW = was.GLOW;
+}
 
 const pollHead = (v: PollView, prompt: boolean) => v.kind === 'owner' ? (prompt ? '$ poll --owner' : 'the owner asks') : prompt ? `$ poll --next-${v.kind}` : `chat picks the ${v.kind === 'vibe' ? 'vibe' : v.kind === 'theme' ? 'overlay' : `next ${v.kind}`}`;
 function poll(p: Painter, v: PollView): Box {
@@ -717,7 +764,8 @@ export function drawOverlay(g: G, st: OverlayState, layout: OverlayLayout, burst
     if (s.rail) rail(g, s, progress);
     const bottom = s.rail ? ON_RAIL : s.ticker ? H - MY - TICKER_H - 24 : H - MY;
     const per: Record<Corner, Box[]> = { tl: [], tr: [], bl: [], br: [] };
-    if (layout.devMark?.on !== false) per[devMarkCorner(s.corners.ident)].push(devMark(p));
+    const fun = layout.devMark?.on === false ? null : (st.liveFun ?? { variant: 'terminal' as const, headline: DOIN_IT_LIVE, sub: 'in active development', events: [], folds: [], bubbles: [], ticks: [], flood: null });
+    if (fun) per[devMarkCorner(s.corners.ident)].push(doinItLiveMark(p, fun.sub, fun.variant));
     per[s.corners.ident].push(ident(p, st, viewersOn));
     if (o.toast) per[s.corners.ident].push(toast(p, o.toast));
     if (layout.badge.on && st.look?.original) per[s.corners.ident].push(badge(p));
@@ -763,6 +811,7 @@ export function drawOverlay(g: G, st: OverlayState, layout: OverlayLayout, burst
       const r = placeSpot(SPOT_W, SPOT_H, taken, { W, H, MX, MY, bottom });
       if (r) drawKeysSpot(g, r, spot.content, { accent: s.accent, alpha: spot.alpha, face: FACE });
     }
+    if (fun) drawLiveFun(g, fun);
     if (o.genres) genresCard(p, o.genres);
     else if (st.list) listCard(p, st.list);
     if (o.spotlight) spotlightCard(p, o.spotlight);

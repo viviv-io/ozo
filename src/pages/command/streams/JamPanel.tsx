@@ -40,11 +40,15 @@ export function useJam(rows: readonly Row[] | undefined): JamSender {
       // a frame at most; a hidden window has no frames, so a short timer stands in
       frame: (cb) => { if (typeof document !== 'undefined' && document.hidden) setTimeout(cb, 16); else requestAnimationFrame(() => cb()); },
     });
-    const p = readPrefs(); s.opts = p.opts; s.show = p.show;
+    const p = readPrefs();
+    // Prefer hear=local on a fresh cockpit so Hear Here starts ON; keep an explicit saved 'stream'.
+    s.opts = { ...p.opts, hear: p.opts.hear === 'stream' ? 'stream' : 'local' };
+    s.show = p.show;
     return s;
   }, []);
   useEffect(() => {
     const detach = jamRelay.attach(sender);
+    sender.syncLocalVoice(); // pill + jamSound mute match saved hear as soon as the relay attaches
     const save = sender.subscribe(() => { try { localStorage.setItem(PREFS, JSON.stringify({ opts: sender.opts, show: sender.show })); } catch { /* private mode */ } });
     const beat = setInterval(() => sender.beat(), 100);
     const bye = () => sender.closing();

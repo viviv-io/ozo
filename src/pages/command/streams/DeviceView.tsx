@@ -257,11 +257,11 @@ function HearHere() {
   const air = jamRelay.get();
   useSyncExternalStore(air?.subscribe ?? (() => () => {}), air?.version ?? (() => 0), () => 0);
   useSyncExternalStore(jamLocalSubscribe, jamLocalVersion, jamLocalVersion);
-  // Streams attaches a jam sender via useJam; without one, fall back to jamSound's localOn flag.
-  const on = air ? air.opts.hear !== 'stream' : jamSettings().localOn;
+  // jamSound.localOn is the audible mute (shared store); hear stays mirrored for stream speaker tap.
+  const on = jamSettings().localOn;
   const tip = on
     ? 'Local monitor on — jam / keys at interactive latency (not the delayed stream)'
-    : 'Local monitor off — listen through the stream’s Hear it here (late)';
+    : 'Local monitor off — turn on for zero-delay kekek; off = listen through the stream’s Hear it here (late)';
   return (
     <Tooltip content={tip} side="top">
       <PillButton
@@ -271,9 +271,11 @@ function HearHere() {
         aria-label="Hear Here"
         title={tip}
         onClick={() => {
-          void jamStart();
-          if (air) air.setOpts({ hear: on ? 'stream' : 'local' });
-          else jamLocalEnabled(!on);
+          const next = !on;
+          // Always drive jamSound.localOn from this pill (don't rely only on syncLocalVoice / HMR).
+          if (air) air.setOpts({ hear: next ? 'local' : 'stream' });
+          jamLocalEnabled(next);
+          if (next) void jamStart();
         }}
       >
         Hear Here
