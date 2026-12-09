@@ -7,12 +7,12 @@
 import { Suspense, lazy, useMemo, useState } from 'react';
 import { Badge, ChannelStrip, Checkbox, Collapsible, Combobox, ConfirmDialog, ContextMenu, PillButton, PrimaryButton, Select, Slider, StarIcon, TextField, Toggle, Tooltip, type Option } from 'maia-ui';
 import { StripFx } from './StripFx';
-import { ENGINE_DRAG_TYPE } from './RoleSlots';
+import { beginEngineDrag, endEngineDrag } from './RoleSlots';
 import { addEffectTo, isFxDrag, readFxDrag } from './PopsRail';
 import { ENGINES as GLYPHS } from '../../../brand/engine-icons/engines';
 import { MonoGlyph } from '../../../brand/engine-icons/MonoGlyph';
 import {
-  AUTO_MOVES, ENGINES, FX_STRIPS, GENERATE_PARTS, MIDI_ROLES, MIX_LAYERS, ROLE_ENGINES, assignRolePatch,
+  AUTO_MOVES, ENGINES, FX_STRIPS, GENERATE_PARTS, MIDI_ROLES, MIX_LAYERS, ROLE_ENGINES, assignRolePatch, handoffRolesPatch,
   type EngineId, type MixLayer, type SoundLike, type StreamSound,
 } from '../../../../modules/broadcast/sound';
 import { STYLES } from '../../../../modules/vox/data.gen';
@@ -101,23 +101,47 @@ export function MixerStrips({ s, change, meters, selected, onSelect }: { s: Stre
   const add = (id: EngineId) => { change({ engines: { [id]: { on: true } } }); keepGone(gone.filter((x) => x !== id)); onSelect(id); };
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; id: EngineId | null } | null>(null);
   const name = (id: EngineId) => ENGINES.find((e) => e.id === id)?.name ?? id;
+  const openStripMenu = (id: EngineId, at: { x: number; y: number }) => setMenu({ at, id });
+  /** Have `to` take every MIDI role currently on `from` — sticks live via change → POST sound. */
+  const handoff = (from: EngineId, to: EngineId) => {
+    const patch = handoffRolesPatch(s, from, to);
+    if (!Object.keys(patch).length) return;
+    change(patch as SoundPatch);
+    onSelect(to);
+  };
+  const attachRole = (role: (typeof MIDI_ROLES)[number]['id'], engine: EngineId) => {
+    change(assignRolePatch(role, engine) as SoundPatch);
+    onSelect(engine);
+  };
+  const roleOwned = (id: EngineId) => MIDI_ROLES.filter((r) => s.roles[r.id] === id);
   return (
     <div className="ck-mixer" data-meters={meters ? 'on' : 'off'} role="group" aria-label="Engines on the stream">
       {ENGINES.filter((e) => !gone.includes(e.id)).map((e) => {
         const x = s.engines[e.id];
         const eq = s.eq.strips[e.id];
+        const jobs = roleOwned(e.id);
         return (
           <div
             key={e.id}
             className="ck-strip"
-            onContextMenu={(ev) => { ev.preventDefault(); setMenu({ at: { x: ev.clientX, y: ev.clientY }, id: e.id }); }}
+            onContextMenu={(ev) => { ev.preventDefault(); openStripMenu(e.id, { x: ev.clientX, y: ev.clientY }); }}
             data-off={x.on ? undefined : ''}
             data-engine={e.id}
             data-selected={selected === e.id || undefined}
             data-fx-drop={FX_STRIPS.includes(e.id) ? e.id : undefined}
             style={engineStyle(e.id)}
-            title={e.what}
-            onClick={(ev) => { if ((ev.target as HTMLElement).closest('.channel-strip-name, .ck-strip-what, .channel-strip-head')) onSelect(e.id); }}
+            title={jobs.length ? `${e.what} · ${jobs.map((r) => r.label).join(', ')} — click name to reassign` : `${e.what} — click name to reassign`}
+            onClick={(ev) => {
+              const t = ev.target as HTMLElement;
+              // Name / head → typeahead reassign (not just EQ select). EQ / + / fader keep their own handlers.
+              if (!t.closest('.channel-strip-name, .ck-strip-what, .channel-strip-head, .channel-strip-label, .channel-strip-icon')) return;
+              if (t.closest('button, input, .ck-eq-btn, .ck-fx, .fader, .ck-strip-grip')) return;
+              ev.preventDefault();
+              ev.stopPropagation();
+              const r = (t.closest('.channel-strip-name, .channel-strip-head') as HTMLElement | null)?.getBoundingClientRect()
+                ?? { left: ev.clientX, bottom: ev.clientY };
+              openStripMenu(e.id, { x: 'left' in r ? r.left : ev.clientX, y: ('bottom' in r ? r.bottom : ev.clientY) + 4 });
+            }}
             onDragOver={(ev) => {
               if (!FX_STRIPS.includes(e.id) || !isFxDrag(ev.dataTransfer)) return;
               ev.preventDefault();
@@ -139,10 +163,9 @@ export function MixerStrips({ s, change, meters, selected, onSelect }: { s: Stre
               aria-label={`Drag ${e.name} onto a role`}
               onDragStart={(ev) => {
                 ev.stopPropagation();
-                ev.dataTransfer.setData(ENGINE_DRAG_TYPE, e.id);
-                ev.dataTransfer.setData('text/plain', e.id);
-                ev.dataTransfer.effectAllowed = 'move';
+                beginEngineDrag(e.id, ev.dataTransfer);
               }}
+              onDragEnd={() => endEngineDrag()}
             />
             <ChannelStrip name={e.name} icon={glyphFor(e.id)} level={meters?.[e.id] ?? null} still={still}
               fader={{ value: x.level, min: 0, max: 2, step: 0.01, defaultValue: 1, display: x.on ? times(x.level) : 'off', onChange: (level) => change({ engines: { [e.id]: { level } } }) }}
@@ -163,29 +186,42 @@ export function MixerStrips({ s, change, meters, selected, onSelect }: { s: Stre
         <button type="button" className="ck-strip-add" aria-label="Add an instrument to the mix" disabled={!gone.length}
           onClick={(ev) => { const r = ev.currentTarget.getBoundingClientRect(); setMenu({ at: { x: r.left, y: r.top }, id: null }); }}>+</button>
       </Tooltip>
-      {menu && <ContextMenu at={menu.at} onClose={() => setMenu(null)} title={menu.id ? name(menu.id) : 'Add to the mix'}
+      {menu && <ContextMenu at={menu.at} onClose={() => setMenu(null)} title={menu.id ? `${name(menu.id)} · reassign` : 'Add to the mix'}
         find={menu.id ? (q) => {
           const t = q.trim().toLowerCase();
           const id = menu.id!;
-          const fit = MIDI_ROLES.filter((r) => ROLE_ENGINES[r.id].includes(id));
-          const rest = MIDI_ROLES.filter((r) => !ROLE_ENGINES[r.id].includes(id));
-          return [...fit, ...rest]
+          const others = ENGINES.filter((e) => e.id !== id && !gone.includes(e.id))
+            .filter((e) => !t || `${e.name} ${e.what} ${e.id}`.toLowerCase().includes(t))
+            .map((e) => ({
+              id: `eng:${e.id}`,
+              label: e.name,
+              sub: `Take ${name(id)}'s MIDI jobs · ${e.what}`,
+              run: () => handoff(id, e.id),
+            }));
+          const roles = MIDI_ROLES
             .filter((r) => !t || `${r.label} ${r.line} ${r.id} midi ${r.midi}`.toLowerCase().includes(t))
             .map((r) => ({
               id: `role:${r.id}`,
               label: `${r.label} · MIDI ${r.midi}`,
               sub: s.roles[r.id] === id ? `Playing here · ${r.line}` : `${name(s.roles[r.id])} now · ${r.line}`,
               checked: s.roles[r.id] === id,
-              run: () => { change(assignRolePatch(r.id, id) as SoundPatch); onSelect(id); },
+              run: () => attachRole(r.id, id),
             }));
+          // Instruments first when querying a name (vovov → pipip handoff); roles when querying MIDI words.
+          const wantRole = /\b(midi|lead|chord|drum|bass|arp|vocal|chip|jam|nature|texture|break|atmosphere|generate)\b/i.test(t);
+          return wantRole ? [...roles, ...others] : [...others, ...roles];
         } : undefined}
-        findPlaceholder="Find a MIDI channel"
+        findPlaceholder="Find an instrument or MIDI channel"
         sections={menu.id ? [
-          { items: [
-            { id: 'select', label: 'Show its EQ and effects', run: () => onSelect(menu.id!) },
-            { id: 'mute', label: s.engines[menu.id].on ? 'Mute' : 'Unmute', run: () => change({ engines: { [menu.id!]: { on: !s.engines[menu.id!].on } } }) },
-            { id: 'remove', label: 'Remove from the mix', danger: true, run: () => remove(menu.id!) },
-          ] },
+          {
+            title: 'Have another instrument play these jobs',
+            items: ENGINES.filter((e) => e.id !== menu.id && !gone.includes(e.id)).slice(0, 8).map((e) => ({
+              id: `eng:${e.id}`,
+              label: e.name,
+              sub: e.what,
+              run: () => handoff(menu.id!, e.id),
+            })),
+          },
           {
             title: 'Attach to MIDI channel',
             items: (() => {
@@ -197,10 +233,15 @@ export function MixerStrips({ s, change, meters, selected, onSelect }: { s: Stre
                 label: `${r.label} · MIDI ${r.midi}`,
                 sub: s.roles[r.id] === id ? `Playing here · ${r.line}` : `${name(s.roles[r.id])} now · ${r.line}`,
                 checked: s.roles[r.id] === id,
-                run: () => { change(assignRolePatch(r.id, id) as SoundPatch); onSelect(id); },
+                run: () => attachRole(r.id, id),
               }));
             })(),
           },
+          { items: [
+            { id: 'select', label: 'Show its EQ and effects', run: () => onSelect(menu.id!) },
+            { id: 'mute', label: s.engines[menu.id].on ? 'Mute' : 'Unmute', run: () => change({ engines: { [menu.id!]: { on: !s.engines[menu.id!].on } } }) },
+            { id: 'remove', label: 'Remove from the mix', danger: true, run: () => remove(menu.id!) },
+          ] },
         ] : [{ items: gone.map((id) => ({ id, label: name(id), sub: ENGINES.find((e) => e.id === id)?.what, run: () => add(id) })) }]} />}
     </div>
   );

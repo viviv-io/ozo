@@ -288,10 +288,14 @@
 .mon-dock { position: fixed; right: 56px; bottom: calc(16px + var(--bottom-reserve, 0px)); z-index: 40; width: 300px; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; border: 1px solid var(--hairline-soft); background: var(--glass-strong, rgb(20 24 40 / 0.92)); backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgb(0 0 0 / 0.45); }
 .mon-dock-head { display: flex; align-items: center; gap: 6px; }
 .mon-dock-toggle, .mon-dock-pop { all: unset; cursor: pointer; font-size: 12px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mon-dock-toggle { flex: 1; min-width: 0; }
+.mon-dock-toggle { flex: 1; min-width: 0; padding: 2px 6px; border-radius: 6px; }
 .mon-dock-toggle .dim { margin-left: 4px; }
 .mon-dock-pop { color: var(--ink-dim); padding: 2px 6px; border-radius: 6px; border: 1px solid var(--hairline-soft); }
-.mon-dock-toggle:focus-visible, .mon-dock-pop:focus-visible { outline: 2px solid var(--info, #8fb8ff); outline-offset: 2px; }
+.mon-dock-toggle:focus { outline: none; }
+.mon-dock-toggle:focus-visible { outline: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink-dim) 55%, transparent); }
+.mon-dock-pop:focus-visible { outline: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink-dim) 55%, transparent); }
+.mon-dock[data-live] .mon-dock-toggle { color: #ff5c6c; text-shadow: 0 0 8px rgb(255 36 56 / 0.9); }
+.mon-dock[data-live] .mon-dock-toggle:focus-visible { box-shadow: 0 0 0 1px rgb(255 80 96 / 0.85), 0 0 12px rgb(255 30 50 / 0.55); }
 .mon-dock-pop:hover { color: var(--ink); }
 .mon-dock-row { display: flex; flex-direction: column; gap: 4px; }
 .mon-dock-stats { display: flex; align-items: center; gap: 8px; font-size: 12px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
@@ -411,6 +415,27 @@
 .ck-mixer .ck-strip .fader-track,
 .st-cockpit .ck-strip .fader-track,
 .bottom-panel .ck-strip .fader-track { height: var(--ck-fader-h); }
+/* Strips fill the pane: the fader grows, the name and mute stay put. */
+.st-cockpit .hscroll-row,
+.bottom-panel .hscroll-row { align-items: stretch; }
+.st-cockpit .hscroll-row .ck-mixer,
+.bottom-panel .hscroll-row .ck-mixer { flex: 1 1 auto; height: 100%; align-items: stretch; }
+.st-cockpit .dv-master,
+.bottom-panel .dv-master { align-self: flex-start; }
+.st-cockpit .ck-strip,
+.bottom-panel .ck-strip { height: 100%; align-self: stretch; }
+.st-cockpit .ck-strip .channel-strip,
+.bottom-panel .ck-strip .channel-strip {
+  height: 100%;
+  align-content: stretch;
+  grid-template-rows: var(--ck-head-h) var(--ck-inserts-h) minmax(var(--ck-fader-h), 1fr) auto;
+}
+.st-cockpit .ck-strip .channel-strip-body,
+.bottom-panel .ck-strip .channel-strip-body { height: 100%; min-height: 0; }
+.st-cockpit .ck-strip .fader,
+.bottom-panel .ck-strip .fader { height: 100%; min-height: 0; }
+.st-cockpit .ck-strip .fader-track,
+.bottom-panel .ck-strip .fader-track { height: auto; flex: 1 1 auto; min-height: var(--ck-fader-h); }
 /* Fader's ::before grab bleeds upward (inset -10px) and stole clicks from delay/verb/+ — keep sideways only here. */
 .ck-mixer .ck-strip .fader-track::before,
 .st-cockpit .ck-strip .fader-track::before,
@@ -445,7 +470,10 @@
 .ck-eq-thumb { display: block; max-width: 100%; max-height: calc(var(--ck-eq-h) - 6px); width: auto; height: auto; }
 .ck-mixer .ck-strip .channel-strip-name,
 .st-cockpit .ck-strip .channel-strip-name,
-.bottom-panel .ck-strip .channel-strip-name { display: inline-flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; min-width: 0; overflow: hidden; }
+.bottom-panel .ck-strip .channel-strip-name { display: inline-flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; min-width: 0; overflow: hidden; cursor: pointer; }
+.ck-mixer .ck-strip .channel-strip-name:hover .channel-strip-label,
+.st-cockpit .ck-strip .channel-strip-name:hover .channel-strip-label,
+.bottom-panel .ck-strip .channel-strip-name:hover .channel-strip-label { text-decoration: underline; text-underline-offset: 2px; }
 .ck-mixer .ck-strip .channel-strip-icon,
 .st-cockpit .ck-strip .channel-strip-icon,
 .bottom-panel .ck-strip .channel-strip-icon { flex: none; }
@@ -504,11 +532,41 @@ html.stream-backdrop-on .st-banner { position: relative; z-index: 1; }
 .st-main:has(.st-middle), .st-main:has(.st-cockpit) { padding-top: 0; }
 .st-main:has(.st-middle) .page-head, .st-main:has(.st-cockpit) .page-head { display: none; } /* belt: Streams uses Page head={false} */
 .page[data-head="off"] { margin-top: 0; }
+/* Live | Pops edge-to-edge (shot 050bdecd gutters): drop page max-width + st-main side pad; rail keeps its own inset. */
+.st-main:has(.st-cockpit) {
+  padding-left: 0;
+  padding-right: 0;
+}
+.st-main:has(.st-cockpit) .page.page-wide {
+  max-width: none;
+  width: 100%;
+  margin-inline: 0;
+}
+.st-main:has(.st-cockpit) .ap-rail {
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: max(var(--space-4), env(safe-area-inset-left));
+  padding-right: max(var(--space-4), env(safe-area-inset-right));
+}
+.st-main:has(.st-cockpit) .st-banner {
+  margin-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-right));
+}
+@media (min-width: 721px) {
+  /* Dock/side reserve still applies as padding on the rail + tile bodies, not as empty gutters beside Live/Pops. */
+  .st-main:has(.st-cockpit) { padding-right: max(var(--dock-reserve-right, 0px), var(--side-reserve, 0px)); }
+}
 /* Full remaining viewport — Mixer lives in the cockpit tiles (no BottomPanel foot on this page). */
 .st-middle, .st-cockpit { height: calc(100dvh - 118px - var(--space-3, 12px)); min-height: 420px; min-width: 0; overflow: hidden; }
 .st-middle .tile-layout, .st-cockpit .tile-layout { height: 100%; min-height: 0; min-width: 0; }
 .st-middle .tile, .st-cockpit .tile { min-height: 0; min-width: 0; overflow: hidden; }
-.st-middle .tile-body, .st-cockpit .tile-body { padding: 10px; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; }
+.st-cockpit .tile-layout > .tile,
+.st-cockpit .tile-layout .split-pane-a > .tile,
+.st-cockpit .tile-layout .split-pane-b > .tile { border-radius: 0; border-left: 0; border-right: 0; }
+.st-cockpit .tile-layout .split-pane[data-orientation="row"] { grid-template-columns: minmax(0, var(--split-a)) 6px minmax(0, 1fr); }
+.st-middle .tile-body, .st-cockpit .tile-body { padding: 8px 10px; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; }
+.st-cockpit[data-on-air] .tile[data-tile-id="live"] .tile-head {
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, #ff5c6c 40%, transparent);
+}
 /* Mixer devices inside cockpit tiles: fill the pane. */
 .st-cockpit .dv-strips-pane, .st-cockpit .dv-chain, .st-cockpit .ck-roles { height: 100%; min-height: 0; }
 .st-pane-on { font-size: 12px; }
@@ -533,9 +591,16 @@ html.stream-backdrop-on .st-banner { position: relative; z-index: 1; }
 .ck-strip-add:hover:not(:disabled) { color: var(--ink); border-color: var(--info, #8fb3ff); }
 .ck-strip-add:disabled { opacity: 0.3; cursor: default; }
 
-/* Effects rail (PopsRail): horizontal strip of effect glyphs to drag onto strips. */
+/* Pops pane: strip effects in one column, window pops in the other. The notes used to sit full-width between the lists. */
+.ck-pops-board { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(220px, 0.85fr); gap: 8px 20px; align-items: start; min-width: 0; }
+.ck-pops-board .ck-pops, .ck-pops-board .ck-pops-rail { height: auto; max-width: none; }
+.ck-pops-col-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 2px; }
+.ck-pops-col-head b { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+.ck-pops-col-head p { margin: 0; font-size: 11px; line-height: 1.35; }
+@media (max-width: 720px) { .ck-pops-board { grid-template-columns: 1fr; } }
+/* Effects rail (PopsRail): chips that drag onto strips. */
 .ck-pops-rail { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 100%; }
-.ck-pops-rail-row { display: flex; flex-wrap: wrap; gap: 4px; max-height: 7.5rem; overflow: auto; overscroll-behavior: contain; }
+.ck-pops-rail-row { display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; }
 .ck-pops-rail-btn { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--hairline-soft); background: rgb(255 255 255 / 0.03); color: var(--ink-dim); font: inherit; font-size: 11.5px; cursor: grab; -webkit-user-drag: element; user-select: none; }
 .ck-pops-rail-btn:hover { color: var(--ink); border-color: var(--hairline); }
 .ck-pops-rail-btn:active { cursor: grabbing; }
@@ -552,7 +617,15 @@ html.stream-backdrop-on .st-banner { position: relative; z-index: 1; }
 .ck-fx-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* MIDI role slots (RoleSlots.tsx): own Mixer tile — drag a strip onto a slot. */
-.dv-strips-pane { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; min-width: 0; }
+.dv-strips-pane { position: relative; display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; min-width: 0; }
+/* One grip for every strip: sits on the seam under the effects. Dragging it drops all the faders together. */
+.ck-split { position: absolute; z-index: 8; left: 28px; right: 28px; height: 18px; top: 0; display: flex; align-items: center; justify-content: center; cursor: ns-resize; touch-action: none; pointer-events: auto; }
+.ck-split span { width: 64px; height: 5px; border-radius: 999px; background: var(--ink-dim); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55); }
+.dv-hear { display: inline-flex; align-items: center; gap: 8px; }
+.dv-hear .slider-row { width: 108px; min-height: 0; margin: 0; padding: 0; gap: 4px; }
+.dv-hear .slider-value { font-size: 10.5px; min-width: 2.4em; }
+.ck-split:hover span, .ck-split:focus-visible span { background: var(--ink); }
+.ck-split:focus-visible { outline: none; }
 .dv-strips-pane .hscroll { flex: 1 1 auto; min-height: 0; }
 .ck-roles { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; height: 100%; padding: 0 2px 2px; box-sizing: border-box; }
 .ck-roles-hint { margin: 0; font-size: 11px; flex: none; }

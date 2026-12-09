@@ -39,11 +39,12 @@ export function MonitorDock({ rows, force = false }: { rows: Row[]; /** When Str
   }, [force]);
   const toggle = () => setOpen((o) => { try { localStorage.setItem(KEY, o ? '0' : '1'); } catch { /* private mode */ } return !o; });
   if (!running.length || !away) return null;
+  const onAir = running.some((r) => r.status!.mode === 'live');
   const line = running.map((r) => `${r.spec.id} ${r.status!.mode === 'live' ? 'LIVE' : 'test'}`).join(' · ');
   return (
-    <aside className="mon-dock" data-open={open || undefined} data-at={at} aria-label="Stream monitor">
+    <aside className="mon-dock" data-open={open || undefined} data-at={at} data-live={onAir || undefined} aria-label="Stream monitor">
       <div className="mon-dock-head">
-        <button type="button" className="mon-dock-toggle" onClick={toggle} aria-expanded={open} title={open ? 'Fold the monitor' : 'Show the monitor'}>
+        <button type="button" className="mon-dock-toggle" onClick={toggle} aria-expanded={open} title={onAir ? (open ? 'On air — fold the monitor' : 'On air — show the monitor') : open ? 'Fold the monitor' : 'Show the monitor'}>
           <span aria-hidden="true">{open ? '▾' : '▸'}</span> Monitor <span className="dim">{line}</span>
         </button>
         <button type="button" className="mon-dock-pop" onClick={flip} aria-pressed={at === 'top'} title={at === 'top' ? 'Float it in the corner again' : 'Pin it as a strip across the top'}>{at === 'top' ? 'Float' : 'Pin to top'}</button>

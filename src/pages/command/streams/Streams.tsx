@@ -163,12 +163,13 @@ export default function Streams() {
       <div className="st-apilot">
         <AutopilotCard
           bar
+          onAir={live.length > 0}
           meta={streamMeta}
           actions={<><FoldLiveToggle /><MonitorButton /><PopOutButton /><YouTubeControlButton />{mixer.tools}<PillButton size="sm" onClick={() => { location.hash = '#/command/broadcast'; }}>Broadcast</PillButton></>}
         />
       </div>
       {/* One TileLayout for the whole cockpit (Live + Visuals + Mixer): Split right / Split down / drag-dock H or V. */}
-      <div className="st-cockpit">
+      <div className="st-cockpit" data-on-air={live.length > 0 || undefined}>
         {d?.manager && d.rows.length === 0 && <EmptyState title="No streams yet">Add one: it renders headless and records to a local file until you take it live.</EmptyState>}
         {main && <TileLayout label="Streams cockpit" storageKey="ozo.streams.cockpit.tiles:v1" initial={COCKPIT_TILES} stackBelow={760} reveal={reveal} dismiss={dismiss} pickMode="free" panes={{
           live: { title: 'Live', tools: <span className="dim st-pane-on">{main.spec.id}</span>, render: () => <StreamCard r={main} tick={tick} looks={looks} act={act} build={d!.build} dirty={d!.dirty} gpu={d!.gpu} part="live" /> },

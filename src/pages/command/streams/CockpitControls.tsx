@@ -10,8 +10,7 @@ import BlendPanel from '../blend/BlendPanel';
 import { CockpitSection } from './Section';
 import { cockpitUrl, monitorUrl, type MonitorKind } from './cockpit';
 import { DeviceView } from './DeviceView';
-import { PopsLauncher } from './PopsLauncher';
-import { PopsRail } from './PopsRail';
+import { PopsBoard } from './PopsLauncher';
 import { JamSection } from './JamPanel';
 import { VisualsPanel } from './VisualsPanel';
 import type { JamSender } from '../../../../modules/kekek/airTx';
@@ -91,8 +90,7 @@ export function LiveControls({
     <>
       {pops && (
         <CockpitSection id="pops" title="Pops" meta="effects onto strips · punup, capture…" defaultOpen>
-          <PopsRail s={snd.sound} change={snd.change} />
-          <PopsLauncher />
+          <PopsBoard s={snd.sound} change={snd.change} />
         </CockpitSection>
       )}
       {jam && <JamSection sender={jam} running={running} />}

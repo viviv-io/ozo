@@ -95,6 +95,10 @@ export function PopsRail({ s, change }: { s: StreamSound; change: (p: SoundPatch
 
   return (
     <div className="ck-pops-rail" aria-label="Effects rail">
+      <header className="ck-pops-col-head">
+        <b>On a strip</b>
+        <p className="dim">Drag onto an instrument or Master, or click to choose where it goes.</p>
+      </header>
       <div className="ck-pops-rail-row" role="list" aria-label="Effects from Pops">
         {fxPops.map((p) => {
           const type = effectTypeOfPop(p.id);
@@ -128,7 +132,6 @@ export function PopsRail({ s, change }: { s: StreamSound; change: (p: SoundPatch
           );
         })}
       </div>
-      <p className="dim ck-pops-rail-hint">Drag an effect onto a strip with an FX bus (or Master), or click then pick where it goes. punup / Capture open their pops — they are not strip effects.</p>
       {pick && <ContextMenu at={pick.at} title={pick.title} sections={assignSections(pick.type)} onClose={() => setPick(null)} />}
     </div>
   );
