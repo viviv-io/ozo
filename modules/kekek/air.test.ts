@@ -33,23 +33,28 @@ describe('the wire', () => {
     expect(cleanJam([1])).toBeNull();
     expect(cleanJam({ seq: 1, sent: 1, opts: { sound: '<script>' } })!.opts.sound).toBeNull();
     expect(cleanJam({ seq: 1, sent: 1, opts: { hear: 'stream' } })!.opts.hear).toBe('stream');
+    expect(cleanJam({ seq: 1, sent: 1, opts: { hear: 'bus' } })!.opts.hear).toBe('bus');
     expect(cleanJam({ seq: 1, sent: 1, opts: { hear: 'nope' } })!.opts.hear).toBe('local');
     expect(cleanJam({ seq: 1, sent: 1, notes: [] })!.opts.hear).toBe('local');
   });
 });
 
 describe('jam monitor', () => {
-  test('local voice follows Hear Here (hear=local) on or off air; speakers tap only for hear=stream', () => {
+  test('local voice follows Hear Here (hear=local) on or off air; speakers tap only for hear=stream; bus is neither', () => {
     expect(localVoiceOn(false, 'local')).toBe(true);
     expect(localVoiceOn(false, 'stream')).toBe(false);
+    expect(localVoiceOn(false, 'bus')).toBe(false);
     expect(localVoiceOn(true, 'local')).toBe(true);
     expect(localVoiceOn(true, 'stream')).toBe(false);
     expect(jamToSpeakers('local')).toBe(false);
     expect(jamToSpeakers('stream')).toBe(true);
+    expect(jamToSpeakers('bus')).toBe(false);
     expect(speakerTapLevel('local')).toBe(0);
     expect(speakerTapLevel('stream')).toBe(1);
+    expect(speakerTapLevel('bus')).toBe(0);
     expect(readHear(undefined)).toBe('local');
     expect(readHear('stream')).toBe('stream');
+    expect(readHear('bus')).toBe('bus');
   });
   test('sender syncs the local voice mute with hear (on or off air)', async () => {
     jamLocalEnabled(true);

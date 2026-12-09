@@ -217,6 +217,7 @@ export class BroadcastEngine {
       const want = new URLSearchParams(q).get('monitor');
       const on = want === '1' || want === '0' ? want === '1' : false;
       applyMonitor(this.monitor.gain, this.ctx.currentTime, on); this.monitorOn = on;
+      // jam may not exist yet; setProgramBusMonitor is applied again when StreamJam is constructed / setMonitor
       try { localStorage.setItem(MONITOR_KEY, on ? '1' : '0'); } catch { /* private mode */ }
       if (this.virtual.genre) this.owner.genre = this.virtual.genre;
     } else {
@@ -633,6 +634,9 @@ export class BroadcastEngine {
   setMonitor(on: boolean, from: 'page' | 'station' = 'page') {
     applyMonitor(this.monitor.gain, this.ctx.currentTime, on);
     this.monitorOn = on;
+    // Program-bus monitor already includes jam from capture — mute the jam→speakers tap so Keys on stream
+    // does not stack a second jam path into the same speakers (stutter / comb).
+    this.jam?.setProgramBusMonitor(on);
     try { localStorage.setItem(MONITOR_KEY, on ? '1' : '0'); } catch { /* private mode */ }
     this.emit();
     if (from !== 'page') return;
@@ -940,6 +944,7 @@ export class BroadcastEngine {
     if (!this.jam) {
       this.jam = new StreamJam(this.ctx, { capture: this.dest, speakers: this.monitor }, (msg) => this.event('warn', msg));
       if (this.sound) this.jam.level(this.sound);
+      if (this.monitorOn) this.jam.setProgramBusMonitor(true);
     }
     this.jam.receive(m, this.jamMusic());
   }

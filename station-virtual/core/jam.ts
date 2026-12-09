@@ -6,9 +6,10 @@
 export type JamQuantize = 0 | 8 | 16;
 export type JamCurve = 'soft' | 'linear' | 'hard';
 export const JAM_CURVES: readonly JamCurve[] = ['soft', 'linear', 'hard'];
-/** Where the owner hears the jam: local = kekek on this machine (interactive); stream = the page's Hear it here (late). */
-export type JamHear = 'local' | 'stream';
-export const JAM_HEARS: readonly JamHear[] = ['local', 'stream'];
+/** Where the owner hears the jam: local = kekek interactive; stream = late speaker tap only; bus = neither (program-bus
+ *  Hear it here already carries jam once — avoid doubling into speakers with Keys on stream). */
+export type JamHear = 'local' | 'stream' | 'bus';
+export const JAM_HEARS: readonly JamHear[] = ['local', 'stream', 'bus'];
 
 export interface JamOpts {
   /** Out-of-key notes move to the nearest note of the station's scale. */
@@ -18,7 +19,7 @@ export interface JamOpts {
   curve: JamCurve;
   /** A wawaw preset name for the stream's jam voice (the page checks it against its list). */
   sound: string | null;
-  /** Hear the jam locally (default) or only through the stream monitor. */
+  /** Hear the jam locally (default), through the late speaker tap, or only on the program bus (no local / no tap). */
   hear: JamHear;
 }
 export interface JamNote {
@@ -64,7 +65,7 @@ export function cleanJam(raw: unknown): JamWire | null {
   const q = o.quantize === 8 || o.quantize === 16 ? o.quantize : 0;
   const curve = JAM_CURVES.includes(o.curve as JamCurve) ? (o.curve as JamCurve) : 'linear';
   const sound = typeof o.sound === 'string' && /^[A-Za-z0-9 ]{1,32}$/.test(o.sound) ? o.sound : null;
-  const hear = o.hear === 'stream' ? 'stream' : 'local';
+  const hear = o.hear === 'stream' || o.hear === 'bus' ? o.hear : 'local';
   const notes: JamNote[] = [];
   if (Array.isArray(r.notes)) for (const x of r.notes.slice(0, JAM_MAX_NOTES)) {
     const e = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;

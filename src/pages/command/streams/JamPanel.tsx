@@ -41,8 +41,8 @@ export function useJam(rows: readonly Row[] | undefined): JamSender {
       frame: (cb) => { if (typeof document !== 'undefined' && document.hidden) setTimeout(cb, 16); else requestAnimationFrame(() => cb()); },
     });
     const p = readPrefs();
-    // Prefer hear=local on a fresh cockpit so Hear Here starts ON; keep an explicit saved 'stream'.
-    s.opts = { ...p.opts, hear: p.opts.hear === 'stream' ? 'stream' : 'local' };
+    // Prefer hear=local on a fresh cockpit; keep explicit 'stream' or 'bus' (program-bus monitor).
+    s.opts = { ...p.opts, hear: p.opts.hear === 'stream' || p.opts.hear === 'bus' ? p.opts.hear : 'local' };
     s.show = p.show;
     return s;
   }, []);

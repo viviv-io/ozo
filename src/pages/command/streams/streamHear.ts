@@ -83,9 +83,9 @@ export const streamHear = {
         await post('/api/broadcast/monitor', { on: true }).catch(() => {});
         store.on = true;
         store.why = null;
-        // Program bus is the listen path — mute interactive kekek so it does not stack on top.
+        // Program bus already carries jam once. hear=bus: no local kekek, no jam→speakers tap (Keys on stream stays).
+        jamRelay.get()?.setOpts({ hear: 'bus' });
         jamLocalEnabled(false);
-        jamRelay.get()?.setOpts({ hear: 'stream' });
         try { localStorage.setItem(ON_KEY, '1'); } catch { /* private mode */ }
       } catch (e) {
         store.on = false;
@@ -108,6 +108,9 @@ export const streamHear = {
       }).catch(() => {});
     }
     void post('/api/broadcast/monitor', { on: false }).catch(() => {});
+    // Back to interactive kekek default (Keys on stream overlay unchanged).
+    const air = jamRelay.get();
+    if (air?.opts.hear === 'bus') air.setOpts({ hear: 'local' });
     bump();
   },
   toggle(): void {

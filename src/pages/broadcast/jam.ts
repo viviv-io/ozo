@@ -52,6 +52,8 @@ export class StreamJam {
   private keyName: string | null = null;
   private reopen: ReturnType<typeof setTimeout> | null = null;
   private hear: JamHear = 'local';
+  /** True while program-bus Hear it here is on — jam→speakers tap stays 0 even if a batch says hear=stream. */
+  private programBus = false;
 
   constructor(private ctx: AudioContext, sinks: JamSinks, private warn: (msg: string) => void = () => {}) {
     this.strip = ctx.createGain(); this.strip.gain.value = 0.7;
@@ -88,11 +90,23 @@ export class StreamJam {
     this.play(this.rx.receive(w, now, { now, keyPcs: k ? keyPcs(k) : null, grid }), now);
   }
 
-  /** Route jam into Hear it here only when the owner chose stream monitoring. */
+  /** Route jam into the late speaker tap only when hear is stream and program-bus monitor is off. */
   setHear(hear: JamHear): void {
     if (this.hear === hear) return;
     this.hear = hear;
-    this.hearGain.gain.setTargetAtTime(speakerTapLevel(hear), this.ctx.currentTime, 0.02);
+    this.applySpeakerTap();
+  }
+
+  /** Program-bus Hear it here on: jam already sits in capture → speakers; mute the extra jam→speakers tap. */
+  setProgramBusMonitor(on: boolean): void {
+    if (this.programBus === on) return;
+    this.programBus = on;
+    this.applySpeakerTap();
+  }
+
+  private applySpeakerTap(): void {
+    const level = this.programBus ? 0 : speakerTapLevel(this.hear);
+    this.hearGain.gain.setTargetAtTime(level, this.ctx.currentTime, 0.02);
   }
 
   /** Every frame: the dead-cockpit check. */
