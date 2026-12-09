@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { assignRolePatch, defaultSound, engineGain, fmMix, handoffRolesPatch, likesFor, mergeSound, readLike, readSound, rolePadEngine, FX_MAX_SLOTS } from './sound';
+import { assignRolePatch, defaultSound, engineGain, fmMix, FX_STRIPS, handoffRolesPatch, likesFor, mergeSound, readLike, readSound, rolePadEngine, FX_MAX_SLOTS } from './sound';
 
 test('defaults: fewer instruments, the arps off', () => {
   const s = defaultSound();
@@ -22,6 +22,8 @@ test('the mixer: a strip per engine, vovov included; a patch touches one strip',
   const s = mergeSound(defaultSound(), { engines: { vovov: { level: 0.4 }, pipip: { on: false } }, vovov: { style: 'chant' } });
   expect(Object.keys(s.engines)).toContain('vovov');
   expect(Object.keys(s.engines)).toContain('murum');
+  expect(Object.keys(s.engines)).toContain('kekek');
+  expect(FX_STRIPS).toContain('kekek'); // first-class program-bus FX/EQ, not a side-bus-only jam path
   expect(s.engines.vovov).toEqual({ on: true, level: 0.4 });
   expect(engineGain(s, 'pipip')).toBe(0);
   expect(engineGain(s, 'tumut')).toBe(1);

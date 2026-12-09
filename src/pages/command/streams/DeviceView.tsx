@@ -347,7 +347,7 @@ function StripSize() {
   );
 }
 
-/** Program-bus monitor: same limiter → speakers path as the mix going to RTMP (interactive). Kekek stays on kekek. */
+/** Program-bus monitor: same limiter → speakers path as the mix going to RTMP (interactive). Kekek rides that bus. */
 function HearHere({ rows }: { rows?: readonly Row[] }) {
   useSyncExternalStore(streamHear.subscribe, streamHear.version, streamHear.version);
   const h = streamHear.get();

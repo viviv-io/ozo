@@ -114,6 +114,9 @@ export class BroadcastEngine {
   private fxMaster: FxSlot | null = null;
   private eqMurum: EqSlot | null = null;
   private fxMurum: FxSlot | null = null;
+  /** kekek (jam keys): first-class strip on the program bus (EQ → FX → master), same shape as murum. */
+  private eqKekek: EqSlot | null = null;
+  private fxKekek: FxSlot | null = null;
   private frozen: HTMLCanvasElement | null = null;
   private ownerView: OwnerVisuals = NO_OWNER;
   /** The stream mix played out to its own device (BlackHole 2ch for the capture), apart from "Hear it here", which
@@ -151,7 +154,8 @@ export class BroadcastEngine {
     Object.assign(this.holoCanvas.style, { width: `${W}px`, height: `${H}px` });
     this.holoHost.append(this.holoCanvas); document.body.append(this.holoHost);
 
-    this.ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'playback' });
+    // Virtual + Hear it here need interactive buffers; playback latency made the program bus feel late vs local kekek.
+    this.ctx = new AudioContext({ sampleRate: 48000, latencyHint: this.virtual ? 'interactive' : 'playback' });
     this.ctx.onstatechange = () => this.emit();
     const c = this.ctx;
     this.master = c.createGain();
@@ -328,11 +332,8 @@ export class BroadcastEngine {
       const sc = await getJson<ScreenState>('/api/broadcast/screen');
       if (sc.card !== this.screen.card) this.sceneAt = performance.now();
       if (this.virtual) {
-        // Virtual keeps its own look (no chat relays), but Streams Hear it here still flips the program-bus monitor.
-        if (!this.monitorPending && sc.monitor !== null && sc.monitorSeq > this.monitorSeen) {
-          this.monitorSeen = sc.monitorSeq;
-          if (sc.monitor !== this.monitorOn) this.setMonitor(sc.monitor, 'station');
-        }
+        // Virtual keeps its own look (no chat relays). Program-bus Hear it here is only ?monitor= from
+        // /api/streams/:id/hear — never the station monitor flag (that would also drive main #/broadcast speakers).
         this.screen = sc; return;
       }
       // the dashboard flipped "Hear it here": apply it once (never undo a change this page just made)
@@ -470,6 +471,14 @@ export class BroadcastEngine {
     if (!this.eqMurum) { this.eqMurum = new EqSlot(this.ctx); this.fxMurum = new FxSlot(this.ctx); this.eqMurum.output.connect(this.fxMurum.input); this.fxMurum.output.connect(this.master); }
     this.eqMurum.set(s.eq.strips.murum);
     this.fxMurum?.set(s.fx.murum);
+    if (!this.eqKekek) {
+      this.eqKekek = new EqSlot(this.ctx);
+      this.fxKekek = new FxSlot(this.ctx);
+      this.eqKekek.output.connect(this.fxKekek.input);
+      this.fxKekek.output.connect(this.master);
+    }
+    this.eqKekek.set(s.eq.strips.kekek);
+    this.fxKekek?.set(s.fx.kekek);
     this.jam?.level(s);
     this.murum ??= new StreamMurum(this.ctx, this.eqMurum.input, (msg) => this.event('warn', msg));
     const was = this.murum.on;
@@ -939,10 +948,20 @@ export class BroadcastEngine {
     if ('mood' in ch && v.mood) { const r = api?.mood?.(v.mood); said.push(r ? r.say : `mood ${v.mood} from the next Generate`); }
     if (said.length) this.event('set', said.join(' · '));
   }
-  /** A jam batch: the voice is made (in the mix before the limiter, at the kekek strip's level) on the first one. */
+  /** A jam batch: kekek on the program bus (EQ/FX → master → limiter), same as other first-class strips. */
   private onJam(m: unknown) {
     if (!this.jam) {
-      this.jam = new StreamJam(this.ctx, { capture: this.dest, speakers: this.monitor }, (msg) => this.event('warn', msg));
+      if (!this.eqKekek) {
+        this.eqKekek = new EqSlot(this.ctx);
+        this.fxKekek = new FxSlot(this.ctx);
+        this.eqKekek.output.connect(this.fxKekek.input);
+        this.fxKekek.output.connect(this.master);
+        if (this.sound) {
+          this.eqKekek.set(this.sound.eq.strips.kekek);
+          this.fxKekek.set(this.sound.fx.kekek);
+        }
+      }
+      this.jam = new StreamJam(this.ctx, { capture: this.eqKekek.input, speakers: this.monitor }, (msg) => this.event('warn', msg));
       if (this.sound) this.jam.level(this.sound);
     }
     // Idempotent: keep jam→speakers muted while program-bus Hear it here is on (HMR / late jam start).
@@ -995,7 +1014,8 @@ export class BroadcastEngine {
     this.folof?.dispose(); this.folof = null;
     this.murum?.dispose(); this.murum = null;
     this.jam?.dispose(); this.jam = null;
-    this.eqMaster?.dispose(); this.eqMurum?.dispose(); this.fxMurum?.dispose(); this.eqMaster = this.eqMurum = null; this.fxMurum = null;
+    this.eqMaster?.dispose(); this.eqMurum?.dispose(); this.fxMurum?.dispose(); this.eqKekek?.dispose(); this.fxKekek?.dispose();
+    this.eqMaster = this.eqMurum = this.eqKekek = null; this.fxMurum = this.fxKekek = null;
     try { this.outEl.pause(); this.outEl.srcObject = null; } catch { /* gone */ }
     // Generate's dispose may already have closed the shared context: close it once, quietly
     if (this.ctx.state !== 'closed') this.ctx.close().catch(() => { /* already closed */ });

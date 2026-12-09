@@ -2,7 +2,6 @@
 // Broadcast Hear it here, fed by the virtual stream page that also feeds RTMP. Not HLS, not kekek-only.
 import { jamLocalEnabled } from '../../../../modules/kekek/jamSound';
 import { jamRelay } from '../../../../modules/kekek/airTx';
-import { post } from '../../../api';
 
 const ON_KEY = 'ozo.streams.hearItHere:on';
 const VOL_KEY = 'ozo.streams.hearItHere:volume';
@@ -79,11 +78,11 @@ export const streamHear = {
         });
         const body = await r.json().catch(() => ({})) as { error?: string; say?: string };
         if (!r.ok) throw new Error(body.error ?? `Hear it here failed (${r.status})`);
-        // Station flag so a page that already had monitor wiring picks up the flip on its next screen poll.
-        await post('/api/broadcast/monitor', { on: true }).catch(() => {});
+        // One speaker path only: the unmuted virtual stream browser (monitor=1). Do NOT also flip
+        // /api/broadcast/monitor — that opens the main #/broadcast / starfield output onto speakers too (stutter).
         store.on = true;
         store.why = null;
-        // Program bus already carries jam once. hear=bus: no local kekek, no jam→speakers tap (Keys on stream stays).
+        // Program bus already carries kekek once. hear=bus: no local kekek, no jam→speakers tap (Keys on stream stays).
         jamRelay.get()?.setOpts({ hear: 'bus' });
         jamLocalEnabled(false);
         try { localStorage.setItem(ON_KEY, '1'); } catch { /* private mode */ }
@@ -107,7 +106,6 @@ export const streamHear = {
         body: JSON.stringify({ on: false }),
       }).catch(() => {});
     }
-    void post('/api/broadcast/monitor', { on: false }).catch(() => {});
     // Back to interactive kekek default (Keys on stream overlay unchanged).
     const air = jamRelay.get();
     if (air?.opts.hear === 'bus') air.setOpts({ hear: 'local' });

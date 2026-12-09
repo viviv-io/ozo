@@ -94,9 +94,9 @@ export interface AutomationSound {
 
 /** The most effects one strip carries. */
 export const FX_MAX_SLOTS = 8;
-/** The strips whose effects run on the stream (the strips with their own EQ there: fm's own-bus engines, Generate and
- *  murum). Other strips get a + once the stream page gives them a bus of their own. */
-export const FX_STRIPS: readonly EngineId[] = ['pipip', 'wubuw', 'tumut', 'breaks', 'sasas', 'vovov', 'generate', 'murum'];
+/** The strips whose effects run on the stream (fm own-bus engines, Generate, murum, and kekek on the program bus).
+ *  Other strips get a + once the stream page gives them a bus of their own. */
+export const FX_STRIPS: readonly EngineId[] = ['pipip', 'wubuw', 'tumut', 'breaks', 'sasas', 'vovov', 'generate', 'murum', 'kekek'];
 /** A bus that can hold a kerek rack: every FX strip, plus the master stream bus (after master EQ, before the limiter). */
 export type FxBus = EngineId | 'master';
 

@@ -1,9 +1,7 @@
-// Jam on air on the stream page: the jam voice (wawaw, kekek's sound, a preset the owner picks) hosted in the page's
-// AudioContext. Capture always gets it (the audience). Speakers ("Hear it here") get it only when hear is "stream";
-// the default hear "local" keeps jam out of the speaker monitor so the cockpit's interactive kekek is the only
-// self-listen path (no late double). Notes come from the cockpit through the stream manager's socket
-// (station-virtual/core/jam.ts), timed and checked by JamRx (modules/kekek/airRx.ts). Panic, disarm and a silent
-// cockpit release every note: the strip's gate closes in 10 ms and the voices are cut 20 ms later.
+// Jam on air on the stream page: kekek's voice (wawaw presets) in the page AudioContext, on the same program bus as
+// the rest of the mix (strip → capture insert → master → limiter → RTMP and Hear it here). Speakers also get an
+// optional late tap (hear=stream) when program-bus monitor is off; hear=local keeps that tap muted so cockpit kekek
+// is the interactive self-listen. Notes arrive from the cockpit via the stream manager (station-virtual/core/jam.ts).
 import { cleanJam, type JamHear } from '../../../station-virtual/core/jam';
 import { JamRx, type JamAction } from '../../../modules/kekek/airRx';
 import { jamToSpeakers } from '../../../modules/kekek/jamMonitor';
@@ -25,11 +23,11 @@ export interface JamMusic {
   grid: { t: number; n: number; row: number } | null;
 }
 
-/** Where the jam voice is wired: capture for the audience, speakers for Hear it here (optional). */
+/** Where the jam voice is wired: program-bus insert (EQ/FX → master) always; speakers tap optional. */
 export interface JamSinks {
-  /** The stream mix into the recorder / output device (always). */
+  /** Program-bus insert (kekek EQ input → FX → master → limiter → dest + monitor). */
   capture: AudioNode;
-  /** Hear it here gain (or destination); jam is muted here while hear is local. */
+  /** Hear it here gain; jam taps here only when hear is stream and program-bus monitor is off. */
   speakers: AudioNode;
 }
 
@@ -52,7 +50,7 @@ export class StreamJam {
   private keyName: string | null = null;
   private reopen: ReturnType<typeof setTimeout> | null = null;
   private hear: JamHear = 'local';
-  /** True while program-bus Hear it here is on — jam→speakers tap stays 0 even if a batch says hear=stream. */
+  /** True while program-bus Hear it here is on — jam→speakers tap stays 0 (jam already rides limiter → speakers). */
   private programBus = false;
 
   constructor(private ctx: AudioContext, sinks: JamSinks, private warn: (msg: string) => void = () => {}) {
@@ -60,12 +58,11 @@ export class StreamJam {
     this.gate = ctx.createGain(); this.gate.gain.value = 1;
     this.hearGain = ctx.createGain(); this.hearGain.gain.value = speakerTapLevel('local');
     this.tap = new MeterTap(ctx, this.strip);
-    // own limiter: jam no longer rides the music bus (so Hear it here can omit it), but capture stays peak-safe
-    const lim = ctx.createDynamicsCompressor();
-    lim.threshold.value = -1.5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.15;
-    this.gate.connect(this.strip).connect(lim);
-    lim.connect(sinks.capture);
-    lim.connect(this.hearGain).connect(sinks.speakers);
+    // First-class strip: same path as Generate/murum — into the program bus (EQ/FX → master → limiter).
+    // No private side-bus into MediaStreamDestination (that made Hear it here miss or double kekek).
+    this.gate.connect(this.strip);
+    this.strip.connect(sinks.capture);
+    this.strip.connect(this.hearGain).connect(sinks.speakers);
   }
 
   /** The cockpit's mixer strip (sound.engines.kekek). */
@@ -97,7 +94,7 @@ export class StreamJam {
     this.applySpeakerTap();
   }
 
-  /** Program-bus Hear it here on: jam already sits in capture → speakers; mute the extra jam→speakers tap. */
+  /** Program-bus Hear it here on: jam already rides limiter → speakers; mute the extra jam→speakers tap. */
   setProgramBusMonitor(on: boolean): void {
     if (this.programBus === on) return;
     this.programBus = on;
