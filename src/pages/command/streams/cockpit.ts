@@ -104,5 +104,14 @@ export function previewLine(pending: PictureDraft, nameOf: (k: PictureKey, v: st
 
 /** The breakout window's address: the same page and build, the cockpit route. */
 export const cockpitUrl = (loc: { pathname: string; search: string }): string => `${loc.pathname}${loc.search}#/command/streams/cockpit`;
-/** The stream monitor's address (#/command/streams/monitor), for its own small window. */
-export const monitorUrl = (loc: { pathname: string; search: string }): string => `${loc.pathname}${loc.search}#/command/streams/monitor`;
+/** Owner monitors from the Streams cockpit: live performance, or platforms/viewers. */
+export type MonitorKind = 'live' | 'platforms';
+/** The stream monitor's address (#/command/streams/monitor[/live|platforms]), for its own small window. */
+export const monitorUrl = (loc: { pathname: string; search: string }, kind?: MonitorKind): string =>
+  `${loc.pathname}${loc.search}#/command/streams/monitor${kind ? `/${kind}` : ''}`;
+/** Kind from a Command-center subpath (`/streams/monitor/live` → live). Bare `/streams/monitor` is the chooser. */
+export function monitorKind(sub: string): MonitorKind | null {
+  const m = sub.match(/^\/streams\/monitor(?:\/(live|platforms))?\/?$/);
+  if (!m) return null;
+  return m[1] === 'live' || m[1] === 'platforms' ? m[1] : null;
+}

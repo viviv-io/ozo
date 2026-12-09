@@ -45,7 +45,8 @@ export function MonitorDock({ rows }: { rows: Row[] }) {
           <span aria-hidden="true">{open ? '▾' : '▸'}</span> Monitor <span className="dim">{line}</span>
         </button>
         <button type="button" className="mon-dock-pop" onClick={flip} aria-pressed={at === 'top'} title={at === 'top' ? 'Float it in the corner again' : 'Pin it as a strip across the top'}>{at === 'top' ? 'Float' : 'Pin to top'}</button>
-        <button type="button" className="mon-dock-pop" onClick={openMonitorWindow} title="Open the monitor in a window of its own">Pop out ↗</button>
+        <button type="button" className="mon-dock-pop" onClick={() => openMonitorWindow('live')} title="Live performance monitor">Live ↗</button>
+        <button type="button" className="mon-dock-pop" onClick={() => openMonitorWindow('platforms')} title="Platforms monitor">Platforms ↗</button>
       </div>
       {open && running.map((r) => {
         const st = r.status!, cap = capInfo(st);

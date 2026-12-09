@@ -2,11 +2,12 @@
 // (#/command/streams/cockpit). Live controls beside the stream (Pops, Autopilot, the Genre blend's quick controls) and
 // the "tune the sound" band (Sound, Mixer with Sounds good and the liked mixes, Automation), then murum. One
 // useStreamSound for all of them, so a move in one shows in the others at once.
-import { PillButton } from 'maia-ui';
+import { useState } from 'react';
+import { ContextMenu, PillButton, type ContextMenuSection } from 'maia-ui';
 import AutopilotCard from '../autopilot/AutopilotCard';
 import BlendPanel from '../blend/BlendPanel';
 import { CockpitSection } from './Section';
-import { cockpitUrl, monitorUrl } from './cockpit';
+import { cockpitUrl, monitorUrl, type MonitorKind } from './cockpit';
 import { DeviceView } from './DeviceView';
 import { PopsLauncher } from './PopsLauncher';
 import { JamSection } from './JamPanel';
@@ -21,12 +22,35 @@ export function openCockpitWindow() {
   window.open(cockpitUrl(location), 'ozo-stream-cockpit', 'popup=yes,width=1180,height=900');
 }
 
-/** The stream monitor in a small window of its own, kept open beside everything else. */
-export function openMonitorWindow() {
-  window.open(monitorUrl(location), 'ozo-stream-monitor', 'popup=yes,width=440,height=720');
+/** Open an owner monitor window (live performance, platforms, or the chooser). */
+export function openMonitorWindow(kind?: MonitorKind) {
+  const size = kind === 'live' ? 'popup=yes,width=1280,height=860' : kind === 'platforms' ? 'popup=yes,width=480,height=640' : 'popup=yes,width=440,height=720';
+  const name = kind === 'live' ? 'ozo-stream-monitor-live' : kind === 'platforms' ? 'ozo-stream-monitor-platforms' : 'ozo-stream-monitor';
+  window.open(monitorUrl(location, kind), name, size);
 }
+
 export function MonitorButton() {
-  return <PillButton onClick={openMonitorWindow} title="Watch the running streams in a small window of their own">Monitor</PillButton>;
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const sections: ContextMenuSection[] = [{
+    items: [
+      { id: 'live', label: 'Live performance', sub: 'Preview, Hear it here, mixer strips, visuals', run: () => openMonitorWindow('live') },
+      { id: 'platforms', label: 'Platforms', sub: 'Outputs, viewer counts, glyphs', run: () => openMonitorWindow('platforms') },
+    ],
+  }];
+  return (
+    <>
+      <PillButton
+        title="Owner monitors: live performance or platforms"
+        onClick={(e) => {
+          const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+          setMenu({ x: r.left, y: r.bottom + 4 });
+        }}
+      >
+        Monitor
+      </PillButton>
+      {menu && <ContextMenu at={menu} title="Owner monitors" sections={sections} onClose={() => setMenu(null)} />}
+    </>
+  );
 }
 
 export function PopOutButton() {
@@ -60,5 +84,3 @@ export function TuneSound({ snd }: { snd: SoundState }) {
   const { sound: s, change, connected } = snd;
   return <DeviceView s={s} change={change} meters={meters} extras={{ voices, connected, likes, load: (l) => void snd.replace(l.sound) }} />;
 }
-
-

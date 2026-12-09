@@ -14,10 +14,11 @@
 // with the id cockpit-<name>. Pop out opens the cockpit's controls alone (#/command/streams/cockpit, CockpitPage.tsx).
 // The Picture tab previews picks locally and applies them only on Apply (PicturePicker.tsx).
 import { useCallback, useEffect, useState } from 'react';
-import { Badge, CodeBlock, Collapsible, Combobox, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Readout, ReadoutStrip, Select, ShareLink, Tabs, TextField, Toggle, Workbench, type Option, PanelGrid, PanelGridItem, TileLayout, type Tile } from 'maia-ui';
+import { Badge, CodeBlock, Collapsible, Combobox, ConfirmDialog, Dialog, EmptyState, GlassCard, OutputLog, PillButton, PrimaryButton, Select, ShareLink, Tabs, TextField, Toggle, Workbench, type Option, PanelGrid, PanelGridItem, TileLayout, type Tile } from 'maia-ui';
 import { LiveControls, MonitorButton, PopOutButton, TuneSound } from './CockpitControls';
 import { MonitorDock } from './MonitorDock';
 import { DeviceToggle } from './DeviceView';
+import { StreamHealth } from './StreamHealth';
 import { StreamBackdrop } from './StreamBackdrop';
 import { SteerSwitch } from './SteerSwitch';
 import { VisualsPanel } from './VisualsPanel';
@@ -37,7 +38,7 @@ import { GENRES_ON_AIR } from '../../../../modules/broadcast/chat/owner';
 import { THEMES } from '../../../../modules/broadcast/layout';
 import { OVERLAY_PIECES, parseHide, toggleHide } from '../../../../modules/broadcast/overlayPick';
 import type { LookRow } from '../../../../modules/broadcast/looks';
-import { audioShare, capInfo, commandNeedsGenerate, DESTS, destInfo, fmtUptime, ingestUrlProblem, keychainCommand, lastOwnerLines, logNeedsGenerate, moreOwnerPills, ownerCheatSheet, ownerTypeaheadOptions, phraseOk, pictureInfo, QUICK, stateTone, type Link, type Prepared, type Row, type Streams as Data } from './model';
+import { commandNeedsGenerate, DESTS, destInfo, fmtUptime, ingestUrlProblem, keychainCommand, lastOwnerLines, logNeedsGenerate, moreOwnerPills, ownerCheatSheet, ownerTypeaheadOptions, phraseOk, QUICK, stateTone, type Link, type Prepared, type Row, type Streams as Data } from './model';
 import './streams.css';
 import StationsCard from '../stations/StationsCard';
 import ViewerSheet from '../cheatsheet/ViewerSheet';
@@ -59,7 +60,11 @@ export default function Streams() {
   const [looks, setLooks] = useState<Option<string>[]>([{ value: AUTO, label: 'Rotation' }]);
   const [link, setLink] = useState<Link | null>(null);
   const [tick, setTick] = useState(0);
-  const load = useCallback(async () => { try { setD(await get<Data>('/api/streams')); } catch (e) { setD(null); toast((e as Error).message, 'error'); } }, []);
+  // Keep the last good payload on a failed poll: clearing `d` blanked the whole cockpit after first paint ("shows then vanishes").
+  const load = useCallback(async () => {
+    try { setD(await get<Data>('/api/streams')); }
+    catch (e) { toast((e as Error).message, 'error'); }
+  }, []);
   useEffect(() => { void load(); const t = setInterval(() => { void load(); setTick((n) => n + 1); }, 3000); return () => clearInterval(t); }, [load]);
   useEffect(() => {
     get<{ looks: LookRow[] }>('/api/broadcast/looks').then((l) => setLooks([{ value: AUTO, label: 'Rotation' }, ...l.looks.filter((x) => x.onAir).map((x) => ({ value: x.id, label: x.name }))])).catch(() => {});
@@ -328,27 +333,6 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu, part = 'all' }: { 
       <ConfirmDialog open={remove} title={`Remove ${id}?`} body="It comes out of the stream list (~/.config/ozo/virtual.json). Its recordings stay." confirmLabel="Remove" danger onCancel={() => setRemove(false)} onConfirm={() => { setRemove(false); void fetch(base, { method: 'DELETE' }).then(async (x) => { const j = await x.json().catch(() => ({})); toast(j.say ?? j.error ?? 'done', x.ok ? 'ok' : 'error'); }); }} />
       {live && <GoLive id={id} dest={s.dest} base={base} build={build} dirty={dirty} onClose={() => setLive(false)} act={act} />}
     </GlassCard>
-  );
-}
-
-/** A running stream's health in one strip (bitrate against the cap, audio, fps, CPU, GPU, picture, look); the stream
- *  card shows it under the picture, the Pop out window on its own. */
-export function StreamHealth({ r, gpu }: { r: Row; gpu: number | null }) {
-  const st = r.status, id = r.spec.id;
-  if (!st) return null;
-  const cap = capInfo(st), pic = pictureInfo(st);
-  return (
-    <ReadoutStrip label={`${id} health`} className="st-health">
-        <Readout label="Bitrate" value={cap.value} note={cap.note} meter={cap.share} meterLabel={`Bitrate: ${cap.text}`} tone={cap.tone} wide />
-        <Readout label="Audio" value={st.audioDb === null ? '—' : `${st.audioDb} dB`} note={st.silentFor > 10 ? `silent ${Math.round(st.silentFor)} s` : undefined} meter={audioShare(st.audioDb)} meterLabel={`Audio ${st.audioDb ?? 'no reading'} dB`} tone={st.silentFor > 10 ? 'warn' : 'neutral'} wide />
-        <Readout label="Page" value={`${st.pageFps ?? '—'} fps`} />
-        <Readout label="Encoder" value={`${st.encFps ?? '—'} fps`} note={`×${st.speed ?? '—'} speed`} />
-        <Readout label="CPU" value={`${st.cpu}%`} note={`${st.rssMB} MB`} />
-        {gpu !== null && <Readout label="GPU" value={`${gpu}%`} note="whole Mac" />}
-        <Readout label="Picture" value={pic.value} note={pic.note || undefined} tone={pic.tone === 'warn' ? 'warn' : 'neutral'} title={pic.text} />
-        {st.look && <Readout label="Look" value={st.look} title={st.look} />}
-        {(st.restarts ?? 0) > 0 && <Readout label="Restarts" value={st.restarts} tone="warn" />}
-    </ReadoutStrip>
   );
 }
 

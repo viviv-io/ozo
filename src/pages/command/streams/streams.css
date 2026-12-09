@@ -235,15 +235,33 @@
 .ck-jam-air { display: flex; align-items: center; gap: 10px; border-radius: 12px; padding: 6px 10px; border: 1px solid transparent; }
 .ck-jam-air[data-on='true'] { border-color: #ff4d5e; box-shadow: 0 0 20px rgba(255,77,94,0.3); background: rgba(255,77,94,0.08); }
 
-/* ---- The stream monitor (#/command/streams/monitor, MonitorPage.tsx): a small window open at all times ---- */
+/* ---- Owner monitors (#/command/streams/monitor[/live|platforms], MonitorPage.tsx) ---- */
 .mon { display: flex; flex-direction: column; gap: 10px; padding: 10px; min-height: 100vh; box-sizing: border-box; }
-.mon-head { display: flex; align-items: center; gap: 8px; }
-.mon-head .dim { flex: 1; font-size: 12px; }
+.mon-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mon-head .dim { flex: 1; font-size: 12px; min-width: 8rem; }
 .mon-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .mon-pic { aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #000; border: 1px solid var(--hairline-soft); display: grid; place-items: center; }
+.mon-pic-lg { max-height: min(42vh, 420px); }
 .mon-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mon-log { list-style: none; margin: 0; padding: 0; font: 11px/1.4 var(--font-mono, ui-monospace, monospace); color: var(--ink-dim); }
 .mon-log li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mon-choose-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.mon-choose-note { margin: 0; font-size: 12.5px; }
+.mon-live-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(220px, 0.8fr); gap: 12px; min-width: 0; align-items: start; }
+@media (max-width: 900px) { .mon-live-grid { grid-template-columns: 1fr; } }
+.mon-live-preview, .mon-live-visuals, .mon-live-mixer { min-width: 0; }
+.mon-live-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.mon-live-mixer { border-top: 1px solid var(--hairline-soft); padding-top: 8px; }
+.mon-live-mixer-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.mon-live-mixer .hscroll { min-height: 220px; }
+.mon-plat-viewers { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.mon-plat-total, .mon-plat-svc { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--hairline-soft); background: rgb(255 255 255 / 0.03); }
+.mon-plat-total { flex-direction: column; align-items: flex-start; gap: 2px; }
+.mon-plat-total b, .mon-plat-svc b { font-variant-numeric: tabular-nums; font-size: 18px; }
+.mon-plat-why { cursor: help; }
+.mon-plat-outs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.mon-plat-outs li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--hairline-soft); }
+.mon-plat-dest { font-weight: 600; }
 /* The monitor docked in the corner of the Streams page (MonitorDock.tsx): stays in view while the page scrolls. */
 .mon-dock { position: fixed; right: 56px; bottom: calc(16px + var(--bottom-reserve, 0px)); z-index: 40; width: 300px; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; border: 1px solid var(--hairline-soft); background: var(--glass-strong, rgb(20 24 40 / 0.92)); backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgb(0 0 0 / 0.45); }
 .mon-dock-head { display: flex; align-items: center; gap: 6px; }
@@ -379,6 +397,10 @@
    place (the sky steps aside while it runs). */
 html.stream-backdrop-on .sky-layer { display: none; }
 .stream-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: #05050a; overflow: hidden; contain: strict; }
+/* Backdrop is inside the page (unlike the sky layer): keep the cockpit bands above its fixed plane. */
+html.stream-backdrop-on .st-apilot,
+html.stream-backdrop-on .st-middle,
+html.stream-backdrop-on .st-banner { position: relative; z-index: 1; }
 .stream-backdrop canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .stream-backdrop-fo { position: absolute; inset: 0; }
 /* a soft veil keeps the panels readable over a bright look */
