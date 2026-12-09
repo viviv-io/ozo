@@ -87,7 +87,17 @@ export class Station {
 
   constructor(private d: StationDeps) {
     this.now = d.now ?? Date.now;
-    this.viewers = new Viewers({ secret: d.secret, now: this.now, fetch: d.fetch, ids: () => ({ twitch: d.config().twitch.channel, youtube: d.youtubeVideoId ? d.youtubeVideoId() : readChatConfig().videoId }) });
+    this.viewers = new Viewers({
+      secret: d.secret, now: this.now, fetch: d.fetch,
+      ids: () => {
+        const cfg = d.config();
+        return {
+          twitch: cfg.twitch.channel,
+          youtube: d.youtubeVideoId ? d.youtubeVideoId() : readChatConfig().videoId,
+          kick: cfg.kick.channel,
+        };
+      },
+    });
     this.log = new EventLog(join(d.dataDir, 'events.jsonl'), () => [this.key, this.key2]);
     this.credits = new RunningCredits(join(d.dataDir, 'credits.md'));
   }
@@ -264,9 +274,9 @@ export class Station {
   // ---------- once a second ----------
   tick() {
     const t = this.now(), cfg = this.d.config();
-    // viewers: real counts only while live on a platform; a labelled simulated count in local test mode
-    const local = this.sink === 'test' || this.sink === 'file';
-    this.viewers.tick(!this.want ? 'off' : local ? 'sim' : 'live', { twitch: this.sink === 'twitch' || this.sink === 'both', youtube: this.sink === 'youtube' || this.sink === 'both' });
+    // viewers: real platform counts only (never a SIM stand-in). Poll whenever the station wants air — including
+    // local test sink — so overlays/cockpit can show Twitch/Kick/YouTube while virtual streams are live.
+    this.viewers.tick(!this.want ? 'off' : 'live', { twitch: true, youtube: true, kick: true });
     if (this.want && this.liveSince !== null) {
       const quiet = (t - (this.lastChunkAt ?? this.liveSince)) / 1000;
       if (quiet > cfg.watchdogSeconds) {
@@ -310,7 +320,7 @@ export class Station {
   /** What the output page shows besides the feed: the card, and the title coming up next. */
   screen(): ScreenState {
     const v = this.viewers.view();
-    return { card: this.card, upNext: this.upcoming?.title ?? null, monitor: this.monitor, monitorSeq: this.monitorSeq, viewers: { total: v.total, sim: v.sim }, twitch: this.d.config().twitch.channel, sink: this.outPick, sinkSeq: this.outPickSeq };
+    return { card: this.card, upNext: this.upcoming?.title ?? null, monitor: this.monitor, monitorSeq: this.monitorSeq, viewers: { total: v.total, sim: false }, twitch: this.d.config().twitch.channel, sink: this.outPick, sinkSeq: this.outPickSeq };
   }
   /** "Hear it here": from the dashboard, or the page reporting its own switch. */
   setMonitor(on: boolean) { this.monitor = on; this.monitorSeq++; }

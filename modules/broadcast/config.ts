@@ -6,6 +6,7 @@
 //   "stations": [{ "name": "<label>", "url": "http://<address>:47139" }],
 //   "youtube": { "url": "rtmps://a.rtmps.youtube.com:443/live2" },   (the old rtmp://a.rtmp.youtube.com/live2 is read as this)
 //   "twitch":  { "url": "rtmps://ingest.global-contribute.live-video.net/app", "ingests": [{ "name": "<label>", "url": "rtmps://<ingest>/app" }], "channel": "<login>" },
+//   "kick":    { "channel": "<slug>" },   (viewer count + cards; Kick ingest URL stays on each stream's url)
 //   "uploadMbps": null,
 //   "radio":   { "enabled": false, "dir": null, "r2": { "enabled": false, "bucket": null, "prefix": null } },
 //   "watchdogSeconds": 10, "reloadHours": 4, "chrome": null,
@@ -35,6 +36,8 @@ export interface StationConfig {
   /** Twitch: the ingest in use, and others to pick from (names and addresses from Twitch's ingest list). */
   /** channel: the Twitch login the station streams as (chat joins it, the viewer count reads it, cards show it). */
   twitch: { url: string; ingests: { name: string; url: string }[]; channel: string | null };
+  /** Kick channel slug for viewer counts (kick.com/<slug>). */
+  kick: { channel: string | null };
   /** This machine's measured upload, in Mb/s (for the headroom figure); null when not measured. */
   uploadMbps: number | null;
   radio: { enabled: boolean; dir: string | null; r2: { enabled: boolean; bucket: string | null; prefix: string | null } };
@@ -59,6 +62,7 @@ export const CONFIG_DEFAULTS: StationConfig = {
   stations: [],
   youtube: { url: YOUTUBE_RTMPS },
   twitch: { url: TWITCH_RTMPS, ingests: [], channel: null },
+  kick: { channel: null },
   uploadMbps: null,
   radio: { enabled: false, dir: null, r2: { enabled: false, bucket: null, prefix: null } },
   watchdogSeconds: 10, reloadHours: 4, chrome: null, monitor: false, localAudio: 'muted', chat: { ownerMods: false }, streams: { tailnet: false },
@@ -75,6 +79,7 @@ export function readConfig(file = configFile()): StationConfig {
     // YouTube's old plain-rtmp address is read as its rtmps one (secureIngest), so the key never goes in the clear
     youtube: { url: typeof raw.youtube?.url === 'string' && /^rtmps?:\/\//.test(raw.youtube.url) ? secureIngest(raw.youtube.url) : c.youtube.url },
     twitch: { url: typeof raw.twitch?.url === 'string' && /^rtmps?:\/\//.test(raw.twitch.url) ? raw.twitch.url : c.twitch.url, ingests: (raw.twitch?.ingests ?? []).filter((i) => i && typeof i.url === 'string' && /^rtmps?:\/\//.test(i.url)).map((i) => ({ name: String(i.name ?? i.url), url: i.url })), channel: twitchLogin(raw.twitch?.channel) },
+    kick: { channel: kickSlug((raw as { kick?: { channel?: unknown } }).kick?.channel) },
     uploadMbps: Number(raw.uploadMbps) > 0 ? Number(raw.uploadMbps) : null,
     radio: { ...c.radio, ...raw.radio, enabled: raw.radio?.enabled === true, r2: { ...c.radio.r2, ...raw.radio?.r2, enabled: raw.radio?.r2?.enabled === true } },
     watchdogSeconds: Number(raw.watchdogSeconds) > 0 ? Number(raw.watchdogSeconds) : c.watchdogSeconds,
@@ -106,4 +111,9 @@ export function allowed(ip: string, list: readonly string[]): boolean {
 export function twitchLogin(v: unknown): string | null {
   const s = typeof v === 'string' ? v.replace(/^#|^https?:\/\/(www\.)?twitch\.tv\//, '').toLowerCase().trim() : '';
   return /^[a-z0-9_]{3,25}$/.test(s) ? s : null;
+}
+/** A Kick channel slug (kick.com/<slug>), or null. */
+export function kickSlug(v: unknown): string | null {
+  const s = typeof v === 'string' ? v.replace(/^#|^https?:\/\/(www\.)?kick\.com\//, '').toLowerCase().trim() : '';
+  return /^[a-z0-9_-]{3,25}$/.test(s) ? s : null;
 }

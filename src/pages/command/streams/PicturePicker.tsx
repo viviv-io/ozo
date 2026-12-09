@@ -68,7 +68,7 @@ function LookCanvas({ thumbs, id, focus = false, label }: { thumbs: Thumbs | nul
 const sampleState = (look: string | null, theme: ThemeId): OverlayState => ({
   now: { title: 'Night Bus · D minor', kind: 'generate', progress: 0.42, label: 'ozo live', by: 'genre' },
   look: look ? { name: look, original: true, credit: null } : null,
-  poll: null, steering: null, upNext: 'Broken glass', card: null, bug: 1, clock: '21:04', viewers: { total: 12, sim: true }, twitch: null,
+  poll: null, steering: null, upNext: 'Broken glass', card: null, bug: 1, clock: '21:04', viewers: { total: 12, sim: false }, twitch: null,
   level: 0.5, wave: null, theme, t: 0, owner: NO_OWNER,
 });
 

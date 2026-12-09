@@ -336,7 +336,7 @@ function Overlay({ frameT, on, s }: { frameT: number; on: boolean; s: StationSta
       <p className="bd-note">A card fills the frame over the visuals, with the maker lockup, ozo.viviv.io and the Twitch channel; the music keeps playing.</p>
       <h2>Overlays</h2>
       <Toggle label="Now playing (with the maker lockup)" checked={o.nowPlaying.on} onChange={(v) => void save({ nowPlaying: { on: v } })} />
-      <Toggle label="Viewer count" description="Twitch and YouTube added up; a clearly marked SIM count in local tests" checked={o.viewers.on} onChange={(v) => void save({ viewers: { on: v } })} />
+      <Toggle label="Viewer count" description="Twitch, Kick and YouTube added up (real counts only; blank when a platform has no source)" checked={o.viewers.on} onChange={(v) => void save({ viewers: { on: v } })} />
       <Toggle label="viviv badge (original looks)" checked={o.badge.on} onChange={(v) => void save({ badge: { on: v } })} />
       <Toggle label="Poll box" checked={o.poll.on} onChange={(v) => void save({ poll: { on: v } })} />
       <Toggle label="Chat is steering" checked={o.steering.on} onChange={(v) => void save({ steering: { on: v } })} />
@@ -346,11 +346,17 @@ function Overlay({ frameT, on, s }: { frameT: number; on: boolean; s: StationSta
     </GlassCard>
     <GlassCard variant="panel" className="bd-card">
       <h2>Viewers</h2>
-      <div className="bd-row"><Stat label="On screen" value={v?.total === null || v?.total === undefined ? '—' : `${v.total}${v.sim ? ' (sim)' : ''}`} /><Stat label="Twitch" value={v?.twitch.n === null || !v ? '—' : String(v.twitch.n)} /><Stat label="YouTube" value={v?.youtube.n === null || !v ? '—' : String(v.youtube.n)} /></div>
-      {v?.twitch.why && <p className="bd-note">Twitch: {v.twitch.why}</p>}
-      {v?.youtube.why && <p className="bd-note">YouTube: {v.youtube.why}</p>}
-      {v && <div className="bd-meter"><span>YouTube quota today</span><Meter value={v.youtube.quota.used / v.youtube.quota.budget} label="YouTube quota" /><span>{v.youtube.quota.used} / {v.youtube.quota.budget}</span></div>}
-      <p className="bd-note">Read every 60 s while live. Nothing shows until the Keychain items are there (Setup tab).</p>
+      <div className="bd-row">
+        <Stat label="On screen" value={!v || v.sim || v.total == null ? '—' : String(v.total)} />
+        <Stat label="Twitch" value={!v || v.sim || v.twitch.n == null ? '—' : String(v.twitch.n)} />
+        <Stat label="Kick" value={!v || v.sim || v.kick?.n == null ? '—' : String(v.kick.n)} />
+        <Stat label="YouTube" value={!v || v.sim || v.youtube.n == null ? '—' : String(v.youtube.n)} />
+      </div>
+      {v && !v.sim && v.twitch.why && <p className="bd-note">Twitch: {v.twitch.why}</p>}
+      {v && !v.sim && v.kick?.why && <p className="bd-note">Kick: {v.kick.why}</p>}
+      {v && !v.sim && v.youtube.why && <p className="bd-note">YouTube: {v.youtube.why}</p>}
+      {v && !v.sim && <div className="bd-meter"><span>YouTube quota today</span><Meter value={v.youtube.quota.used / v.youtube.quota.budget} label="YouTube quota" /><span>{v.youtube.quota.used} / {v.youtube.quota.budget}</span></div>}
+      <p className="bd-note">Read every 60 s. Twitch works with public counts or Keychain ozo-twitch-api; Kick needs kick.channel; YouTube needs ozo-youtube-api-key + video id. Missing source → —.</p>
     </GlassCard>
     <GlassCard variant="panel" className="bd-card"><h2>Clean feed</h2><Preview frameT={frameT} on={on} /></GlassCard>
   </div>;

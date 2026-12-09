@@ -149,13 +149,20 @@ function PlatformsMonitor() {
       <div className="mon-plat-viewers" aria-label="Viewer counts">
         <div className="mon-plat-total">
           <span className="dim">Viewers</span>
-          <b>{v?.total == null ? '—' : v.total}{v?.sim ? <span className="dim"> · SIM</span> : null}</b>
+          {/* Real platform sum only — never a SIM stand-in. */}
+          <b>{!v || v.sim || v.total == null ? '—' : v.total}</b>
         </div>
         <div className="mon-plat-svc">
           <Glyph name="radio" size={16} title="Twitch" />
           <span>Twitch</span>
-          <b>{v?.twitch.n ?? '—'}</b>
-          {v?.twitch.why && <span className="dim mon-plat-why" title={v.twitch.why}>?</span>}
+          <b>{v?.sim ? '—' : (v?.twitch.n ?? '—')}</b>
+          {!v?.sim && v?.twitch.why && <span className="dim mon-plat-why" title={v.twitch.why}>?</span>}
+        </div>
+        <div className="mon-plat-svc">
+          <Glyph name="bolt" size={16} title="Kick" />
+          <span>Kick</span>
+          <b>{v?.sim ? '—' : (v?.kick?.n ?? '—')}</b>
+          {!v?.sim && v?.kick?.why && <span className="dim mon-plat-why" title={v.kick.why}>?</span>}
         </div>
         {(() => {
           const yt = platformControl('youtube');
@@ -163,8 +170,8 @@ function PlatformsMonitor() {
             <>
               <Glyph name="play" size={16} title="YouTube" />
               <span>YouTube</span>
-              <b>{v?.youtube.n ?? '—'}</b>
-              {v?.youtube.why && <span className="dim mon-plat-why" title={v.youtube.why}>?</span>}
+              <b>{v?.sim ? '—' : (v?.youtube.n ?? '—')}</b>
+              {!v?.sim && v?.youtube.why && <span className="dim mon-plat-why" title={v.youtube.why}>?</span>}
             </>
           );
           return yt ? (
