@@ -222,8 +222,8 @@
 
 /* beleb on the stream (EqSection, the strips' EQ button and drawer): the strip's button shows the curve once it has
    bands; the drawer under the strips wears the engine's colour. */
-.ck-strip .channel-strip-slot[data-slot="inserts"] { display: flex; justify-content: center; }
-.ck-eq-btn { min-width: 56px; justify-content: center; }
+.ck-strip .channel-strip-slot[data-slot="inserts"] { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; width: 100%; box-sizing: border-box; }
+.ck-eq-btn { width: 100%; min-width: 0; justify-content: center; box-sizing: border-box; }
 .ck-eq-thumb { display: block; }
 .ck-eq-drawer { margin-top: 8px; padding: 10px 10px 4px; border: 1px solid var(--hairline-soft); border-top: 2px solid var(--engine); border-radius: var(--radius-md, 10px); background: color-mix(in oklab, var(--engine) 5%, transparent); }
 .ck-eq-drawer-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-size: 12px; }
@@ -267,12 +267,12 @@
 .mon-dock[data-at="top"] .mon-dock-row { flex-direction: row; align-items: center; gap: 10px; }
 .mon-dock[data-at="top"] .mon-pic { width: 160px; flex: none; }
 
-/* Effects on a mixer strip (StripFx.tsx): small chips under the EQ button, top to bottom in signal order, and a +. */
-.ck-strip .channel-strip-slot[data-slot="inserts"] { flex-direction: column; align-items: center; gap: 4px; }
-.ck-fx { display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: 64px; }
-.ck-fx-chip, .ck-fx-add { font: inherit; font-size: 10.5px; line-height: 1.2; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--hairline-soft); background: rgb(255 255 255 / 0.03); color: var(--ink-faint); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+/* Effects on a mixer strip (StripFx.tsx): chips + under EQ, full strip width (Tooltip anchors used to leave a tiny left-stuck +). */
+.ck-fx { display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.ck-fx > .tooltip-anchor { display: flex; width: 100%; min-width: 0; }
+.ck-fx-chip, .ck-fx-add { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 100%; max-width: 100%; box-sizing: border-box; font: inherit; font-size: 10.5px; line-height: 1.2; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--hairline-soft); background: rgb(255 255 255 / 0.03); color: var(--ink-faint); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 .ck-fx-chip[data-on] { color: var(--ink); border-color: color-mix(in srgb, var(--engine, var(--info)) 55%, transparent); background: color-mix(in srgb, var(--engine, var(--info)) 14%, transparent); }
-.ck-fx-add { color: var(--ink-dim); font-size: 13px; padding: 1px 6px; }
+.ck-fx-add { color: var(--ink-dim); font-size: 14px; line-height: 1; min-height: 24px; padding: 4px 6px; }
 .ck-fx-chip:hover, .ck-fx-add:hover { border-color: var(--hairline); color: var(--ink); }
 .ck-fx-chip:focus-visible, .ck-fx-add:focus-visible { outline: 2px solid var(--info, #8fb3ff); outline-offset: 1px; }
 .pp-folof-box { position: absolute; inset: 0; }
@@ -359,7 +359,8 @@
 :root[data-mixer-size="l"] { --ck-strip-w: 96px; --ck-fader-h: 176px; --ck-inserts-h: 120px; }
 .bottom-panel .ck-strip .channel-strip { width: var(--ck-strip-w); }
 .bottom-panel .ck-strip .fader-track { height: var(--ck-fader-h); }
-.bottom-panel .ck-strip .channel-strip-slot[data-slot="inserts"] { height: var(--ck-inserts-h); overflow-y: auto; overflow-x: hidden; justify-content: flex-start; scrollbar-width: thin; }
+.bottom-panel .ck-strip .channel-strip-slot[data-slot="inserts"] { height: var(--ck-inserts-h); overflow-y: auto; overflow-x: hidden; align-items: stretch; justify-content: flex-start; scrollbar-width: thin; }
+.bottom-panel .ck-strip .channel-strip-slot[data-slot="inserts"] > .tooltip-anchor { display: flex; width: 100%; min-width: 0; }
 .bottom-panel .ck-strip .channel-strip-name { display: inline-flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; min-width: 0; overflow: hidden; }
 .bottom-panel .ck-strip .channel-strip-icon { flex: none; }
 .bottom-panel .ck-strip .channel-strip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -429,7 +430,6 @@ html.stream-backdrop-on .sky-layer { display: none; }
 .ck-pops-rail-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ck-pops-rail-hint { margin: 0; font-size: 11px; }
 .ck-strip[data-fx-drop] .channel-strip { transition: outline-color 0.12s ease; }
-.ck-fx-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
 .ck-fx-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* Nested mixer chrome: square tiles/EQ cards so corners aren’t double-rounded against the bottom panel. */
