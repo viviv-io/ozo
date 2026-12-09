@@ -619,7 +619,7 @@ html.stream-backdrop-on .st-banner { position: relative; z-index: 1; }
 /* MIDI role slots (RoleSlots.tsx): own Mixer tile — drag a strip onto a slot. */
 .dv-strips-pane { position: relative; display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; min-width: 0; }
 /* One grip for every strip: sits on the seam under the effects. Dragging it drops all the faders together. */
-.ck-split { position: absolute; z-index: 8; left: 28px; right: 28px; height: 18px; top: 0; display: flex; align-items: center; justify-content: center; cursor: ns-resize; touch-action: none; pointer-events: auto; }
+.ck-split { position: absolute; z-index: 8; left: 0; width: 64px; height: 18px; top: 0; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; cursor: ns-resize; touch-action: none; pointer-events: auto; }
 .ck-split span { width: 64px; height: 5px; border-radius: 999px; background: var(--ink-dim); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55); }
 .dv-hear { display: inline-flex; align-items: center; gap: 8px; }
 .dv-hear .slider-row { width: 108px; min-height: 0; margin: 0; padding: 0; gap: 4px; }

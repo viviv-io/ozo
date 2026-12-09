@@ -263,15 +263,25 @@ function StripSplit() {
     const place = () => {
       const handle = ref.current;
       const host = handle?.closest('.dv-strips-pane') as HTMLElement | null;
-      const slot = host?.querySelector('.channel-strip-slot[data-slot="inserts"]');
-      if (!handle || !host || !slot) return;
-      const top = slot.getBoundingClientRect().bottom - host.getBoundingClientRect().top - 7;
-      handle.style.top = `${top}px`;
+      const mixer = host?.querySelector('.ck-mixer');
+      const slot = mixer?.querySelector('.channel-strip-slot[data-slot="inserts"]');
+      const row = host?.querySelector('.hscroll-row');
+      if (!handle || !host || !mixer || !slot) return;
+      const hostBox = host.getBoundingClientRect();
+      const mix = mixer.getBoundingClientRect();
+      const view = row?.getBoundingClientRect();
+      const left = Math.max(mix.left, view?.left ?? mix.left);
+      const right = Math.min(mix.right, view?.right ?? mix.right);
+      const mid = left < right ? (left + right) / 2 : mix.left + mix.width / 2;
+      handle.style.top = `${slot.getBoundingClientRect().bottom - hostBox.top - 7}px`;
+      handle.style.left = `${mid - hostBox.left}px`;
     };
     place();
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
     ro?.observe(el);
-    return () => ro?.disconnect();
+    const row = el.querySelector('.hscroll-row');
+    row?.addEventListener('scroll', place, { passive: true });
+    return () => { ro?.disconnect(); row?.removeEventListener('scroll', place); };
   }, [h]);
   const onDown = (e: ReactPointerEvent) => {
     e.preventDefault();
