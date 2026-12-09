@@ -42,6 +42,31 @@ export interface AppleCallbackInput {
 
 export type AppleBootstrapInput = Omit<AppleCallbackInput, 'ownerSubject'>;
 
+export type AppleBootstrapStage =
+  | 'transaction_decrypt'
+  | 'client_secret_sign'
+  | 'apple_exchange'
+  | 'id_token_missing'
+  | 'apple_token_verify';
+
+export class StarfieldAuthStageError extends Error {
+  constructor(
+    readonly stage: AppleBootstrapStage,
+    options?: ErrorOptions,
+  ) {
+    super(stage, options);
+    this.name = 'StarfieldAuthStageError';
+  }
+}
+
+export interface AppleKeyPreflightInput {
+  clientId: string;
+  teamId: string;
+  keyId: string;
+  privateKey: string;
+  now?: number;
+}
+
 export interface AppleSessionSealInput {
   sessionSecret: string;
   subject: string;
@@ -203,6 +228,27 @@ export async function createAppleBootstrapAuthorization(
   return createAuthorization(input, 'bootstrap');
 }
 
+/** Local-only proof that Apple client-secret signing works with this exact runtime key. */
+export async function preflightAppleKey(
+  input: AppleKeyPreflightInput,
+): Promise<void> {
+  let clientSecret: string;
+  try {
+    clientSecret = await appleClientSecret({
+      servicesId: required(input.clientId, 'client ID', 255),
+      teamId: required(input.teamId, 'team ID', 32),
+      keyId: required(input.keyId, 'key ID', 32),
+      privateKey: required(input.privateKey.replace(/\\n/g, '\n'), 'Apple private key', 32_768),
+      callbackUrl: 'https://appleid.apple.com',
+    }, input.now);
+  } catch (cause) {
+    throw new StarfieldAuthStageError('client_secret_sign', { cause });
+  }
+  if (clientSecret.split('.').length !== 3) {
+    throw new StarfieldAuthStageError('client_secret_sign');
+  }
+}
+
 /** Verify state, transaction expiry, PKCE, Apple token signature/claims and the exact stable owner subject. */
 export async function verifyAppleCallback(input: AppleCallbackInput): Promise<{ subject: string; nonce: string }> {
   const clientId = required(input.clientId, 'client ID', 255);
@@ -243,41 +289,61 @@ export async function verifyAppleBootstrap(input: AppleBootstrapInput): Promise<
   const redirectUri = callbackUrl(input.redirectUri);
   const state = required(input.state, 'OAuth state', 1024);
   const code = required(input.code, 'authorization code', 4096);
-  const parsed = await open(input.sessionSecret, 'transaction', required(input.transactionCookie, 'transaction cookie'));
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = await open(input.sessionSecret, 'transaction', required(input.transactionCookie, 'transaction cookie'));
+  } catch (cause) {
+    throw new StarfieldAuthStageError('transaction_decrypt', { cause });
+  }
   if (parsed.v !== 1 || parsed.purpose !== 'bootstrap' || typeof parsed.clientId !== 'string' || typeof parsed.redirectUri !== 'string' ||
     typeof parsed.state !== 'string' || typeof parsed.nonce !== 'string' || typeof parsed.verifier !== 'string' ||
     typeof parsed.expiresAt !== 'number') throw new Error('invalid OAuth transaction');
   if (!constantTimeEqual(parsed.clientId, clientId) || parsed.redirectUri !== redirectUri ||
     !constantTimeEqual(parsed.state, state) || parsed.expiresAt <= unix(input.now)) throw new Error('invalid OAuth transaction');
   const privateKey = required(input.privateKey.replace(/\\n/g, '\n'), 'Apple private key', 32_768);
-  const clientSecret = await appleClientSecret({
-    servicesId: clientId,
-    teamId: required(input.teamId, 'team ID', 32),
-    keyId: required(input.keyId, 'key ID', 32),
-    privateKey,
-    callbackUrl: redirectUri,
-  }, input.now);
-  const response = await (input.fetcher ?? fetch)(`${APPLE_ISSUER}/auth/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      code,
-      grant_type: 'authorization_code',
-      redirect_uri: redirectUri,
-      code_verifier: parsed.verifier,
-    }),
-    redirect: 'error',
-  });
-  if (!response.ok) throw new Error('Apple code exchange failed');
+  let clientSecret: string;
+  try {
+    clientSecret = await appleClientSecret({
+      servicesId: clientId,
+      teamId: required(input.teamId, 'team ID', 32),
+      keyId: required(input.keyId, 'key ID', 32),
+      privateKey,
+      callbackUrl: redirectUri,
+    }, input.now);
+  } catch (cause) {
+    throw new StarfieldAuthStageError('client_secret_sign', { cause });
+  }
+  let response: Response;
+  try {
+    response = await (input.fetcher ?? fetch)(`${APPLE_ISSUER}/auth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        code,
+        grant_type: 'authorization_code',
+        redirect_uri: redirectUri,
+        code_verifier: parsed.verifier,
+      }),
+      redirect: 'error',
+    });
+  } catch (cause) {
+    throw new StarfieldAuthStageError('apple_exchange', { cause });
+  }
+  if (!response.ok) throw new StarfieldAuthStageError('apple_exchange');
   const token = await response.json() as { id_token?: unknown };
-  if (typeof token.id_token !== 'string') throw new Error('Apple token response missing identity');
-  const identity = await verifyAppleBootstrapIdToken(token.id_token, clientId, parsed.nonce, {
-    now: input.now,
-    fetcher: input.fetcher,
-    jwks: input.jwks,
-  });
+  if (typeof token.id_token !== 'string') throw new StarfieldAuthStageError('id_token_missing');
+  let identity: { sub: string };
+  try {
+    identity = await verifyAppleBootstrapIdToken(token.id_token, clientId, parsed.nonce, {
+      now: input.now,
+      fetcher: input.fetcher,
+      jwks: input.jwks,
+    });
+  } catch (cause) {
+    throw new StarfieldAuthStageError('apple_token_verify', { cause });
+  }
   return { subject: identity.sub, nonce: parsed.nonce };
 }
 

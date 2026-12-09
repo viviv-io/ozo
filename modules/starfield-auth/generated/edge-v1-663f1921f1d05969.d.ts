@@ -30,6 +30,18 @@ export interface AppleCallbackInput {
 
 export type AppleBootstrapInput = Omit<AppleCallbackInput, 'ownerSubject'>;
 
+export type AppleBootstrapStage = 'transaction_decrypt' | 'client_secret_sign' | 'apple_exchange' | 'id_token_missing' | 'apple_token_verify';
+export declare class StarfieldAuthStageError extends Error {
+  readonly stage: AppleBootstrapStage;
+}
+export interface AppleKeyPreflightInput {
+  clientId: string;
+  teamId: string;
+  keyId: string;
+  privateKey: string;
+  now?: number;
+}
+
 export interface AppleSessionSealInput {
   sessionSecret: string;
   subject: string;
@@ -61,6 +73,8 @@ export declare function createAppleBootstrapAuthorization(input: AppleBootstrapA
   url: string;
   transactionCookie: string;
 }>;
+
+export declare function preflightAppleKey(input: AppleKeyPreflightInput): Promise<void>;
 
 export declare function verifyAppleCallback(input: AppleCallbackInput): Promise<{
   subject: string;

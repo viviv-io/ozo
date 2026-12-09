@@ -10,11 +10,13 @@ export {
 export {
   createAppleAuthorization,
   createAppleBootstrapAuthorization,
+  preflightAppleKey,
   verifyAppleCallback,
   verifyAppleBootstrap,
   sealAppleSession,
   openAppleSession,
   rotateAppleSession,
+  StarfieldAuthStageError,
 } from './edge';
 export type {
   AppleConfig,
@@ -30,6 +32,8 @@ export type {
   AppleBootstrapAuthorizationInput,
   AppleCallbackInput,
   AppleBootstrapInput,
+  AppleBootstrapStage,
+  AppleKeyPreflightInput,
   AppleSessionSealInput,
   AppleSessionOpenInput,
   AppleSessionRotateInput,

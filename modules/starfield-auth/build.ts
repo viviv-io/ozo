@@ -55,6 +55,18 @@ export interface AppleCallbackInput {
 
 export type AppleBootstrapInput = Omit<AppleCallbackInput, 'ownerSubject'>;
 
+export type AppleBootstrapStage = 'transaction_decrypt' | 'client_secret_sign' | 'apple_exchange' | 'id_token_missing' | 'apple_token_verify';
+export declare class StarfieldAuthStageError extends Error {
+  readonly stage: AppleBootstrapStage;
+}
+export interface AppleKeyPreflightInput {
+  clientId: string;
+  teamId: string;
+  keyId: string;
+  privateKey: string;
+  now?: number;
+}
+
 export interface AppleSessionSealInput {
   sessionSecret: string;
   subject: string;
@@ -86,6 +98,8 @@ export declare function createAppleBootstrapAuthorization(input: AppleBootstrapA
   url: string;
   transactionCookie: string;
 }>;
+
+export declare function preflightAppleKey(input: AppleKeyPreflightInput): Promise<void>;
 
 export declare function verifyAppleCallback(input: AppleCallbackInput): Promise<{
   subject: string;
@@ -137,7 +151,7 @@ if (createHash('sha256').update(await readFile(join(generated, artifact))).diges
   throw new Error('Starfield auth artifact hash mismatch');
 }
 const module = await import(new URL(`./generated/${artifact}`, import.meta.url).href);
-for (const name of ['createAppleAuthorization', 'createAppleBootstrapAuthorization', 'verifyAppleCallback', 'verifyAppleBootstrap', 'sealAppleSession', 'openAppleSession', 'rotateAppleSession']) {
+for (const name of ['createAppleAuthorization', 'createAppleBootstrapAuthorization', 'preflightAppleKey', 'verifyAppleCallback', 'verifyAppleBootstrap', 'sealAppleSession', 'openAppleSession', 'rotateAppleSession']) {
   if (typeof module[name] !== 'function') throw new Error(`missing Starfield auth export: ${name}`);
 }
 console.log(`${version} ${artifact} ${declaration}`);

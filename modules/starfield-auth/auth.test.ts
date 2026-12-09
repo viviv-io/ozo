@@ -13,6 +13,7 @@ import {
   rotateAppleSession,
   sealAppleSession,
   verifyAppleBootstrap,
+  preflightAppleKey,
   verifyAppleCallback,
 } from './edge';
 
@@ -257,6 +258,24 @@ describe('Apple OAuth transaction', () => {
 });
 
 describe('Apple token and client-secret validation', () => {
+  test('preflights the configured Apple key with the runtime client-secret signer', async () => {
+    await expect(preflightAppleKey({
+      clientId: servicesId,
+      teamId,
+      keyId,
+      privateKey,
+    })).resolves.toBeUndefined();
+    await expect(preflightAppleKey({
+      clientId: servicesId,
+      teamId,
+      keyId,
+      privateKey: 'not a key',
+    })).rejects.toMatchObject({
+      name: 'StarfieldAuthStageError',
+      stage: 'client_secret_sign',
+    });
+  });
+
   test('client secret is ES256 and carries the exact Apple issuer, Services ID and Team ID', async () => {
     const token = await appleClientSecret({
       servicesId,
