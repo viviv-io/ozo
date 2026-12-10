@@ -90,7 +90,7 @@ function LiveMonitor() {
           checked={Boolean(monitor)}
           onChange={(on) => void hear(on)}
         />
-        <BackupListenControls />
+        <BackupListenControls onLocalHear={(on) => void hear(on)} />
         <CloseBtn />
       </header>
       <div className="mon-live-grid">

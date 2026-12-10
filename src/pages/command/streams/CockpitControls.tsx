@@ -12,6 +12,7 @@ import { cockpitUrl, monitorUrl, type MonitorKind } from './cockpit';
 import { DeviceView } from './DeviceView';
 import { PopsBoard } from './PopsLauncher';
 import { JamSection } from './JamPanel';
+import { SessionStrip } from './SessionStrip';
 import { VisualsPanel } from './VisualsPanel';
 import type { JamSender } from '../../../../modules/kekek/airTx';
 import { platformControl } from './model';
@@ -101,13 +102,18 @@ export function LiveControls({
   );
 }
 
-/** Every audio control, in the mixer console at the foot of the page (DeviceView.tsx): the strips, each one's EQ and
- *  effects, the master EQ, and panes for Sound (layers, the lead), Automation, Murum and the liked mixes (8 Dec 2026,
- *  the owner: "all audio stuff will move into the bottom mixer pane"). */
+/** Every audio control: Session strip (primary MixGraph + generative engines), then DeviceView for stream-sound EQ/FX. */
 export function TuneSound({ snd }: { snd: SoundState }) {
   const voices = useLeadVoices();
   const meters = useEngineMeters();
   const likes = useSoundLikes();
   const { sound: s, change, connected } = snd;
-  return <DeviceView s={s} change={change} meters={meters} extras={{ voices, connected, likes, load: (l) => void snd.replace(l.sound) }} />;
+  return (
+    <>
+      <CockpitSection id="session" title="Session" meta="MixGraph · generative engines · primary instrument surface" defaultOpen>
+        <SessionStrip />
+      </CockpitSection>
+      <DeviceView s={s} change={change} meters={meters} extras={{ voices, connected, likes, load: (l) => void snd.replace(l.sound) }} />
+    </>
+  );
 }

@@ -1,7 +1,7 @@
 // "Hear it here": on by default, a saved choice wins, the station window can start it off, and the switch ramps the
 // monitor gain (never a jump) and syncs through the station.
 import { expect, test } from 'bun:test';
-import { applyMonitor, MONITOR_LEVEL, MONITOR_RAMP, monitorDefault } from './monitor';
+import { applyMonitor, MONITOR_LEVEL, MONITOR_RAMP, MONITOR_RAMP_OFF, monitorDefault } from './monitor';
 import { Station } from '../../../modules/broadcast/station';
 import { readConfig } from '../../../modules/broadcast/config';
 import { mkdtempSync } from 'node:fs';
@@ -16,12 +16,13 @@ test('the monitor is on by default; a saved choice wins over the window default'
   expect(monitorDefault('mime=mp4', '0')).toBe(false);
   expect(monitorDefault('monitor=junk', 'junk')).toBe(true);
 });
-test('the switch ramps the gain to the monitor level or to silence, click-free', () => {
+test('the switch ramps the gain to the monitor level or to silence, click-free (MixGraph τ)', () => {
   const calls: [number, number, number][] = [];
   const gain = { setTargetAtTime: (v: number, t: number, k: number) => { calls.push([v, t, k]); return gain as unknown as AudioParam; } };
   applyMonitor(gain, 12.5, true); applyMonitor(gain, 13, false);
-  expect(calls).toEqual([[MONITOR_LEVEL, 12.5, MONITOR_RAMP], [0, 13, MONITOR_RAMP]]);
-  expect(MONITOR_RAMP).toBeGreaterThan(0);
+  expect(calls).toEqual([[MONITOR_LEVEL, 12.5, MONITOR_RAMP], [0, 13, MONITOR_RAMP_OFF]]);
+  expect(MONITOR_RAMP).toBe(0.02);
+  expect(MONITOR_RAMP_OFF).toBe(0.01);
 });
 test('the station relays the switch between the page and the dashboard, counting each change', () => {
   const dir = mkdtempSync(join(tmpdir(), 'mon-'));
