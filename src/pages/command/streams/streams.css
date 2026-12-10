@@ -262,6 +262,9 @@
 .mon { display: flex; flex-direction: column; gap: 10px; padding: 10px; min-height: 100vh; box-sizing: border-box; }
 .mon-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .mon-head .dim { flex: 1; font-size: 12px; min-width: 8rem; }
+.mon-backup { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mon-backup-form { display: inline-flex; align-items: end; gap: 6px; flex-wrap: wrap; }
+.mon-backup-hint { font-size: 11px; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mon-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .mon-pic { aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #000; border: 1px solid var(--hairline-soft); display: grid; place-items: center; }
 .mon-pic-lg { max-height: min(42vh, 420px); }

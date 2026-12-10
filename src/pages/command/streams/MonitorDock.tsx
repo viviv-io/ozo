@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { Badge } from 'maia-ui';
 import { openMonitorWindow } from './CockpitControls';
+import { BackupListenControls } from './BackupListenControls';
 import { capInfo, stateTone, type Row } from './model';
 
 const KEY = 'ozo.streams.monitorDock:open';
@@ -50,6 +51,7 @@ export function MonitorDock({ rows, force = false }: { rows: Row[]; /** When Str
         <button type="button" className="mon-dock-pop" onClick={flip} aria-pressed={at === 'top'} title={at === 'top' ? 'Float it in the corner again' : 'Pin it as a strip across the top'}>{at === 'top' ? 'Float' : 'Pin to top'}</button>
         <button type="button" className="mon-dock-pop" onClick={() => openMonitorWindow('live')} title="Live performance monitor">Live ↗</button>
         <button type="button" className="mon-dock-pop" onClick={() => openMonitorWindow('platforms')} title="Platforms monitor">Platforms ↗</button>
+        <BackupListenControls compact />
       </div>
       {open && running.map((r) => {
         const st = r.status!, cap = capInfo(st);
