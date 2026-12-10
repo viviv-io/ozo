@@ -25,6 +25,7 @@ import { AutomationPanel, LikedMixes, MixerStrips, NotConnected, SoundPanel, Sou
 import { MurumPanel } from './MurumPanel';
 import { PopsBoard } from './PopsLauncher';
 import { addEffectTo, isFxDrag, readFxDrag } from './PopsRail';
+import { SessionStrip } from './SessionStrip';
 import type { LeadOption } from './useSound';
 import type { SoundLike } from '../../../../modules/broadcast/sound';
 import type { Meters, SoundPatch } from './useSound';
@@ -114,30 +115,35 @@ export function useMixerPanes({ s, change, meters, extras }: { s: StreamSound; c
   const style = engine ? engineStyle(engine) : undefined;
   const summary = `${name}: EQ ${eq?.bands.length ? `${eq.bands.length} band${eq.bands.length === 1 ? '' : 's'}` : 'flat'}${slots.length ? ` → ${slots.map((x) => effectByType(x.type)?.name ?? x.type).join(' → ')}` : ''}`;
   const panes: Record<string, TilePane> = {
-    strips: { title: 'Strips', render: () => (
+    strips: { title: 'Session', render: () => (
       <div className="dv-strips-pane">
-        <HScroll label="Mixer strips">
-          <MixerStrips s={s} change={change} meters={meters} selected={sel} onSelect={(id) => { openDevices(id); showConsolePane('eq'); }} />
-          <Tooltip content="Master EQ and bus effects, before the limiter" side="top">
-            <button
-              type="button"
-              className="dv-master"
-              aria-pressed={master}
-              onClick={() => openDevices('master')}
-              data-fx-drop="master"
-              onDragOver={(e) => { if (isFxDrag(e.dataTransfer)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
-              onDrop={(e) => {
-                const type = readFxDrag(e.dataTransfer);
-                if (!type) return;
-                e.preventDefault();
-                addEffectTo(s, change, 'master', type);
-              }}
-            >
-              <b>Master</b>
-              <span className="dim">EQ {s.eq.master.bands.length ? `${s.eq.master.bands.length} bands` : 'flat'}{s.fx.master?.slots.length ? ` · ${s.fx.master.slots.length} fx` : ''}</span>
-            </button>
-          </Tooltip>
-        </HScroll>
+        {/* Primary instrument surface: MixGraph Session strip + generative engines. */}
+        <SessionStrip />
+        <details className="dv-legacy-strips">
+          <summary className="dim">Stream mix strips (Generate / broadcast sound API)</summary>
+          <HScroll label="Mixer strips">
+            <MixerStrips s={s} change={change} meters={meters} selected={sel} onSelect={(id) => { openDevices(id); showConsolePane('eq'); }} />
+            <Tooltip content="Master EQ and bus effects, before the limiter" side="top">
+              <button
+                type="button"
+                className="dv-master"
+                aria-pressed={master}
+                onClick={() => openDevices('master')}
+                data-fx-drop="master"
+                onDragOver={(e) => { if (isFxDrag(e.dataTransfer)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
+                onDrop={(e) => {
+                  const type = readFxDrag(e.dataTransfer);
+                  if (!type) return;
+                  e.preventDefault();
+                  addEffectTo(s, change, 'master', type);
+                }}
+              >
+                <b>Master</b>
+                <span className="dim">EQ {s.eq.master.bands.length ? `${s.eq.master.bands.length} bands` : 'flat'}{s.fx.master?.slots.length ? ` · ${s.fx.master.slots.length} fx` : ''}</span>
+              </button>
+            </Tooltip>
+          </HScroll>
+        </details>
         <StripSplit />
       </div>
     ) },

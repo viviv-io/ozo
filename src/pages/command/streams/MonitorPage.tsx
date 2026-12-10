@@ -15,6 +15,7 @@ import { HScroll } from './HScroll';
 import { useEngineMeters, useStreamSound } from './useSound';
 import { destInfo, platformControl, stateTone, type Dest, type Streams as Data } from './model';
 import { monitorKind } from './cockpit';
+import { BackupListenControls } from './BackupListenControls';
 import './streams.css';
 
 const BADGE: Record<string, 'live' | 'ours' | 'warn' | 'error' | 'neutral'> = { live: 'live', ok: 'ours', warn: 'warn', error: 'error', neutral: 'neutral' };
@@ -89,6 +90,7 @@ function LiveMonitor() {
           checked={Boolean(monitor)}
           onChange={(on) => void hear(on)}
         />
+        <BackupListenControls onLocalHear={(on) => void hear(on)} />
         <CloseBtn />
       </header>
       <div className="mon-live-grid">
@@ -144,6 +146,7 @@ function PlatformsMonitor() {
       <header className="mon-head">
         <b>Platforms</b>
         <span className="dim">{failed ? 'stream manager not answering' : `${outs.length} output${outs.length === 1 ? '' : 's'}`}</span>
+        <BackupListenControls />
         <CloseBtn />
       </header>
       <div className="mon-plat-viewers" aria-label="Viewer counts">

@@ -54,10 +54,21 @@ export class DrumMachine implements SynthEngine {
   get context(): AudioContext | null { return this.ctx; }
   get playing(): boolean { return this.timer !== null; }
 
+  private host: { ctx: AudioContext; dest: AudioNode } | null = null;
+
+  /**
+   * Play inside a shared Streams Session context into `dest` (source strip), matching PolyEngine.hostIn / labs DAW.
+   * Call before start().
+   */
+  hostIn(ctx: AudioContext, dest: AudioNode): void {
+    if (this.ctx) throw new Error(`${this.name}: already started; host it before start()`);
+    this.host = { ctx, dest };
+  }
+
   start(): AudioContext {
     if (!this.ctx) {
-      const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' }));
-      this.master = new Master(ctx, this.volume);
+      const ctx = (this.ctx = this.host?.ctx ?? new AudioContext({ latencyHint: 'interactive' }));
+      this.master = new Master(ctx, this.volume, this.host?.dest);
       this.master!.label = this.name;
       void ctx.audioWorklet.addModule(PROCESSOR_URL.href).then(() => {
         this.node = new AudioWorkletNode(ctx, 'drum-core', { numberOfInputs: 0, outputChannelCount: [2] });

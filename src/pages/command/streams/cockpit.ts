@@ -8,6 +8,7 @@ import { filterWords } from './filterQuery';
 /** The cockpit's sections in page order. `cockpit-<id>` is each one's element id. */
 export const SECTIONS = [
   { id: 'stream', label: 'Stream' },
+  { id: 'session', label: 'Session' },
   { id: 'pops', label: 'Pops' },
   { id: 'jam', label: 'Jam' },
   { id: 'visuals', label: 'Visuals' },

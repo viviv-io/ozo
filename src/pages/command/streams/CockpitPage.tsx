@@ -19,7 +19,7 @@ import { StreamsLoupe } from './loupe/StreamsLoupe';
 import { JamSection, useJam } from './JamPanel';
 import AutopilotCard from '../autopilot/AutopilotCard';
 
-const ONLY = ['stream', 'jam', 'visuals', 'autopilot', 'sound', 'mixer', 'eq', 'automation', 'murum', 'genre-blend'] as const;
+const ONLY = ['stream', 'session', 'jam', 'visuals', 'autopilot', 'sound', 'mixer', 'eq', 'automation', 'murum', 'genre-blend'] as const;
 const BADGE: Record<string, 'live' | 'ours' | 'warn' | 'error' | 'neutral'> = { live: 'live', ok: 'ours', warn: 'warn', error: 'error', neutral: 'neutral' };
 
 export default function CockpitPage() {
@@ -49,13 +49,14 @@ export default function CockpitPage() {
           ))}
         </div>
       </CockpitSection>
+      {/* Session is the primary instrument surface — ahead of Jam / legacy mixer. */}
+      <TuneSound snd={snd} />
       <JamSection sender={jam} running={rows.length} />
       <VisualsPanel
         streamId={rows[0]?.spec.id ?? null}
         currentLook={rows[0]?.spec.look ?? null}
       />
       <AutopilotCard section />
-      <TuneSound snd={snd} />
       <BlendPanel section />
     </Page>
   );

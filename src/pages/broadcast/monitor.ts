@@ -2,10 +2,16 @@
 // On by default and saved per machine (localStorage). It is also the sound path the quick stream script captures
 // through BlackHole. The station's own window can start with it off (station.json "monitor": false, passed as
 // #/broadcast?monitor=0), which only applies until a choice is saved on that machine.
+//
+// Ramp constants follow labs MixGraph (source→bus→master click-safe setTargetAtTime), not a bare gain jump.
+import { MIX_RAMP, MIX_RAMP_MUTE, rampGain } from '../../../modules/streams/mixRamp';
+
 export const MONITOR_KEY = 'ozo.broadcast:monitor';
 export const MONITOR_LEVEL = 0.8;
-/** The time constant of the click-free ramp when the monitor turns on or off (seconds). */
-export const MONITOR_RAMP = 0.05;
+/** Click-free Hear on (MixGraph default τ). */
+export const MONITOR_RAMP = MIX_RAMP;
+/** Faster Hear off when switching to backup listen. */
+export const MONITOR_RAMP_OFF = MIX_RAMP_MUTE;
 
 /** The monitor at start: a saved choice wins, then the window's ?monitor=0|1, then on. */
 export function monitorDefault(hashQuery: string, stored: string | null): boolean {
@@ -15,7 +21,7 @@ export function monitorDefault(hashQuery: string, stored: string | null): boolea
   return true;
 }
 
-/** Turns the monitor gain on or off without a click: a short exponential ramp, never a jump. */
+/** Turns the monitor gain on or off without a click: MixGraph-style exponential ramp, never a jump. */
 export function applyMonitor(gain: Pick<AudioParam, 'setTargetAtTime'>, now: number, on: boolean) {
-  gain.setTargetAtTime(on ? MONITOR_LEVEL : 0, now, MONITOR_RAMP);
+  rampGain(gain, on ? MONITOR_LEVEL : 0, now, on ? MONITOR_RAMP : MONITOR_RAMP_OFF);
 }

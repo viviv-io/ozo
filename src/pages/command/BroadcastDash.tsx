@@ -18,6 +18,7 @@ import type { FeedView, HistoryPoint, SinkKind, StationStatus } from '../../../m
 import './broadcast-dash.css';
 import AutopilotCard from './autopilot/AutopilotCard';
 import BlendPanel from './blend/BlendPanel';
+import { BackupListenControls } from './streams/BackupListenControls';
 
 type Track = FeedView['tracks'][number];
 const ago = (t: number | null, now = Date.now()) => (t ? `${Math.max(0, Math.round((now - t) / 1000))} s ago` : '—');
@@ -109,6 +110,7 @@ export function BroadcastStationPanel({ flat = false }: { flat?: boolean }) {
               <Select label="Destination" value={sink} onChange={(v: SinkKind) => setSink(v)} options={DEST} disabled={live} />
               <Toggle label="Radio (HLS)" checked={radio} onChange={setRadio} />
               <Toggle label="Hear it here" description={s?.monitor === null ? 'Open #/broadcast first' : 'The output window\'s speakers'} checked={Boolean(s?.monitor)} onChange={(on) => void post('/api/broadcast/monitor', { on }).catch(() => {})} />
+              <BackupListenControls onLocalHear={(on) => post('/api/broadcast/monitor', { on }).catch(() => {})} />
               {!live ? <PrimaryButton onClick={() => (pub ? setConfirm(true) : void go())} disabled={!s || (pub && !s.ffmpeg.path)}>Go live</PrimaryButton> : <PillButton danger onClick={() => void stop()}>Stop</PillButton>}
             </>}
             {station !== null && live && <PillButton danger onClick={() => void stop()}>Stop (needs the station token)</PillButton>}
