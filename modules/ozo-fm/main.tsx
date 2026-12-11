@@ -19,6 +19,7 @@ import { forgetMoment, lastSaveOk, loadMoments, saveMoment, type Moment } from '
 import { ATMOS_LABELS, type AtmosLevel } from './colour';
 import { DEV_PLAYLISTS, PlaylistPlayer, allPlaylists, exportPlaylist, forgetPlaylist, importPlaylist, myPlaylists, playlistFrom, savePlaylist, type LookPin, type Playlist } from './playlists';
 import { lookIntoPlaylist, loveLook, lovedLooks, tasteRow, unloveLook, type LovedLook } from './loves';
+import { FactoryLine } from './FactoryLine';
 import { StationDriver, loopWords, nowLine, positionAt, routeOf, stationById, stationSchedule, type Position } from './stations';
 import { StationList } from './StationList';
 import { InstrumentPanel } from './InstrumentPanel';
@@ -322,7 +323,7 @@ function App() {
     <div className="fm-station-now">
       <p className="fm-station-name"><OnAirDot state="synced" label={playing ? 'Playing now, in step with every listener' : 'Playing now on the shared clock'} showLabel /> <b>{STATION.title}</b></p>
       <p className="fm-now" aria-live="off">{nowLine(pos)}</p>
-      <Progress label={`${STATION.title}: playlist loop`} value={pos.progress} display={loopWords(SCHED, pos)} glow={false} effects={false} tone="live" />
+      {SCHED.roll ? <FactoryLine sched={SCHED} pos={pos} /> : <Progress label={`${STATION.title}: playlist loop`} value={pos.progress} display={loopWords(SCHED, pos)} glow={false} effects={false} tone="live" />}
     </div>
   ) : null;
   const setAtmos = (l: AtmosLevel) => { radio.setAtmos(l); setAtmosState(l); setState(radio.state()); };

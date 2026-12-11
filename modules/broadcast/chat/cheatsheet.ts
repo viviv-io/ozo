@@ -1,7 +1,7 @@
 // The viewers' cheat sheet, one source for four places: the on-stream card (every ~10 minutes, and on !commands,
 // !stations or !looks), the bot's short chat replies, the text for the Twitch About panels, and the Streams page in
 // starfield. Twitch can't autocomplete bot commands, so these stand in for it. Pure and Node-free.
-import { SYNCED } from '../../ozo-fm/stations';
+import { CURATED as SYNCED } from '../../ozo-fm/stations';
 import { VIBES } from './commands';
 import { usage, viewerCommands } from './registry';
 

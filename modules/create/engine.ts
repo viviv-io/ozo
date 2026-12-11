@@ -208,7 +208,7 @@ function eventCache() {
   const memo = new Map<string, PartEvents>();
   return (song: Song) => (p: PartId, sec: number) => {
     const s = song.sections[sec], ps = song.parts[p];
-    const k = [p, sec, s.kind, s.bars, ps.seed, ps.busy.toFixed(3), song.root, song.scale, song.feel, p === 'beat' ? '' : song.parts.chords.seed, song.sections.slice(0, sec).reduce((a, x) => a + x.bars, 0)].join(':');
+    const k = [p, sec, s.kind, s.bars, s.variant ?? 0, ps.seed, ps.busy.toFixed(3), song.root, song.scale, song.feel, p === 'beat' ? '' : song.parts.chords.seed, song.sections.slice(0, sec).reduce((a, x) => a + x.bars, 0)].join(':');
     let e = memo.get(k);
     if (!e) { e = events(song, p, sec); if (memo.size > 800) memo.clear(); memo.set(k, e); }
     return e;

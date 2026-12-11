@@ -4,12 +4,14 @@
 // demo (demo.html). Runs on plain scripts: no model anywhere.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as RKey, type ReactNode } from 'react';
+import { PrimaryButton, Segmented } from 'maia-ui';
+import { LENGTHS, type LengthId } from './arrange';
 import { Player, Samples, render, wav, type Allow } from './engine';
 import { commit, redo, start, undo, type History } from './history';
 import { SLOTS, audioUrl, loadCredits, loadLibrary, slotKey, suggestSlot, toRef, type Credit, type LibSound, type Slot } from './library';
 import {
-  DRUMS, MOODS, PARTS, PART_IDS, SECTION_KINDS, STEPS_PER_BAR, applyMood, events, layout, moodFromWord, moveSection, newSong,
-  patchSection, progressionOf, section, setPart, sparkMe, tryAnother, type PartId, type PartState, type SectionKind, type Song, type SoundRef,
+  DRUMS, MOODS, PARTS, PART_IDS, SECTION_KINDS, STEPS_PER_BAR, applyMood, arrangeFor, sparkSong, events, layout, moodFromWord, moveSection, newSong,
+  patchSection, progressionOf, section, setPart, tryAnother, type PartId, type PartState, type SectionKind, type Song, type SoundRef,
 } from './song';
 import { NOTE_NAMES, SCALES, theory } from './theory';
 import './create.css';
@@ -21,6 +23,7 @@ export const SETTINGS = [
   { id: 'part-controls', label: 'Busier, brighter, closer, louder per part', runs_on: 'script', model: null },
   { id: 'try-another', label: 'Try another / Lock per part', runs_on: 'script', model: null },
   { id: 'sections', label: 'Arrange sections by dragging', runs_on: 'script', model: null },
+  { id: 'length', label: 'Song length: sketch, song or full song (about 3 minutes), rolled', runs_on: 'script', model: null },
   { id: 'library-seeds', label: 'Start from your own sounds', runs_on: 'script', model: null },
   { id: 'print', label: 'Print a part or the song to audio', runs_on: 'script', model: null },
 ] as const;
@@ -43,7 +46,8 @@ function Term({ tip, children }: { tip: string; children: ReactNode }) {
 }
 
 export function CreateView({ standalone = false, onPlayer }: { standalone?: boolean; onPlayer?: (p: Player | null) => void }) {
-  const [hist, setHist] = useState<History<Song>>(() => start(newSong(seed())));
+  // the page opens on a full song (experiment/spark-station): about 3 minutes, intro to outro
+  const [hist, setHist] = useState<History<Song>>(() => { const s0 = seed(); return start(arrangeFor(newSong(s0), 180, s0)); });
   const song = hist.present;
   const songRef = useRef(song); songRef.current = song;
   const change = useCallback((f: (s: Song) => Song, key = '') => setHist((h) => commit(h, f(h.present), key)), []);
@@ -63,6 +67,9 @@ export function CreateView({ standalone = false, onPlayer }: { standalone?: bool
   const [busy, setBusy] = useState('');
   const [say, setSay] = useState('');
   const [keepSpark, setKeepSpark] = useState(false);
+  // how long Spark me rolls a song (experiment/spark-station: full songs of about 3 minutes by default)
+  const [length, setLength] = useState<LengthId>('full');
+  const lengthSec = LENGTHS.find((l) => l.id === length)!.seconds;
   const [word, setWord] = useState('');
   const drag = useRef<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
@@ -128,7 +135,8 @@ export function CreateView({ standalone = false, onPlayer }: { standalone?: bool
     return () => removeEventListener('keydown', onKey);
   }, [panel, toggle, closePanel]);
 
-  const doSpark = () => { change((s) => sparkMe(s, seed(), keepSpark)); setSay(keepSpark ? 'New ideas for every unlocked part.' : 'A new spark: new mood, key, tempo and ideas for every unlocked part.'); };
+  const doSpark = () => { change((s) => sparkSong(s, seed(), keepSpark, lengthSec)); setSelected(0); setSay(`${keepSpark ? 'New ideas for every unlocked part' : 'A new spark: new mood, key, tempo and ideas for every unlocked part'}, arranged as a ${LENGTHS.find((l) => l.id === length)!.label.toLowerCase()}.`); };
+  const stretch = (id: LengthId) => { const l = LENGTHS.find((x) => x.id === id)!; setLength(id); change((s) => arrangeFor(s, l.seconds, seed())); setSelected(0); setSay(`Rearranged as a ${l.label.toLowerCase()}: about ${Math.floor(l.seconds / 60)}:${String(l.seconds % 60).padStart(2, '0')}.`); };
   const useWord = () => { if (!word.trim()) return; const m = moodFromWord(word); change((s) => applyMood(s, m, word.trim().toLowerCase())); setSay(`“${word.trim()}” reads as ${m.label.toLowerCase()}.`); };
 
   const assign = (slot: Slot, ref: SoundRef | null) => {
@@ -229,8 +237,10 @@ export function CreateView({ standalone = false, onPlayer }: { standalone?: bool
       </section>
 
       <section className="cr-card" aria-labelledby="cr-arr-h">
-        <div className="cr-head">
+        <div className="cr-head cr-arrhead">
           <h2 id="cr-arr-h">2. Arrange it</h2>
+          <PrimaryButton className="cr-playsong" onClick={() => void toggle()} aria-pressed={playing} title="Play the whole arrangement from the top (Space)">{playing ? '■ Stop' : '▶ Play the song'}</PrimaryButton>
+          <Segmented label="Song length" value={length} onChange={stretch} options={LENGTHS.map((l) => ({ value: l.id, label: `${l.label} ${Math.floor(l.seconds / 60)}:${String(l.seconds % 60).padStart(2, '0')}` }))} />
           <span className="cr-dim">Drag sections to reorder (or focus one: Alt+←/→ moves, Delete removes, Enter plays from there). {lay.bars} <Term tip="A bar is one count of 1-2-3-4.">bars</Term>, about {Math.floor(minutes / 60)}:{String(Math.round(minutes % 60)).padStart(2, '0')}.</span>
         </div>
         <ol className="cr-secs" aria-label="Sections, in order">

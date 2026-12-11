@@ -3,6 +3,7 @@
 // Every note comes from theory(), the shared theory package: a progression tagged for the mood, and per section a plan
 // whose voice-led chords, bassline and melody agree. Each section starts on the progression's first chord.
 
+import { barsFor, rollArrangement } from './arrange';
 import { theory, type BassStyle, type Note } from './theory';
 
 export type PartId = 'beat' | 'bass' | 'chords' | 'melody' | 'texture';
@@ -51,7 +52,8 @@ export interface SoundRef {
 }
 
 export interface PartState { busy: number; bright: number; near: number; level: number; seed: number; locked: boolean; muted: boolean; sound: SoundRef | null }
-export interface Section { id: string; kind: SectionKind; bars: number; parts: Record<PartId, boolean> }
+/** variant: which repeat of its kind this is (0 the first); a second drop plays a new tune over the same chords. */
+export interface Section { id: string; kind: SectionKind; bars: number; parts: Record<PartId, boolean>; variant?: number }
 export interface Song {
   mood: string; word: string; root: number; scale: string; tempo: number; feel: Feel;
   parts: Record<PartId, PartState>;
@@ -86,8 +88,8 @@ export function moodFromWord(word: string, fallbackSeed = 0): Mood {
 }
 
 const part = (seed: number, extra: Partial<PartState> = {}): PartState => ({ busy: 0.5, bright: 0.5, near: 0.6, level: 0.75, seed, locked: false, muted: false, sound: null, ...extra });
-export const section = (kind: SectionKind, bars = kind === 'drop' || kind === 'break' ? 8 : 4): Section =>
-  ({ id: newId(), kind, bars, parts: Object.fromEntries(PART_IDS.map((p) => [p, SECTION_KINDS[kind].parts.includes(p)])) as Record<PartId, boolean> });
+export const section = (kind: SectionKind, bars = kind === 'drop' || kind === 'break' ? 8 : 4, variant = 0): Section =>
+  ({ id: newId(), kind, bars, variant, parts: Object.fromEntries(PART_IDS.map((p) => [p, SECTION_KINDS[kind].parts.includes(p)])) as Record<PartId, boolean> });
 
 export function newSong(seed = 1, moodId = 'dark', root = 11): Song {
   const m = MOODS.find((x) => x.id === moodId) ?? MOODS[0];
@@ -116,6 +118,18 @@ export function sparkMe(song: Song, seed: number, keepSpark = false): Song {
   const parts = { ...next.parts };
   for (const p of PART_IDS) if (!parts[p].locked) parts[p] = { ...parts[p], seed: Math.floor(r() * 1e9) };
   return { ...next, parts };
+}
+
+/** A new arrangement of about `seconds` at the song's tempo (rolled from `seed`): intro, builds, drops, breaks,
+ *  outro. Parts and their controls stay; only the sections change. */
+export function arrangeFor(song: Song, seconds: number, seed: number): Song {
+  return { ...song, sections: rollArrangement(seed, barsFor(seconds, song.tempo)).map((b) => section(b.kind, b.bars, b.variant)) };
+}
+
+/** Spark me with a length: a new spark (as sparkMe) and an arrangement of about `seconds` to go with it. */
+export function sparkSong(song: Song, seed: number, keepSpark: boolean, seconds: number): Song {
+  const next = sparkMe(song, seed, keepSpark);
+  return arrangeFor(next, seconds, hash(seed, 'arrange'));
 }
 
 export function tryAnother(song: Song, p: PartId, seed: number): Song {
@@ -179,10 +193,12 @@ export function events(song: Song, p: PartId, sectionIndex: number): PartEvents 
   const ps = song.parts[p];
   const d = density(ps.busy, kind.energy);
   const steps = sec.bars * STEPS_PER_BAR;
-  if (p === 'beat') return { kind: 'hits', hits: beat(song, ps.seed, sec.kind, d, kind.energy, steps) };
+  if (p === 'beat') return { kind: 'hits', hits: beat(song, sec.variant ? hash(ps.seed, 'v', sec.variant) : ps.seed, sec.kind, d, kind.energy, steps) };
   const th = theory(), prog = progressionOf(song);
   // sections of the same kind sound alike (a song repeats itself); each part has its own seed
   const ask = (seed: number) => ({ root: song.root, scale: song.scale, progression: prog, bars: sec.bars, sevenths: sevenths(song), seed: hash(seed, sec.kind, sec.bars) });
+  // a repeat of a kind (the second drop) keeps its chords and bass, with a new tune on top
+  const v = sec.variant ?? 0;
   const notes: NoteEv[] = [];
   if (p === 'bass') {
     const per = prog.bars * STEPS_PER_BAR;
@@ -194,7 +210,7 @@ export function events(song: Song, p: PartId, sectionIndex: number): PartEvents 
     }
   }
   if (p === 'melody') {
-    for (const n of th.plan({ ...ask(ps.seed), density: d }).parts.melody) notes.push(toSteps(n, 0.95));
+    for (const n of th.plan({ ...ask(v ? hash(ps.seed, 'v', v) : ps.seed), density: d }).parts.melody) notes.push(toSteps(n, 0.95));
   }
   if (p === 'chords') {
     // the plan's voice-led pad, played with a rhythm that gets busier: held, then pushes, then stabs

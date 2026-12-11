@@ -245,3 +245,17 @@ html.fm-streaming *, html.fm-streaming *::before, html.fm-streaming *::after { t
 @media (max-width: 640px) { .pb-instr .pb-word { display: none; } }
 /* The Instruments side panel keeps room: the bar stays clear of it while it is open (maia-ui writes --side-reserve). */
 @media (min-width: 1100px) { .fm-v2 .fm-dock { margin-right: var(--side-reserve, 0px); } }
+
+/* ozo factory's assembly line (FactoryLine.tsx, experiment/spark-station) */
+.fm-factory { display: grid; gap: 6px; }
+.fm-factory-title { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.fm-belt { list-style: none; margin: 0; padding: 4px; display: flex; gap: 3px; border-radius: 10px; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 6px, transparent 6px 12px); }
+.fm-belt-sec, .fm-belt-next { position: relative; min-width: 0; height: 26px; border-radius: 6px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--sec, #888) 60%, transparent); background: color-mix(in srgb, var(--sec, #888) 14%, transparent); }
+.fm-belt-sec::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--fill); background: color-mix(in srgb, var(--sec) 45%, transparent); }
+.fm-belt-sec.now { box-shadow: 0 0 0 1px var(--sec), 0 0 12px color-mix(in srgb, var(--sec) 55%, transparent); }
+.fm-belt-sec.done { opacity: 0.55; }
+.fm-belt-next { border-style: dashed; border-color: rgba(255,255,255,0.25); background: transparent; }
+.fm-belt-sec span, .fm-belt-next span { position: relative; display: block; padding: 5px 6px; font: 11px/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: rgba(246,246,243,0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a long song wraps onto more rows in a narrow drawer */
+.fm-belt { flex-wrap: wrap; }
+.fm-belt-sec, .fm-belt-next { min-width: 64px; }

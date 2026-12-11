@@ -15,7 +15,7 @@ import { Bucket, Limits } from './limits';
 import { cleanName, GENRES_ON_AIR, ownerToast, parseOwner, QUIET, type OwnerCommand } from './owner';
 import { def, OWNER_RATE } from './registry';
 import { reply, sheet } from './cheatsheet';
-import { SYNCED } from '../../ozo-fm/stations';
+import { CURATED as SYNCED } from '../../ozo-fm/stations';
 import { THEMES, type ThemeId } from '../layout';
 import { seeded, MockSource } from './mock';
 import { Polls, three, type PollKind, type PollOption, type PollRecord, type PollView } from './poll';

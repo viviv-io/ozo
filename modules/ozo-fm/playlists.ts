@@ -33,6 +33,8 @@ export interface Stop {
   look?: LookPin;
   /** vovov's boost from this stop on (1: the genre matrix's own weight). */
   vox?: number;
+  /** How hard the section plays (0..1: an intro 0.3, a drop 1), as the composer's density; unset: as the genres play. */
+  energy?: number;
 }
 export interface Playlist {
   v: 1;
@@ -71,6 +73,7 @@ export function parsePlaylist(x: unknown): Playlist {
     if (s.meld === null || (typeof s.meld === 'number' && s.meld >= 0 && s.meld <= 4)) out.meld = s.meld;
     if (s.look && typeof s.look.look === 'string') out.look = { look: s.look.look, theme: String(s.look.theme ?? 'D'), lockup: String(s.look.lockup ?? 'L3') };
     if (typeof s.vox === 'number' && s.vox > 0 && s.vox <= 4) out.vox = s.vox;
+    if (typeof s.energy === 'number' && s.energy >= 0 && s.energy <= 1) out.energy = s.energy;
     return out;
   });
   return { v: 1, id: o.id, title: o.title.trim().slice(0, 80), ...(o.subtitle ? { subtitle: String(o.subtitle).slice(0, 160) } : {}), ...(Array.isArray(o.keywords) ? { keywords: o.keywords.map(String).slice(0, 12) } : {}), ...(o.devOnly ? { devOnly: true } : {}), stops };
