@@ -402,6 +402,7 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu, part = 'all' }: { 
           </div>
         </div>
         {s.dest !== 'file' && <PlatformDests id={id} spec={s} live={st?.mode === 'live'} />}
+        <CaptureSourceToggle id={id} capture={s.capture ?? null} set={(v) => void act(`${base}/set`, { capture: v })} />
         {stage}
         {below}
         <ConfirmDialog open={remove} title={`Remove ${id}?`} body="It comes out of the stream list (~/.config/ozo/virtual.json). Its recordings stay." confirmLabel="Remove" danger onCancel={() => setRemove(false)} onConfirm={() => { setRemove(false); void fetch(base, { method: 'DELETE' }).then(async (x) => { const j = await x.json().catch(() => ({})); toast(j.say ?? j.error ?? 'done', x.ok ? 'ok' : 'error'); }); }} />
@@ -426,6 +427,7 @@ function StreamCard({ r, tick, looks, act, build, dirty, gpu, part = 'all' }: { 
         </div>
       </div>
       {s.dest !== 'file' && <PlatformDests id={id} spec={s} live={st?.mode === 'live'} />}
+      <CaptureSourceToggle id={id} capture={s.capture ?? null} set={(v) => void act(`${base}/set`, { capture: v })} />
       <Workbench label={id} stage={stage} below={below} inspector={inspector} inspectorWidth={340} />
       <ConfirmDialog open={remove} title={`Remove ${id}?`} body="It comes out of the stream list (~/.config/ozo/virtual.json). Its recordings stay." confirmLabel="Remove" danger onCancel={() => setRemove(false)} onConfirm={() => { setRemove(false); void fetch(base, { method: 'DELETE' }).then(async (x) => { const j = await x.json().catch(() => ({})); toast(j.say ?? j.error ?? 'done', x.ok ? 'ok' : 'error'); }); }} />
       {live && <GoLive id={id} spec={s} base={base} build={build} dirty={dirty} onClose={() => setLive(false)} act={act} />}
@@ -466,6 +468,22 @@ const LIVE_PLAT_OPTS: { value: Exclude<Dest, 'file'>; label: string }[] = [
   { value: 'youtube', label: 'YouTube' },
   { value: 'kick', label: 'Kick' },
 ];
+
+/** Starfield dashboard as a fixed right-rail canvas region (not full-screen OS capture). Applies live via set. */
+function CaptureSourceToggle({ id, capture, set }: { id: string; capture: string | null; set: (v: string | null) => void }) {
+  const on = capture === 'starfield-dashboard';
+  return (
+    <div className="st-plats" role="group" aria-label={`Capture source for ${id}`}>
+      <span className="dim st-plats-label">Capture</span>
+      <Toggle
+        label="Starfield dashboard (region)"
+        description="Draws a right-rail panel into the stream canvas only — platforms + viewers, no keys. Not full-display capture."
+        checked={on}
+        onChange={(v) => set(v ? 'starfield-dashboard' : null)}
+      />
+    </div>
+  );
+}
 
 /** Toggle which platforms this stream tees to on Go live. Saved to virtual.json; applies next Go live. */
 function PlatformDests({ id, spec, live }: { id: string; spec: Spec; live?: boolean }) {

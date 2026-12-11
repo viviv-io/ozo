@@ -9,7 +9,7 @@ export type Dest = 'twitch' | 'youtube' | 'kick' | 'file';
 export interface AlsoDest { dest: Exclude<Dest, 'file'>; key: string; url?: string | null }
 export interface Spec {
   id: string; dest: Dest; key: string | null; url: string | null; theme: string; lockup: string;
-  genre: string | null; look: string | null; mood: string | null; hide?: string | null; folof?: string | null; drift?: string | null;
+  genre: string | null; look: string | null; mood: string | null; hide?: string | null; folof?: string | null; drift?: string | null; capture?: string | null;
   /** Extra live platforms for the same encode (Go live tee). */
   also?: AlsoDest[];
 }
@@ -37,8 +37,8 @@ export const destInfo = (d: string) => DESTS.find((x) => x.value === d) ?? DESTS
 /** Owner-pinned platform dashboards for quick open from Streams Autopilot / Platforms glyphs (8 Dec 2026). */
 export const PLATFORM_CONTROL: Partial<Record<Dest, { label: string; url: string }>> = {
   youtube: {
-    label: 'YouTube Control Room',
-    url: 'https://studio.youtube.com/video/XwlL7RN68jw/livestreaming',
+    label: 'YouTube (public watch)',
+    url: 'https://www.youtube.com/watch?v=XwlL7RN68jw',
   },
 };
 export const platformControl = (d: string) => PLATFORM_CONTROL[d as Dest] ?? null;

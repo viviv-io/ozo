@@ -5,6 +5,7 @@
 import { findGenre } from '../../../modules/broadcast/chat/owner';
 import { LOCKS, THEMES, type LockId, type ThemeId } from '../../../modules/broadcast/layout';
 import { parseHide, type OverlayPiece } from '../../../modules/broadcast/overlayPick';
+import { parseCapture, type CaptureSource } from '../../../modules/broadcast/dashboardCapture';
 import { driftFirst, driftSpecFrom, driftSpecParams } from '../../../modules/folof/drift';
 
 export interface VirtualOpts {
@@ -33,6 +34,8 @@ export interface VirtualOpts {
   /** folof's drift in one line (`voxel-shell:3,prism-drift:1 hold=90 meld=4`; the page takes the overlay's own options
    *  ?drift=…&hold=…), or null. A drift alone starts folof on its first look. */
   drift: string | null;
+  /** Canvas capture region (`starfield-dashboard`); null = off. */
+  capture: CaptureSource | null;
 }
 
 /** ?folof=<preset id>&control=0|1, plus the overlay's drift options (?drift=a:3,b:1&hold=90…), from a broadcast
@@ -57,7 +60,7 @@ export function parseVirtual(query: string): VirtualOpts | null {
   const lk = q.get('look'); const look = lk && /^[a-z0-9-]{1,48}$/.test(lk) ? lk : null;
   const md = q.get('mood'); const mood = md && /^[a-z-]{1,24}$/.test(md) ? md : null;
   const tk = q.get('t'); const token = tk && /^[0-9a-f]{16,64}$/.test(tk) ? tk : null;
-  return { id, port, theme, lockup, genre, look, mood, scan: q.get('scan') === '1', token, hide: parseHide(q.get('hide')), ...parseFolof(q) };
+  return { id, port, theme, lockup, genre, look, mood, scan: q.get('scan') === '1', token, hide: parseHide(q.get('hide')), capture: parseCapture(q.get('capture')), ...parseFolof(q) };
 }
 
 /** Where a virtual page sends its chunks: the runner's loopback port, never another host. */
@@ -73,8 +76,8 @@ export const dark = (luma: number | null, spread: number | null) => luma !== nul
 
 /** A change from the stream manager (the Streams page's pickers), checked and applied to the stream's options; returns
  *  only the fields that changed. Unknown themes, lockups and genres are ignored; null puts the station's back. */
-export function virtualSet(v: VirtualOpts, raw: Record<string, unknown>): Partial<Pick<VirtualOpts, 'theme' | 'lockup' | 'genre' | 'look' | 'mood' | 'hide' | 'folof' | 'drift'>> {
-  const ch: Partial<Pick<VirtualOpts, 'theme' | 'lockup' | 'genre' | 'look' | 'mood' | 'hide' | 'folof' | 'drift'>> = {};
+export function virtualSet(v: VirtualOpts, raw: Record<string, unknown>): Partial<Pick<VirtualOpts, 'theme' | 'lockup' | 'genre' | 'look' | 'mood' | 'hide' | 'folof' | 'drift' | 'capture'>> {
+  const ch: Partial<Pick<VirtualOpts, 'theme' | 'lockup' | 'genre' | 'look' | 'mood' | 'hide' | 'folof' | 'drift' | 'capture'>> = {};
   const str = (k: string) => (typeof raw[k] === 'string' && raw[k] ? String(raw[k]) : null);
   if ('theme' in raw) { const t = THEMES.find((x) => x.id === str('theme')?.toUpperCase())?.id ?? null; if (t || raw.theme === null) ch.theme = t; }
   if ('lockup' in raw) { const l = LOCKS.find((x) => x.id === str('lockup')?.toUpperCase())?.id ?? null; if (l || raw.lockup === null) ch.lockup = l; }
@@ -84,6 +87,7 @@ export function virtualSet(v: VirtualOpts, raw: Record<string, unknown>): Partia
   if ('folof' in raw) { const f = str('folof'); if (!f || /^[a-z0-9-]{1,48}$/.test(f)) ch.folof = f; }
   if ('drift' in raw) { const d = str('drift')?.trim() || null; if (!d || driftSpecParams(d)) ch.drift = d; }
   if ('hide' in raw) { const h = parseHide(typeof raw.hide === 'string' ? raw.hide : null); if (h.join(',') !== v.hide.join(',')) ch.hide = h; }
+  if ('capture' in raw) { const c = parseCapture(typeof raw.capture === 'string' ? raw.capture : null); if (c !== v.capture) ch.capture = c; }
   for (const k of Object.keys(ch) as (keyof typeof ch)[]) if (v[k] === ch[k]) delete ch[k];
   Object.assign(v, ch);
   return ch;

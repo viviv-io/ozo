@@ -82,7 +82,11 @@ export function liveNowOf(s: StationStatus | null | undefined): Air[] {
   const live = s.state === 'live' || s.state === 'reconnecting';
   const out: Air[] = [];
   for (const d of s.destinations) {
-    if (d.id === 'youtube' || d.id === 'twitch') out.push({ id: d.id === 'youtube' ? 'YouTube' : 'Twitch', what: d.target, onAir: live && d.state !== 'idle' });
+    // Platform label only — never ingest/target strings (those can carry keys or look like secrets on a captured dashboard).
+    if (d.id === 'youtube' || d.id === 'twitch' || d.id === 'kick') {
+      const label = d.id === 'youtube' ? 'YouTube' : d.id === 'twitch' ? 'Twitch' : 'Kick';
+      out.push({ id: label, what: d.state === 'idle' ? 'idle' : d.state, onAir: live && d.state !== 'idle' });
+    }
   }
   if (s.radio.on) out.push({ id: 'Radio', what: s.radio.dir ?? 'local radio', onAir: true });
   return out;

@@ -31,7 +31,7 @@ describe('Streams page read-outs', () => {
     for (const d of DESTS) { expect(d.key).toBe(DEFAULT_KEY[d.value]); expect(d.needsUrl).toBe(NEEDS_URL.includes(d.value)); }
     expect(destInfo('kick')).toMatchObject({ label: 'Kick', key: 'ozo-kick-stream-key', needsUrl: true });
     expect(destInfo('nope').value).toBe('file');
-    expect(platformControl('youtube')?.url).toContain('studio.youtube.com/video/XwlL7RN68jw/livestreaming');
+    expect(platformControl('youtube')?.url).toContain('youtube.com/watch?v=XwlL7RN68jw');
     expect(platformControl('file')).toBeNull();
     expect(keychainCommand('ozo-kick-stream-key')).toBe('security add-generic-password -a "$USER" -s ozo-kick-stream-key -w');
     expect(ingestUrlProblem('')).toContain('Stream URL');

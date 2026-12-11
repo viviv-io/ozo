@@ -39,7 +39,7 @@ export function MonitorButton() {
     items: [
       { id: 'live', label: 'Live performance', sub: 'Preview, Hear it here, mixer strips, visuals', run: () => openMonitorWindow('live') },
       { id: 'platforms', label: 'Platforms', sub: 'Outputs, viewer counts, glyphs', run: () => openMonitorWindow('platforms') },
-      ...(yt ? [{ id: 'yt-control', label: yt.label, sub: 'YouTube Studio livestreaming', run: () => { window.open(yt.url, 'ozo-yt-control', 'noopener,noreferrer'); } }] : []),
+      ...(yt ? [{ id: 'yt-control', label: yt.label, sub: 'Public watch page (no Studio / stream-key UI)', run: () => { window.open(yt.url, 'ozo-yt-control', 'noopener,noreferrer'); } }] : []),
     ],
   }];
   return (

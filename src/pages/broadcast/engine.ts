@@ -19,6 +19,7 @@ import { bugAlpha, Bursts, drawOverlay, H, NO_OWNER, W, type ListCard, type Over
 import { OwnerFx, TAPE_WORKLET, type GenLike, type VoicesApi } from './ownerfx';
 import { driftFirst, driftNeedsLovedPeers, isVoxelDefaultSeed, type DriftSettings } from '../../../modules/folof/drift';
 import { ingestUrl, parseFolof, parseVirtual, seedFor, virtualSet, type VirtualOpts } from './virtual';
+import { dashboardCaptureView, drawDashboardCapture, type DashboardCaptureView } from '../../../modules/broadcast/dashboardCapture';
 import type { StationFolof } from '../../../modules/folof/station';
 import { applyHide } from '../../../modules/broadcast/overlayPick';
 import { parseOwner } from '../../../modules/broadcast/chat/owner';
@@ -131,6 +132,8 @@ export class BroadcastEngine {
   readonly pageId = Math.random().toString(36).slice(2, 7);
   /** Set when the virtual station opened this page for one of its streams (virtual.ts): its own look, its own ingest. */
   readonly virtual: VirtualOpts | null = parseVirtual(location.hash.split('?')[1] ?? '');
+  /** Starfield dashboard region panel (canvas capture source); null when off. */
+  private dashCapture: DashboardCaptureView | null = null;
   reloadHours = 4;
   running = false;
   wanted = false;
@@ -229,7 +232,11 @@ export class BroadcastEngine {
     this.timers.push(setInterval(() => this.sendReport(), 2000));
     this.timers.push(setInterval(() => void this.postMeters(), 250)); // Streams cockpit live strip meters
     if (!this.virtual) this.timers.push(setInterval(() => void this.sendFrame(), 3000)); // the main station's preview only
-    else this.timers.push(setInterval(() => void this.sendThumb(), 3000)); // a virtual stream's thumbnail, for the Streams page
+    else {
+      this.timers.push(setInterval(() => void this.sendThumb(), 3000)); // a virtual stream's thumbnail, for the Streams page
+      void this.refreshDashCapture();
+      this.timers.push(setInterval(() => void this.refreshDashCapture(), 4000));
+    }
     this.timers.push(setInterval(() => void this.refresh(), 10_000));
     this.timers.push(setInterval(() => void this.pollChat(), 1000));
     this.timers.push(setInterval(() => void this.pollBlend(), 1000));
@@ -731,6 +738,7 @@ export class BroadcastEngine {
     if (layout.bursts.on !== false) this.bursts.draw(g, dt);
     this.jam?.tick();
     drawOverlay(g, this.overlayState(), layout, this.bursts);
+    if (this.virtual?.capture && this.dashCapture) drawDashboardCapture(g, this.dashCapture);
   }
   /** The overlay layout: the station's, with a virtual stream's own theme and lockup on top. */
   private layout() {
@@ -921,6 +929,17 @@ export class BroadcastEngine {
       });
     } catch { /* cockpit just shows no meters until a page is up */ }
   }
+  /** Safe Starfield dashboard region: stream ids / platforms / viewer totals only (never targets or keys). */
+  private async refreshDashCapture() {
+    if (!this.virtual?.capture) { this.dashCapture = null; return; }
+    try {
+      const [streams, status] = await Promise.all([
+        getJson<{ rows?: unknown[] }>('/api/streams').catch(() => ({ rows: [] })),
+        getJson<{ viewers?: Parameters<typeof dashboardCaptureView>[0]['viewers'] }>('/api/broadcast/status').catch(() => ({})),
+      ]);
+      this.dashCapture = dashboardCaptureView({ rows: streams.rows as never, viewers: status.viewers as never, now: Date.now() });
+    } catch { /* leave last panel */ }
+  }
   private collectMeters(): Record<string, Level> {
     const out: Record<string, Level> = {};
     const deck = this.decks.find((d) => !d.ending && d.fm) ?? this.decks.find((d) => !d.ending);
@@ -951,6 +970,10 @@ export class BroadcastEngine {
     const api = this.decks.filter((d) => !d.ending).at(-1)?.api as (VoicesApi & { mood?(id: string): { ok: boolean; say: string } }) | undefined;
     if ('genre' in ch && v.genre) { this.owner.apply({ kind: 'genre', id: v.genre }); said.push(`genre ${v.genre}`); }
     if ('mood' in ch && v.mood) { const r = api?.mood?.(v.mood); said.push(r ? r.say : `mood ${v.mood} from the next Generate`); }
+    if ('capture' in ch) {
+      if (v.capture) { void this.refreshDashCapture(); said.push(`capture ${v.capture}`); }
+      else { this.dashCapture = null; said.push('capture off'); }
+    }
     if (said.length) this.event('set', said.join(' · '));
   }
   /** A jam batch: the voice is made (in the mix before the limiter, at the kekek strip's level) on the first one. */

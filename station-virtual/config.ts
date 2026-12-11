@@ -10,6 +10,7 @@ import { audioFlags, type LocalAudio } from '../modules/broadcast/config';
 import { secureIngest, shownUrl, TWITCH_RTMPS, YOUTUBE_RTMPS, type VideoOpts } from '../modules/broadcast/ffmpeg';
 import { LOCKS, THEMES, type LockId, type ThemeId } from '../modules/broadcast/layout';
 import { hideParam } from '../modules/broadcast/overlayPick';
+import { parseCapture } from '../modules/broadcast/dashboardCapture';
 import { MOODS } from '../modules/moods/model';
 import { driftSpecParams } from '../modules/folof/drift';
 
@@ -59,6 +60,8 @@ export interface VirtualStream {
   /** More destinations for the same show: one encode, sent to every one of them (ffmpeg's tee), each through its own
    *  key relay. Live only; a test still writes one local file. Absent: the stream's own dest only. */
   also?: AlsoDest[];
+  /** Optional canvas capture region on the stream picture (`starfield-dashboard`: right-rail panel). Not OS screen capture. */
+  capture?: string | null;
 }
 export interface VirtualConfig {
   /** Where ozo serves the broadcast page (loopback). */
@@ -141,12 +144,13 @@ export function parseConfig(raw: unknown): { config: VirtualConfig; problems: st
     const radio = typeof s.radio === 'string' && /^[a-z0-9-]{1,32}$/.test(s.radio) ? s.radio : null;
     if (typeof s.radio === 'string' && s.radio && !radio) problems.push(`stream ${id}: radio must be a station slug (a-z, 0-9, -)`);
     const hide = typeof s.hide === 'string' ? hideParam(s.hide.split(',')) : Array.isArray(s.hide) ? hideParam(s.hide.map(String)) : null;
+    const capture = parseCapture(typeof s.capture === 'string' ? s.capture : null);
     const folof = typeof s.folof === 'string' && /^[a-z0-9-]{1,48}$/.test(s.folof) ? s.folof : null;
     if (typeof s.folof === 'string' && s.folof && !folof) problems.push(`stream ${id}: folof must be a folof preset id`);
     const folofControl = s.folofControl === false ? false : undefined;
     const drift = typeof s.drift === 'string' && s.drift.trim() && driftSpecParams(s.drift) ? s.drift.trim().replace(/\s+/g, ' ') : null;
     if (typeof s.drift === 'string' && s.drift.trim() && !drift) problems.push(`stream ${id}: drift must read like voxel-shell:3,prism-drift:1 hold=90 meld=4`);
-    seen.add(id); streams.push({ id, dest, key, url, theme, lockup, genre, look, mood, ...(radio ? { radio } : {}), ...(hide ? { hide } : {}), ...(folof ? { folof } : {}), ...(folofControl === false ? { folofControl } : {}), ...(drift ? { drift } : {}), ...(also.length ? { also } : {}) });
+    seen.add(id); streams.push({ id, dest, key, url, theme, lockup, genre, look, mood, ...(radio ? { radio } : {}), ...(hide ? { hide } : {}), ...(folof ? { folof } : {}), ...(folofControl === false ? { folofControl } : {}), ...(drift ? { drift } : {}), ...(also.length ? { also } : {}), ...(capture ? { capture } : {}) });
   }
   return { config: { ozo, browser, streams }, problems };
 }
@@ -176,6 +180,7 @@ export function savedStream(s: VirtualStream): Record<string, unknown> {
   if (s.mood) o.mood = s.mood;
   if (s.radio) o.radio = s.radio;
   if (s.hide) o.hide = s.hide;
+  if (s.capture) o.capture = s.capture;
   if (s.folof) o.folof = s.folof;
   if (s.folofControl === false) o.folofControl = false;
   if (s.drift) o.drift = s.drift;
@@ -199,6 +204,7 @@ export function pageUrl(cfg: VirtualConfig, s: VirtualStream, port: number, extr
   if (s.look) q.set('look', s.look);
   if (s.mood) q.set('mood', s.mood);
   if (s.hide) q.set('hide', s.hide);
+  if (s.capture) q.set('capture', s.capture);
   if (s.folof) q.set('folof', s.folof);
   if ((s.folof || s.drift) && s.folofControl === false) q.set('control', '0');
   if (s.drift) for (const [k, v] of Object.entries(driftSpecParams(s.drift) ?? {})) q.set(k, v);

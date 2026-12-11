@@ -9,7 +9,8 @@
 #   (ffmpeg -f avfoundation -list_devices true -i "").
 #   audio 0 = BlackHole 2ch: route the Mac's output there (a Multi-Output Device keeps your speakers too).
 #   CROP=top sends only the top 16:9 of the screen (put the broadcast window there); CROP=w:h:x:y any
-#   rectangle in screen pixels. Without CROP the file has the whole screen.
+#   rectangle in screen pixels; CROP=starfield-dashboard crops to the Starfield/command window bounds
+#   only (region capture, never full display). Without CROP the file has the whole screen.
 # The key is read from the Keychain (ozo-twitch-stream-key / ozo-youtube-stream-key) and never printed.
 set -e
 dest=${1:-test}; screen=${2:-macbook}; audio=${3:-0}
@@ -30,8 +31,43 @@ crop=""
 case ${CROP:-} in
   "") ;;
   top) crop="crop=iw:iw*9/16:0:0," ;;
+  starfield-dashboard)
+    # Window-bounds region only (not full display). Names match Starfield / command.html.
+    bounds=$(osascript <<'APPLESCRIPT' 2>/dev/null
+tell application "System Events"
+  set candidates to every process whose background only is false
+  repeat with p in candidates
+    set pn to name of p as text
+    if pn is "Starfield" or pn is "starfield" or pn contains "Brave" or pn contains "Chrome" or pn contains "Vivaldi" then
+      try
+        repeat with w in windows of p
+          set wt to name of w as text
+          if wt contains "starfield" or wt contains "command" or wt contains "Dashboard" or wt contains "Streams" then
+            set {x, y} to position of w
+            set {ww, hh} to size of w
+            if ww > 200 and hh > 200 then
+              return (x as text) & ":" & (y as text) & ":" & (ww as text) & ":" & (hh as text)
+            end if
+          end if
+        end repeat
+      end try
+    end if
+  end repeat
+end tell
+return ""
+APPLESCRIPT
+)
+    [[ -n $bounds ]] || { echo "CROP=starfield-dashboard: no Starfield/command window found (open command.html first)"; exit 1; }
+    IFS=: read -r wx wy ww wh <<< "$bounds"
+    # ffmpeg crop=w:h:x:y — clamp to screen origin
+    (( wx < 0 )) && { ww=$((ww + wx)); wx=0; }
+    (( wy < 0 )) && { wh=$((wh + wy)); wy=0; }
+    (( ww < 64 || wh < 64 )) && { echo "CROP=starfield-dashboard: window region too small"; exit 1; }
+    crop="crop=${ww}:${wh}:${wx}:${wy},"
+    echo "Starfield dashboard region ${ww}x${wh}+${wx}+${wy} (window bounds only)."
+    ;;
   *:*:*:*) crop="crop=${CROP}," ;;
-  *) echo "CROP is top or w:h:x:y"; exit 1 ;;
+  *) echo "CROP is top, starfield-dashboard, or w:h:x:y"; exit 1 ;;
 esac
 vf="${crop}scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x05050a,fps=30"
 
