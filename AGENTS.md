@@ -1,3 +1,7 @@
+## Checkout layout
+
+viviv-io checkouts are flat `~/viviv/<repo-name>` matching GitHub `viviv-io/<repo-name>`. Never nest under singularity, open-source, or station. Shared rules: Atlas `/Users/villkara/viviv/AGENTS.md`; Nova `/Users/thuban/viviv/AGENTS.md`.
+
 # ozo: notes for agents
 
 ozo is a local music program: a Bun server (127.0.0.1, port in `brand.json`) and a React UI built with Vite. Name, tagline and mission live only in `brand.json`. The project's root `../../AGENTS.md` holds the house rules. Read it first.
