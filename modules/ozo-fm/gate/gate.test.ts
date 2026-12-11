@@ -92,7 +92,7 @@ describe('without a cookie', () => {
     const closed = await gate(get(), { ...env, GATE_OPEN: '0' }, next);
     expect(closed.status).toBe(401);
     expect(closed.headers.get('X-Gate')).toBe('pin');
-    const dbOpen: GateDb = { prepare: () => ({ first: async () => ({ open: 1 }) }) };
+    const dbOpen: GateDb = { prepare: () => ({ first: async <T,>() => ({ open: 1 }) as T }) };
     const viaDb = await gate(get(), { ...env, GATE_DB: dbOpen }, next);
     expect(viaDb.headers.get('X-Gate')).toBe('open');
     expect(await (await gate(get(undefined, '/__gate/ping-status'), { ...env, GATE_OPEN: '1' }, next)).json()).toEqual({ open: true });
