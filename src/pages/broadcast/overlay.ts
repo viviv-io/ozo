@@ -228,9 +228,10 @@ class Painter {
 // ---------- the pieces ----------
 function ident(p: Painter, st: OverlayState, viewersOn: boolean): Box {
   const { g, s } = p, lock = p.lockup(24), live = 'LIVE', lw = measure(g, live, 20, 700, 20 * 0.16), cw = measure(g, st.clock, 26, 600);
-  const v = viewersOn && st.viewers && st.viewers.total !== null ? st.viewers : null;
-  const vt = v ? `${fmt(v.total!)} ${s.font === 'mono' ? 'viewers' : 'watching'}` : '', vtw = v ? measure(g, vt, 22, 600) : 0, simw = v?.sim ? measure(g, 'SIM', 14, 800, 1.5) + 14 : 0;
-  const right = 22 + lw + 18 + cw + (v ? 22 + 24 + vtw + (simw ? 10 + simw : 0) : 0);
+  // Real platform totals only — never draw a SIM stand-in on the on-air ident.
+  const v = viewersOn && st.viewers && st.viewers.total !== null && !st.viewers.sim ? st.viewers : null;
+  const vt = v ? `${fmt(v.total!)} ${s.font === 'mono' ? 'viewers' : 'watching'}` : '', vtw = v ? measure(g, vt, 22, 600) : 0;
+  const right = 22 + lw + 18 + cw + (v ? 22 + 24 + vtw : 0);
   const h = Math.max(lock.h, 34) + p.padY * 2 - (s.panel ? 8 : 0), w = p.padL + lock.w + 26 + right + p.padR;
   return { w, h, draw: (x, y) => {
     p.panel(x, y, w, h);
@@ -246,7 +247,6 @@ function ident(p: Painter, st: OverlayState, viewersOn: boolean): Box {
       // an eye: the number of people watching
       g.save(); g.strokeStyle = s.ink; g.lineWidth = 2; g.beginPath(); g.ellipse(rx + 8, mid, 9, 5.5, 0, 0, Math.PI * 2); g.stroke(); g.fillStyle = s.ink; g.beginPath(); g.arc(rx + 8, mid, 2.6, 0, Math.PI * 2); g.fill(); g.restore();
       rx += 24; text(g, vt, rx, mid + 8, 22, 600, s.ink);
-      if (v.sim) { const sx = rx + vtw + 10; g.fillStyle = PINK; g.beginPath(); g.roundRect(sx, mid - 11, simw, 22, 4); g.fill(); font(g, 14, 800, 1.5); g.fillStyle = '#05050a'; g.fillText('SIM', sx + 7, mid + 5); track(g, 0); }
     }
   } };
 }

@@ -6,7 +6,20 @@ import { ownerCommands, usage, type CommandDef, type Group } from '../../../../m
 import { dark } from '../../broadcast/virtual';
 
 export type Dest = 'twitch' | 'youtube' | 'kick' | 'file';
-export interface Spec { id: string; dest: Dest; key: string | null; url: string | null; theme: string; lockup: string; genre: string | null; look: string | null; mood: string | null; hide?: string | null; folof?: string | null; drift?: string | null }
+export interface AlsoDest { dest: Exclude<Dest, 'file'>; key: string; url?: string | null }
+export interface Spec {
+  id: string; dest: Dest; key: string | null; url: string | null; theme: string; lockup: string;
+  genre: string | null; look: string | null; mood: string | null; hide?: string | null; folof?: string | null; drift?: string | null;
+  /** Extra live platforms for the same encode (Go live tee). */
+  also?: AlsoDest[];
+}
+/** Platforms this stream reaches on Go live (own dest + also), file omitted. */
+export const livePlatforms = (s: Pick<Spec, 'dest' | 'also'>): Exclude<Dest, 'file'>[] => {
+  const out: Exclude<Dest, 'file'>[] = [];
+  if (s.dest !== 'file') out.push(s.dest);
+  for (const a of s.also ?? []) if (!out.includes(a.dest)) out.push(a.dest);
+  return out;
+};
 export interface Row { spec: Spec; status: StreamStatus | null; log: string[] }
 export interface Streams { manager: boolean; rows: Row[]; problems: string[]; gpu: number | null; build: string; dirty: number; ready: string | null }
 export interface Prepared { nonce: string; build: string; frameAt: number; frame: string; dest: string; phrase: string; expiresAt: number }

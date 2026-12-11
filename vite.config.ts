@@ -34,7 +34,82 @@ export default FLAVOUR === 'fm' ? defineConfig(fmConfig()) : FLAVOUR === 'studio
   // Offline builds carry no internet addresses: React's error text points at react.dev, so it gets the error number only.
   // (The W3C namespace URIs left in the bundle are names that SVG and MathML need, never fetched.)
   // Holo's credits keep their source addresses as plain text (github.com/...), without the scheme, so nothing in the bundle reads as an address to fetch.
-  plugins: [react(), ...(FLAVOUR === 'full' ? [] : [{ name: 'ozo-no-remote-text', renderChunk: (code: string) => code.replaceAll('https://react.dev/errors/', 'React error #').replaceAll('https://github.com/', 'github.com/') }])],
+  plugins: [
+    react(),
+    ...(FLAVOUR === 'full' ? [] : [{ name: 'ozo-no-remote-text', renderChunk: (code: string) => code.replaceAll('https://react.dev/errors/', 'React error #').replaceAll('https://github.com/', 'github.com/') }]),
+    // Platform destinations on the Vite process so 5847 can write virtual.json without restarting 47137 / the encoder.
+    {
+      name: 'ozo-stream-destinations',
+      configureServer(server) {
+        server.middlewares.use(async (req, res, next) => {
+          const m = /^\/api\/streams\/([^/]+)\/destinations$/.exec(req.url?.split('?')[0] ?? '');
+          if (!m || req.method !== 'POST') return next();
+          try {
+            const { applyLivePlatforms, liveDests } = await import('./station-virtual/config.ts');
+            const { ozoStore } = await import('./station-virtual/ozo.ts');
+            const chunks: Buffer[] = [];
+            for await (const c of req) chunks.push(c as Buffer);
+            const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') as { platforms?: unknown };
+            const platforms = body.platforms;
+            if (!Array.isArray(platforms) || !platforms.every((x) => typeof x === 'string')) {
+              res.statusCode = 400; res.setHeader('content-type', 'application/json');
+              res.end(JSON.stringify({ error: 'platforms must be a list of twitch / youtube / kick' })); return;
+            }
+            const id = m[1]!;
+            const store = ozoStore();
+            const { streams } = store.read();
+            const cur = streams.find((s) => s.id === id);
+            if (!cur) { res.statusCode = 404; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ error: `no stream ${id}` })); return; }
+            const { spec: drafted, problem } = applyLivePlatforms(cur, platforms);
+            if (problem) { res.statusCode = 409; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ error: problem })); return; }
+            const v = store.validate(drafted);
+            if (!v.spec) { res.statusCode = 409; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ error: v.problem ?? 'not a valid stream' })); return; }
+            store.write(streams.map((s) => (s.id === id ? v.spec! : s)));
+            const plats = liveDests(v.spec);
+            res.statusCode = 200; res.setHeader('content-type', 'application/json');
+            res.end(JSON.stringify({
+              ok: true, spec: v.spec, say: `${id} goes live to ${plats.join(' + ')}`,
+              platforms: plats, appliesNextGoLive: true,
+            }));
+          } catch (e) {
+            res.statusCode = 500; res.setHeader('content-type', 'application/json');
+            res.end(JSON.stringify({ error: e instanceof Error ? e.message : 'destinations failed' }));
+          }
+        });
+      },
+    },
+    // Real platform viewer counts on 5847 without restarting 47137: rewrite status/screen so SIM totals never reach
+    // PlatformsMonitor or the broadcast overlay (pages load through Vite in station DEV).
+    {
+      name: 'ozo-real-viewers',
+      configureServer(server) {
+        const port = Number(process.env.OZO_PORT ?? BRAND.port);
+        server.middlewares.use(async (req, res, next) => {
+          const path = (req.url ?? '').split('?')[0]!;
+          if (req.method !== 'GET' || (path !== '/api/broadcast/status' && path !== '/api/broadcast/screen')) return next();
+          try {
+            const { liveViewerView } = await import('./modules/broadcast/viewersLive.ts');
+            const { readConfig } = await import('./modules/broadcast/config.ts');
+            const upstream = await fetch(`http://127.0.0.1:${port}${path}`);
+            if (!upstream.ok) return next();
+            const data = await upstream.json() as Record<string, unknown>;
+            const view = await liveViewerView();
+            if (path === '/api/broadcast/status') data.viewers = view;
+            else {
+              data.viewers = { total: view.total, sim: false };
+              if (!data.twitch) data.twitch = readConfig().twitch.channel;
+            }
+            res.statusCode = 200;
+            res.setHeader('content-type', 'application/json');
+            res.setHeader('cache-control', 'no-store');
+            res.end(JSON.stringify(data));
+          } catch {
+            next();
+          }
+        });
+      },
+    },
+  ],
   define: { ...FLAGS, __OZO_DEV__: String(command === 'serve') },
   resolve: { dedupe: ['react', 'react-dom'], alias: [{ find: /^holo-arsenal$/, replacement: resolve(ARSENAL, 'src/index.ts') }, { find: /^theory$/, replacement: resolve(THEORY, 'src/index.ts') }, { find: /^@quasar\/push-mapper$/, replacement: resolve(PUSH_MAPPER, 'src/index.ts') }] },
   clearScreen: false,

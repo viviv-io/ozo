@@ -94,7 +94,7 @@ export interface ScreenState {
   /** "Hear it here" on the output page: null until the page reports it. monitorSeq bumps on every change, so the
    *  page applies a dashboard change once and never undoes its own. */
   monitor: boolean | null; monitorSeq: number;
-  /** Live viewers for the overlay (null: show nothing); sim marks the local test count. */
+  /** Live viewers for the overlay (null: show nothing). sim is always false (legacy field). */
   viewers: { total: number | null; sim: boolean };
   /** The Twitch channel, for the cards (twitch.tv/<channel>). */
   twitch: string | null;

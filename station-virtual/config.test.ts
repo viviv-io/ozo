@@ -82,6 +82,27 @@ test('one stream from the Streams page: cleaned, mood checked, saved without emp
   expect(savedStream(v.spec!)).toEqual({ id: 'n', dest: 'file', theme: 'A', lockup: 'L3', mood: 'dark' });
 });
 
+test('applyLivePlatforms rebuilds dest + also and drops YouTube when unchecked', async () => {
+  const { applyLivePlatforms, liveDests, validateStream } = await import('./config');
+  const base = validateStream({
+    id: 'ozo-d', dest: 'twitch', key: 'ozo-twitch-stream-key', theme: 'D',
+    also: [
+      { dest: 'kick', key: 'ozo-kick-stream-key', url: 'rtmps://abc.global-contribute.live-video.net/app' },
+      { dest: 'youtube', key: 'ozo-youtube-stream-key' },
+    ],
+  }).spec!;
+  expect(liveDests(base).sort()).toEqual(['kick', 'twitch', 'youtube']);
+  const offYt = applyLivePlatforms(base, ['twitch', 'kick']);
+  expect(offYt.problem).toBeNull();
+  expect(liveDests(offYt.spec!).sort()).toEqual(['kick', 'twitch']);
+  expect(offYt.spec!.also?.map((a) => a.dest)).toEqual(['kick']);
+  expect(offYt.spec!.also?.[0]?.url).toContain('global-contribute');
+  const empty = applyLivePlatforms(base, []);
+  expect(empty.problem).toContain('at least one');
+  const kickOnly = applyLivePlatforms({ ...base, dest: 'file', also: undefined, url: null, key: null }, ['kick']);
+  expect(kickOnly.problem).toContain('Kick needs');
+});
+
 test('Twitch\'s bandwidth test mode rides on the key, Twitch only, and only when asked', async () => {
   const { withBandwidthTest } = await import('./ozo');
   expect(withBandwidthTest('live_1_abc', 'twitch', true)).toBe('live_1_abc?bandwidthtest=true');
