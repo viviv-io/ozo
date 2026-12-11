@@ -12,6 +12,10 @@
 //     end at that time too, and stop working if GUEST_EXPIRES is moved earlier or removed. The main PIN is unaffected.
 //     With a GATE_DB (D1) binding the same two values come from one row read at request time, so Set and End Now are live at
 //     once with no deploy (see GateDb below); GET /__gate/guest-probe answers a public fingerprint of that state, never the code.
+//   Ping / PIN gate open (instant): GATE_DB table ping_gate (id=1, open 0|1), read on every request. When open=1 the site
+//     is served without a PIN cookie (X-Gate: open). Starfield's Command Center flips that row; no deploy, no restart.
+//     GATE_OPEN Pages var ("1" / "0") overrides the row when set. Missing row and unset var: gated (fail closed).
+//     GET /__gate/ping-status answers { open: boolean }. This only lifts the public-site PIN gate — not Starfield itself.
 //   Attempts: each one waits at least a second, longer after each miss. MAX_FAILS misses pause the address for LOCK_MS,
 //     and each pause after that is twice as long (up to a day). Counted per IP in the edge cache (best effort, per data
 //     centre) and in a signed cookie, whichever is higher. The PIN is compared as a PBKDF2 digest, byte by byte with
@@ -22,11 +26,12 @@
 /** PIN_HASH: the secret. GATE_TITLE: the name on the PIN page (a plain var in wrangler.toml), "ozo" when unset. */
 /** GUEST_PIN_HASH and GUEST_EXPIRES (an ISO time): a temporary guest code, accepted only until then; its cookies end
  *  then too. Either missing or malformed: no guest code. */
-export interface Env extends OwnerEnv { PIN_HASH?: string; GATE_TITLE?: string; GUEST_PIN_HASH?: string; GUEST_EXPIRES?: string; GATE_DB?: GateDb }
+/** GATE_OPEN: optional Pages var "1" (ungated) or "0" (gated); overrides the D1 ping_gate row when set. */
+export interface Env extends OwnerEnv { PIN_HASH?: string; GATE_TITLE?: string; GUEST_PIN_HASH?: string; GUEST_EXPIRES?: string; GATE_DB?: GateDb; GATE_OPEN?: string }
 /** The slice of a D1 binding the gate uses. GATE_DB (one database, "ozo-gate", bound in every gated site) holds the guest code's
- *  hash and end time in one row, read on each request that needs it, so a change (and End Now) takes effect at once with no
- *  deploy. Hashes only. A row there wins over the GUEST_* secrets (an ended code stays ended); with no binding, no row, or a
- *  database error the secrets are used, so the gate never depends on D1 being up. */
+ *  hash and end time in one row, and the ping_gate open flag, both read on each request that needs them, so a change takes
+ *  effect at once with no deploy. Hashes only in guest. A guest row there wins over the GUEST_* secrets (an ended code stays
+ *  ended); with no binding, no row, or a database error the secrets / fail-closed defaults are used. */
 export interface GateDb { prepare(sql: string): { first<T = unknown>(): Promise<T | null> } }
 import { ownerRoutes, type OwnerEnv } from './owner';
 
@@ -110,6 +115,20 @@ export async function guestProbe(g: Guest): Promise<string> {
   if (!parseHash(g.hash)) return 'none';
   const d = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`probe|${g.hash!.trim()}|${(g.expires ?? '').trim()}`)));
   return Array.from(d.slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Whether the public PIN / ping gate is lifted right now. GATE_OPEN var wins; else the D1 ping_gate row; else gated. */
+export async function pingGateOpen(env: Env): Promise<boolean> {
+  const v = (env.GATE_OPEN ?? '').trim();
+  if (v === '1') return true;
+  if (v === '0') return false;
+  if (env.GATE_DB) {
+    try {
+      const r = await env.GATE_DB.prepare('SELECT open FROM ping_gate WHERE id = 1').first<{ open: number | null }>();
+      if (r) return Number(r.open) === 1;
+    } catch { /* no table / no binding: stay gated */ }
+  }
+  return false;
 }
 
 /** The session a cookie holds: '' none, 'ok' the PIN, 'g' a guest, 'o' the owner. */
@@ -217,11 +236,25 @@ button{margin-top:18px;width:100%;min-height:48px;padding:11px 18px;border-radiu
   return res;
 }
 
-/** The gate. `next` serves the site; it is called only with a valid session cookie. */
+/** The gate. `next` serves the site; it is called only with a valid session cookie (or when the ping gate is open). */
 export async function gate(req: Request, env: Env, next: () => Promise<Response>, o: Opts = {}): Promise<Response> {
   const now = o.now?.() ?? Date.now();
   const url = new URL(req.url);
   const title = env.GATE_TITLE || 'ozo';
+  // Public status of the instant open flag (no PIN, no site body).
+  if (url.pathname === '/__gate/ping-status' && req.method === 'GET') {
+    return new Response(JSON.stringify({ open: await pingGateOpen(env) }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+  }
+  // Instant open: serve the site without a PIN. Owner / guest-probe routes under /__gate/* still use the normal path.
+  if (await pingGateOpen(env) && !url.pathname.startsWith('/__gate/')) {
+    const site = await next();
+    const res = new Response(site.body, site);
+    const cc = res.headers.get('Cache-Control');
+    res.headers.set('Cache-Control', cc ? cc.replace(/\bpublic\b/i, 'private') : 'private, no-cache');
+    res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    res.headers.set('X-Gate', 'open');
+    return res;
+  }
   const parsed = parseHash(env.PIN_HASH);
   if (!parsed) return page('This site is locked for now.', 503, false, [], null, title);
   const key = await hmacKey(env.PIN_HASH!.trim());

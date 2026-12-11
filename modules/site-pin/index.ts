@@ -4,7 +4,7 @@
 // and preview. Reset draws a new PIN, keeps the old one as SERVICE-previous, saves the new one and pushes its hash.
 // The PIN and the hash travel only through stdin (security -i, wrangler's piped secret), never argv, files or logs.
 // The state file (~/.config/ozo/site-pin.json) records when and where the hash went: no PIN, no hash.
-import { fingerprint, gateDb, writeRow } from './instant';
+import { fingerprint, gateDb, writePingGate, writeRow } from './instant';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -19,12 +19,15 @@ export const statePath = (home = homedir()) => process.env.OZO_SITE_PIN_STATE ||
 export interface Run { code: number; out: string; err: string }
 export type Exec = (cmd: string[], o?: { stdin?: string; env?: Record<string, string | undefined>; cwd?: string }) => Promise<Run>;
 export interface Push { project: string; env: string; ok: boolean; at: string; secret?: string; note?: string }
-export interface State { at: string | null; action: 'reset' | 'push' | 'guest' | 'owner-key' | 'enroll' | 'totp' | 'join' | null; pushes: Push[]; guestExpires?: string;
+export interface State { at: string | null; action: 'reset' | 'push' | 'guest' | 'owner-key' | 'enroll' | 'totp' | 'join' | 'ping-gate' | null; pushes: Push[]; guestExpires?: string;
   /** Instant mode (the D1 row): the public fingerprint of what was written, when, and when each site was first seen with it. */
-  instant?: { fp: string; at: string; liveAt: Record<string, string> } }
+  instant?: { fp: string; at: string; liveAt: Record<string, string> };
+  /** Public PIN / ping gate: open=true means viviv/ozo sites are ungated (D1 ping_gate row, instant). */
+  pingGate?: { open: boolean; at: string } }
 /** The guest code, if one is kept and its window has not ended (the code itself is only ever returned by Reveal). */
 export interface Guest { has: boolean; expires: string | null }
-export interface Overview { hasPin: boolean; length: number; service: string; projects: readonly string[]; state: State; guest: Guest }
+export interface Overview { hasPin: boolean; length: number; service: string; projects: readonly string[]; state: State; guest: Guest; pingGate: { open: boolean; at: string | null } }
+export interface PingGateStatus { open: boolean; at: string | null; ok: boolean; note?: string }
 
 export const exec: Exec = async (cmd, o = {}) => {
   const p = Bun.spawn(cmd, { stdin: o.stdin === undefined ? 'ignore' : new TextEncoder().encode(o.stdin), stdout: 'pipe', stderr: 'pipe', env: o.env ?? process.env, cwd: o.cwd });
@@ -53,10 +56,12 @@ export async function savePin(pin: string, run: Exec = exec, service = SERVICE):
   if ((await readPin(run, service)) !== pin) throw new Error(`could not save the PIN in the Keychain (${service})`);
 }
 
-/** The environment wrangler runs in: Node 24 first on PATH when it is installed (wrangler needs Node 22.12 or newer). */
+/** The environment wrangler runs in: Node ≥22.12 first on PATH (prefer node@22; node@24 can fail to load simdjson on some Macs). */
 export const wranglerEnv = (base: NodeJS.ProcessEnv = process.env, has: (p: string) => boolean = existsSync) => {
+  const node22 = '/opt/homebrew/opt/node@22/bin';
   const node24 = '/opt/homebrew/opt/node@24/bin';
-  return { ...base, PATH: has(node24) ? `${node24}:${base.PATH}` : base.PATH };
+  const pref = has(node22) ? node22 : has(node24) ? node24 : '';
+  return { ...base, PATH: pref ? `${pref}:${base.PATH}` : base.PATH };
 };
 
 /** PIN_HASH to each project's production and preview, in parallel, the hash on stdin only. */
@@ -92,7 +97,13 @@ function writeState(s: State, path = statePath()) {
   // Merge: a push to some projects keeps the others' last result.
   const prev = readState(path);
   const old = prev.pushes.filter((p) => !s.pushes.some((n) => n.project === p.project && n.env === p.env && n.secret === p.secret));
-  const all = { ...s, ...(s.guestExpires || prev.guestExpires ? { guestExpires: s.guestExpires ?? prev.guestExpires } : {}), pushes: [...s.pushes, ...old].sort((a, b) => a.project.localeCompare(b.project) || a.env.localeCompare(b.env)) };
+  const all = {
+    ...s,
+    ...(s.guestExpires || prev.guestExpires ? { guestExpires: s.guestExpires ?? prev.guestExpires } : {}),
+    ...(s.instant || prev.instant ? { instant: s.instant ?? prev.instant } : {}),
+    ...(s.pingGate || prev.pingGate ? { pingGate: s.pingGate ?? prev.pingGate } : {}),
+    pushes: [...s.pushes, ...old].sort((a, b) => a.project.localeCompare(b.project) || a.env.localeCompare(b.env)),
+  };
   writeFileSync(path, JSON.stringify(all, null, 2) + '\n', { mode: 0o600 });
   return all;
 }
@@ -102,7 +113,38 @@ export async function overview(run: Exec = exec, path = statePath()): Promise<Ov
   const state = readState(path);
   const g = await readPin(run, GUEST_SERVICE);
   const live = g !== null && !!state.guestExpires && Date.parse(state.guestExpires) > Date.now();
-  return { hasPin: pin !== null, length: pin?.length ?? 0, service: SERVICE, projects: PROJECTS, state, guest: { has: live, expires: live ? state.guestExpires! : null } };
+  const pg = state.pingGate;
+  return {
+    hasPin: pin !== null, length: pin?.length ?? 0, service: SERVICE, projects: PROJECTS, state,
+    guest: { has: live, expires: live ? state.guestExpires! : null },
+    pingGate: { open: pg?.open ?? false, at: pg?.at ?? null },
+  };
+}
+
+/** Lift or restore the public PIN / ping gate instantly via D1 (every request reads it). Local state records the last set. */
+export async function setPingGate(open: boolean, run: Exec = exec, path = statePath(), now = () => new Date(), db: string | null = gateDb()): Promise<PingGateStatus> {
+  const at = now().toISOString();
+  if (!db) {
+    writeState({ ...readState(path), at, action: 'ping-gate', pushes: readState(path).pushes, pingGate: { open, at } }, path);
+    return { open, at, ok: false, note: 'no GATE_DB on this Mac; stored locally only (edge still needs the D1 row)' };
+  }
+  const w = await writePingGate(db, open, at, run, wranglerEnv());
+  const prev = readState(path);
+  writeState({
+    at,
+    action: 'ping-gate',
+    pushes: [{ project: 'all', env: 'all', ok: w.ok, at, secret: 'PING_GATE', ...(w.note ? { note: w.note } : {}) }],
+    ...(prev.guestExpires ? { guestExpires: prev.guestExpires } : {}),
+    ...(prev.instant ? { instant: prev.instant } : {}),
+    pingGate: { open, at },
+  }, path);
+  return { open, at, ok: w.ok, ...(w.note ? { note: w.note } : {}) };
+}
+
+/** Last known ping-gate open flag from this Mac's state file (edge truth is D1 / /__gate/ping-status). */
+export function getPingGate(path = statePath()): PingGateStatus {
+  const pg = readState(path).pingGate;
+  return { open: pg?.open ?? false, at: pg?.at ?? null, ok: true };
 }
 
 /** A new PIN: the old one kept as SERVICE-previous, the new one saved, then its hash pushed to every project. */

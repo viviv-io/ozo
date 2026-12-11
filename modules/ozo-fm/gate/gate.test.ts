@@ -82,6 +82,23 @@ describe('without a cookie', () => {
     }
   });
 
+  test('ping gate open (GATE_OPEN or D1) serves the site at once without a PIN; /__gate/ping-status reports it', async () => {
+    let called = 0;
+    const open = await gate(get(), { ...env, GATE_OPEN: '1' }, () => { called++; return next(); });
+    expect(open.status).toBe(200);
+    expect(await open.text()).toBe(SITE);
+    expect(open.headers.get('X-Gate')).toBe('open');
+    expect(called).toBe(1);
+    const closed = await gate(get(), { ...env, GATE_OPEN: '0' }, next);
+    expect(closed.status).toBe(401);
+    expect(closed.headers.get('X-Gate')).toBe('pin');
+    const dbOpen: GateDb = { prepare: () => ({ first: async () => ({ open: 1 }) }) };
+    const viaDb = await gate(get(), { ...env, GATE_DB: dbOpen }, next);
+    expect(viaDb.headers.get('X-Gate')).toBe('open');
+    expect(await (await gate(get(undefined, '/__gate/ping-status'), { ...env, GATE_OPEN: '1' }, next)).json()).toEqual({ open: true });
+    expect(await (await gate(get(undefined, '/__gate/ping-status'), env, next)).json()).toEqual({ open: false });
+  });
+
   test('a page with nothing white: the field is dark', async () => {
     const body = await (await gate(get(), env, next)).text();
     expect(body).toContain('background:#05050a');
@@ -332,14 +349,15 @@ describe('guest code in D1 (instant, no deploy)', () => {
     expect((await gate(post(PIN), { PIN_HASH: HASH, GATE_DB: down }, next, at(T0))).status).toBe(303);
   });
 
-  test('D1 is read only when needed: not for a plain page or a PIN or owner cookie', async () => {
+  test('D1 guest row is not read for a plain PIN session; ping_gate is checked every request', async () => {
     const d = db({ hash: await makePinHash(GUEST), expires: new Date(END).toISOString() });
     const e = { PIN_HASH: HASH, GATE_DB: d };
     await gate(get(), e, next, at(T0));
     const pinSession = sessionFrom(await gate(post(PIN), e, next, at(T0)));
     const before = d.reads;
     expect((await gate(get(pinSession), e, next, at(T0))).status).toBe(200);
-    expect(d.reads).toBe(before);
+    // one prepare for ping_gate open; guest is skipped for a PIN session GET
+    expect(d.reads).toBe(before + 1);
   });
 
   test('probe: a public fingerprint that changes with the state and reveals neither the code nor its hash', async () => {

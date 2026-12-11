@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { endGuest, guest, markLive, readState, type Exec } from './index';
-import { fingerprint, gateDb, rowSql } from './instant';
+import { fingerprint, gateDb, pingSql, rowSql } from './instant';
 import { hostsOf, probeAll, probeOne } from './probe';
 import { makePinHash } from '../ozo-fm/gate/gate';
 
@@ -17,6 +17,14 @@ describe('rowSql', () => {
     expect(rowSql('', '2026-12-08T00:00:00.000Z', '2026-12-07T00:00:00.000Z')).toContain("''");
     expect(() => rowSql('1234', '2026-12-08T00:00:00.000Z', '2026-12-07T00:00:00.000Z')).toThrow();
     expect(() => rowSql(h, "x'); DROP TABLE guest; --", '2026-12-07T00:00:00.000Z')).toThrow();
+  });
+});
+describe('pingSql', () => {
+  test('open 0 or 1 and a time only', () => {
+    expect(pingSql(true, '2026-12-11T00:00:00.000Z')).toContain('open INTEGER');
+    expect(pingSql(true, '2026-12-11T00:00:00.000Z')).toContain(', 1,');
+    expect(pingSql(false, '2026-12-11T00:00:00.000Z')).toContain(', 0,');
+    expect(() => pingSql(true, "x'); DROP TABLE ping_gate; --")).toThrow();
   });
 });
 describe('gateDb', () => {
@@ -97,8 +105,9 @@ describe('probe', () => {
 
 import { wranglerEnv } from './index';
 describe('wranglerEnv (also used by tools/gate-db.ts)', () => {
-  test('Node 24 goes first on PATH when installed, and PATH is untouched when not', () => {
-    expect(wranglerEnv({ PATH: '/usr/bin' }, () => true).PATH).toBe('/opt/homebrew/opt/node@24/bin:/usr/bin');
+  test('Node 22 goes first when present; else Node 24; PATH untouched when neither', () => {
+    expect(wranglerEnv({ PATH: '/usr/bin' }, (p) => p.includes('node@22')).PATH).toBe('/opt/homebrew/opt/node@22/bin:/usr/bin');
+    expect(wranglerEnv({ PATH: '/usr/bin' }, (p) => p.includes('node@24')).PATH).toBe('/opt/homebrew/opt/node@24/bin:/usr/bin');
     expect(wranglerEnv({ PATH: '/usr/bin' }, () => false).PATH).toBe('/usr/bin');
   });
   test('gate-db.ts hands that environment to every wrangler call', () => {
