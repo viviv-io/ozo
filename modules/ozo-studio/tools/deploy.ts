@@ -24,9 +24,11 @@ if (preview && !/^[a-z0-9-]{1,28}$/.test(preview)) { console.error('DEPLOY_PREVI
 const target = preview ? 'preview' : 'production';
 const approval = (process.env.DEPLOY_APPROVAL ?? '').trim();
 if (!preview && !approval) { console.error('Refusing a production deploy without DEPLOY_APPROVAL (who said yes, and how).'); process.exit(1); }
-// Wrangler needs Node 22 or newer; Homebrew's node@24 comes first when it is there.
+// Wrangler needs Node ≥22.12; prefer node@22 (node@24 can fail to load simdjson on some Macs).
+const node22 = '/opt/homebrew/opt/node@22/bin';
 const node24 = '/opt/homebrew/opt/node@24/bin';
-const env = { ...process.env, PATH: existsSync(node24) ? `${node24}:${process.env.PATH}` : process.env.PATH };
+const nodeBin = existsSync(node22) ? node22 : existsSync(node24) ? node24 : '';
+const env = { ...process.env, PATH: nodeBin ? `${nodeBin}:${process.env.PATH}` : process.env.PATH };
 const commit = Bun.spawnSync(['git', 'rev-parse', '--short', 'HEAD'], { cwd: ozo, stdout: 'pipe' }).stdout.toString().trim();
 const fail = (name: string, note: string): never => { record(PROJECT, target, commit, name, 'fail', note); finish(false, note); console.error(note); process.exit(1); };
 const run = (name: string, cmd: string[], cwd = ozo): string => {
